@@ -9,8 +9,8 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const CLEAR = { level: 0, status: 'clear', evade: 0, busted: 0 }
 const FINISHES = [['Rosso', '#a91621'], ['Glacier', '#c3d2d5'], ['Obsidian', '#182529'], ['Saffron', '#c79638'], ['Racing green', '#1d4a35'], ['Cobalt', '#1f3f8f']].map(([name, color]) => ({ name, color }))
 const CARS = [
-  ['italia', '458 Italia', '4.5 litre V8, rear-wheel drive', '#a91621', [.96, .9, .88, .2]], ['muscle', 'Mustang GT', '5.0 litre V8, loud and heavy', '#1f3f8f', [.8, .76, .58, .3]],
-  ['suv', 'G-Class', 'Twin-turbo V8, goes anywhere', '#182529', [.6, .56, .62, .95]], ['classic', '911 Classic', 'Air-cooled flat six from 1973', '#c79638', [.66, .6, .7, .35]],
+  ['italia', '458 Italia', 'Sports car, 4.5 litre V8', '#a91621', [.96, .9, .88, .2]], ['muscle', 'Mustang GT', 'Muscle car, loud and heavy', '#1f3f8f', [.8, .76, .58, .3]],
+  ['suv', 'G-Class', 'SUV that goes anywhere', '#182529', [.6, .56, .62, .95]], ['sedan', 'M5', 'Fast sedan with room for four', '#c79638', [.66, .6, .7, .35]],
 ].map(([id, name, tagline, color, [speed, acceleration, grip, offroad]]) => ({ id, name, tagline, color, finishes: FINISHES, stats: { speed, acceleration, grip, offroad } }))
 const VEHICLES = [
   ...HOUSE.carSlots.map((slot, i) => ({ id: CARS[i].id, name: CARS[i].name, kind: 'car', x: slot.x, z: slot.z })),
@@ -118,6 +118,12 @@ export default async ({ params }) => {
         await key('Escape'); check('Esc again resumes', !document.querySelector('.dd-menu')); check('the game never saw those keys', !seen.length)
         await key('KeyM', 'm'); check('M opens the map', !!document.querySelector('.dd-map'))
         await key('KeyM', 'm'); check('M closes the map', !document.querySelector('.dd-map') && document.activeElement === document.body)
+        const list = !!document.querySelector('.dd-hints'); await key('KeyK', 'k'); check('K toggles the controls list', list !== !!document.querySelector('.dd-hints')); await key('KeyK', 'k'); check('and back', list === !!document.querySelector('.dd-hints'))
+        await key('KeyM', 'm')
+        const canvas = document.querySelector('.dd-map-canvas'), spot = { clientX: innerWidth * .6, clientY: innerHeight * .47, pointerId: 1, bubbles: true }
+        canvas.setPointerCapture = () => {}
+        const tap = () => { for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(new PointerEvent(type, spot)); return wait(80) }
+        await tap(); check('a click sets a waypoint', !!state.waypoint); await tap(); check('a second click there clears it', !state.waypoint); await key('Escape')
         window.removeEventListener('keydown', spy); console.log(`# keys: ${results.join('; ')}`)
       },
     },

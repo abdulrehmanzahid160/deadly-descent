@@ -130,7 +130,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-toast b { font-weight: 600; margin-left: .7em; color: var(--acid); white-space: nowrap; }
 .dd-toast.tone-alert { color: #ffc1bc; }
 .dd-pop { display: grid; justify-items: center; margin-top: 2.6em; padding: .8em 5em; background: radial-gradient(closest-side, rgba(8, 14, 16, .62), transparent); animation: dd-pop 1.7s ease both; }
-.dd-pop .dd-display { font-size: 2.9em; color: var(--acid); }
+.dd-pop .dd-display { white-space: nowrap; font-size: 2.9em; color: var(--acid); }
 .dd-pop em { color: var(--text); margin-left: .3em; }
 .dd-pop b { font-size: 1.4em; font-weight: 600; }
 .dd-banner { position: fixed; left: 50%; top: 27vh; translate: -50% 0; width: 100vw; padding: 1.5em 0 1.7em; display: grid; justify-items: center; background: linear-gradient(90deg, transparent, rgba(8, 13, 15, .84) 24% 76%, transparent); animation: dd-banner 3.6s ease both; }
@@ -140,7 +140,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 
 .dd-prompt { position: absolute; left: 50%; bottom: 17vh; transform: translateX(-50%); display: flex; align-items: center; gap: .7em; font-size: 1.35em; font-weight: 600; white-space: nowrap; animation: dd-fade .18s ease-out; }
 .dd-prompt kbd { background: var(--acid); border-color: var(--acid); color: #121b12; font-weight: 700; font-size: 1em; text-shadow: none; min-width: 1.85em; height: 1.85em; }
-.dd-hints { position: absolute; top: 1.5em; left: var(--edge); animation: dd-hints 11s ease both; }
+.dd-hints { position: absolute; top: 1.5em; left: var(--edge); animation: dd-hints 12s ease both; }
 .dd-hints h2 { font-size: 1.75em; margin-bottom: .7em; color: var(--acid); }
 .dd-keys { display: grid; gap: .5em; }
 .dd-keys > div { display: flex; align-items: center; gap: .9em; }
@@ -168,7 +168,9 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-tabs button { display: flex; align-items: center; gap: .6em; padding: .7em 0; font-size: 1.1em; font-weight: 500; color: var(--soft); border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .dd-tabs button:hover { color: var(--text); }
 .dd-tabs button[aria-pressed='true'] { color: var(--text); border-color: var(--acid); }
-.dd-tabs i { width: .85em; height: .85em; border-radius: 50%; background: var(--paint); box-shadow: 0 0 0 1px rgba(243, 245, 238, .45); }
+.dd-tabs span { text-align: left; line-height: 1.25; }
+.dd-tabs small { display: block; font-size: var(--small); font-weight: 400; color: var(--soft); }
+.dd-tabs i { flex: none; width: .85em; height: .85em; border-radius: 50%; background: var(--paint); box-shadow: 0 0 0 1px rgba(243, 245, 238, .45); }
 /* A curved panel of the paint under an evening sky. */
 .dd-paint { position: relative; height: 13em; display: flex; align-items: flex-end; padding: 1.4em 1.8em; overflow: hidden; transition: background-color .25s; background:
   linear-gradient(0deg, rgba(6, 10, 12, .78), rgba(6, 10, 12, 0) 58%),
@@ -213,7 +215,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd .dd-round:hover { border-color: var(--acid); }
 .dd-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.2em 3em; }
 .dd-controls h3 { font-size: 1.7em; color: var(--acid); margin-bottom: .75em; }
-.dd-controls .is-wide .dd-keys { grid-template-columns: repeat(2, auto); justify-content: start; gap: 3em; }
+.dd-controls .is-wide .dd-keys { display: flex; flex-wrap: wrap; gap: .5em 3em; }
 .dd-controls .is-wide dt { min-width: 0; }
 .dd-controls > .dd-note { grid-column: 1 / -1; }
 .dd-credits { max-height: 34em; overflow: auto; padding-right: 1.5em; user-select: text; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; }
@@ -268,6 +270,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .is-touch .dd-placename { font-size: 1.3em; }
 .is-touch .dd-cluster { width: 15.500em; }
 .is-touch .dd-speed b { font-size: 4.6em; }
+.is-touch .dd-cash { flex-direction: column-reverse; align-items: flex-end; gap: .3em; }
 .is-touch .dd-ride, .is-touch .dd-camera { display: none; }
 .is-touch .dd-panel { right: auto; left: 50%; transform: translateX(-50%); gap: 1em; }
 .is-touch .dd-panel::before { content: ''; position: absolute; inset: -3em -5em; z-index: -1; background: radial-gradient(closest-side, rgba(8, 14, 16, .72), rgba(8, 14, 16, .42) 55%, transparent); }
@@ -284,7 +287,8 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 }
 @media (orientation: landscape) {
   .is-touch .dd-touch-top { top: max(.9em, env(safe-area-inset-top)); right: 9em; }
-  .is-touch .dd-top { width: 34vw; }
+  .is-touch .dd-top { top: 3.8em; width: 50vw; } /* Below the row of buttons. */
+  .is-touch .dd-pop { margin-top: .4em; }
   .is-touch .dd-panel { bottom: 1.1em; }
   .is-touch .dd-prompt { bottom: 5em; }
   .is-touch .dd-hud:has(.dd-panel) .dd-prompt { bottom: 12em; }

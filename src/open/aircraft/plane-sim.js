@@ -24,7 +24,7 @@ export function createPlaneSim({ map, colliders, emit }) {
     probes: [{ f: 2.6, r: 0, radius: .5, y0: .2, y1: 1.7 }, { f: .7, r: 0, radius: .62, y0: .2, y1: 1.9 }, { f: -1.4, r: 0, radius: .5, y0: .6, y1: 1.9 }, { f: -3.9, r: 0, radius: .6, y0: .9, y1: 2.3 }, ...[-3.9, -2.6, -1.4, 1.4, 2.6, 3.9].map(wing)],
   })
   const { body } = air
-  body.throttle = 0; body.stall = 0
+  body.throttle = 0; body.stall = 0; body.massHeight = CG; body.standHeight = SIT
   body.gear = 0 // How far the wheels hang below their parked position (m), for the model.
   body.controls = { pitch: 0, roll: 0, rudder: 0 }
   let rollRate = 0, hold = null, drop = 0, wasDown = true, side = 1, climbOut = false
@@ -126,9 +126,9 @@ export function createPlaneSim({ map, colliders, emit }) {
         if (climbOut) { path = .1; hold = null }
         if (v < V_SAFE) { path = Math.min(path, -(V_SAFE - v) * .034); hold = null }
         path = Math.max(path, -.16)
-        if (body.throttle > .35 && v > 28 && height > 6) for (let t = 1.5; t < 5; t += 1.5) {
+        if (body.throttle > .35 && v > 28 && height > 6) for (let t = 1.5; t < 7; t += 1.5) {
           const rise = map.heightAt(clamp(body.x + vx * t, -2040, 2040), clamp(body.z + vz * t, -2040, 2040)) + 16 - body.y
-          if (rise > 0) { path = Math.max(path, Math.min(.32, rise / (vh * t) * 1.25)); hold = null }
+          if (rise > 0) { path = Math.max(path, Math.min(.42, rise / (vh * t) * 1.3)); hold = null }
         }
         if (height < 9) path = Math.max(path, -(.55 + height * .2) / Math.max(v, 12)) // Flare.
         accel += clamp((path - climbAngle) * v * 1.1, -6, 9)

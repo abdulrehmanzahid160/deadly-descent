@@ -94,7 +94,7 @@ test('player drives the pass', () => { watch(280, driver('pass', 60, 0, 1, 14)) 
 test('a hit car slides, warns with its lights, and later finds its lane again', () => {
   const { traffic, player, body, put, sync, events } = world(1)
   const car = traffic.place('highway', 1, 1, 1500, 20)
-  put('highway', 1540, map.laneOffset('highway', 1, 1), 24, Math.PI)
+  put('highway', 1523, map.laneOffset('highway', 1, 1), 30, Math.PI) // Too close for anybody to dodge.
   let hit = false, worst = 0
   for (let i = 0; i < 60 * 60; i++) {
     traffic.update(DT, player, 0)

@@ -38,7 +38,7 @@ const NODES = [0, .05, .12, .28, .5, .8, 1.1, 1.4, 1.7, 2.1, 2.6, 3, 3.4, 4, 4.6
 export const AIRLINER = { length: L, span: 30.6, nose: Z0, door: { x: -1.72, z: Z0 + 5.13, y: AXIS - .66 }, height: 11.4 }
 
 export function airliner(w, { livery = 0, seed = 1 } = {}) {
-  const look = LIVERIES[livery], uv = pictureRect(`body${livery}`).uv, skin = pictureMat(`body${livery}`), grey = P.flat(0xc3c8cb, { rough: .6 }), white = P.flat(0xeef0f1, { rough: .5 })
+  const look = LIVERIES[livery], uv = pictureRect(`body${livery}`).uv, skin = pictureMat(`body${livery}`, { glow: 1 }), grey = P.flat(0xc3c8cb, { rough: .6, glow: .1 }), white = P.flat(0xeef0f1, { rough: .5, glow: .1 })
   const paint = (u, v, p) => [uv[0] + (uv[2] - uv[0]) * (p[2] - Z0) / L, uv[1] + (uv[3] - uv[1]) * (p[1] - AXIS - BODY.y0) / (BODY.y1 - BODY.y0)]
   const jet = (nu, nodes, m, opt) => sheet(w, m, nu, nodes.length - 1, (u, v) => JET.point(nodes[Math.round(v * (nodes.length - 1))], u * Math.PI * 2), { wrap: true, ...opt })
   w.casts = true
@@ -52,12 +52,12 @@ export function airliner(w, { livery = 0, seed = 1 } = {}) {
     const main = [{ p: at(1.2, wingY, 11.7), chord: 6.1, thick: 1.15 }, { p: at(5, wingY + .36, 13.95), chord: 3.75 }, { p: at(10, wingY + .92, 16.6), chord: 2.5 }, { p: at(14.1, wingY + 1.5, 18.75), chord: 1.55 }]
     const lean = (a, b) => [a * side, b, 0]
     const tip = [{ ...main[3], up: lean(0, 1) }, { p: at(14.75, wingY + 1.72, 19.2), chord: 1.38, up: lean(-.5, .87) }, { p: at(15.1, wingY + 2.3, 19.75), chord: 1.12, up: lean(-.92, .38) }, { p: at(15.3, wingY + 3.5, 20.6), chord: .62, up: lean(-1, .1) }]
-    w.both(() => { wing(w, grey, main, [0, 1, 0]) }); wing(w, P.flat(look.winglet, { rough: .5 }), tip, [0, 1, 0])
+    w.both(() => { wing(w, grey, main, [0, 1, 0]) }); wing(w, P.flat(look.winglet, { rough: .5, glow: .1 }), tip, [0, 1, 0])
     w.noCast(() => {
       // Flap track fairings and the line between wing and flaps.
       for (const [x, d, y] of [[3.3, 17.2, .02], [6.6, 17.9, .32], [9.4, 18.6, .7]]) w.loft(grey, [0, .5, 1.5, 2.3].map((t, i) => { const r = [.02, .16, .15, .02][i]; return ringZ(x * side, wingY + y - .1, D(d - .9 + t), r, r * 1.4, 7) }))
     })
-    engine(w, 4.95 * side, wingY - .78, D(10.6), P.flat(look.engine, { rough: .5 }), side)
+    engine(w, 4.95 * side, wingY - .78, D(10.6), P.flat(look.engine, { rough: .5, glow: .1 }), side)
     const tail = [{ p: at(.5, AXIS + .78, 28.9), chord: 3.3 }, { p: at(5.6, AXIS + 1.25, 32.35), chord: 1.35 }]
     w.both(() => wing(w, grey, tail, [0, 1, 0]))
     // Main gear.
@@ -68,7 +68,7 @@ export function airliner(w, { livery = 0, seed = 1 } = {}) {
   }
   // Belly fairing over the wing root and gear bay.
   const belly = curve([[0, .1, -1.55], [1.4, 1.5, -1.95], [3, 1.98, -2.12], [6.4, 1.98, -2.12], [8.4, 1.4, -1.92], [10, .1, -1.5]])
-  sheet(w, P.flat(look.belly, { rough: .5 }), 10, 10, (u, v) => { const [half, low] = belly(v * 10), a = Math.PI * (1 + u); return [Math.cos(a) * half, AXIS - .95 + Math.sin(a) * (-.95 - low), D(10.6 + v * 10)] })
+  sheet(w, P.flat(look.belly, { rough: .5, glow: .1 }), 10, 10, (u, v) => { const [half, low] = belly(v * 10), a = Math.PI * (1 + u); return [Math.cos(a) * half, AXIS - .95 + Math.sin(a) * (-.95 - low), D(10.6 + v * 10)] })
   // Fin, painted from the picture.
   const fin = [{ p: [0, AXIS + 1.5, D(25.4)], chord: 6.6, thick: .7 }, { p: [0, AXIS + 2.5, D(27.1)], chord: 4.9, thick: .9 }, { p: [0, AXIS + 7.6, D(31.2)], chord: 2.35, thick: .9 }], r = pictureRect(`fin${livery}`).uv
   wing(w, pictureMat(`fin${livery}`, { glow: .8 }), fin, [1, 0, 0], { uv: (_, v, p) => [r[0] + (r[2] - r[0]) * (p[2] - Z0 - FIN.d0) / (FIN.d1 - FIN.d0), r[1] + (r[3] - r[1]) * (p[1] - AXIS - FIN.y0) / (FIN.y1 - FIN.y0)] })
@@ -94,17 +94,17 @@ function detail(w, side, livery, seed) {
   w.noCast(() => {
     const deg = Math.PI / 180, A = (d, y) => [d, JET.angle(d, y)]
     // Flight deck: a front pane, a corner pane and a small rear one.
-    patch(w, GLASS, JET, [[1.66, 86 * deg], [1.74, 50 * deg], [2.5, 56 * deg], [2.42, 86.5 * deg]].map(([d, a]) => [d, a]), side, { nu: 4, nv: 3 })
+    patch(w, GLASS, JET, [[1.66, 86 * deg], [1.74, 50 * deg], [2.5, 56 * deg], [2.42, 86.5 * deg]], side, { nu: 4, nv: 3 })
     patch(w, GLASS, JET, [[1.8, 47 * deg], A(2.5, .42), A(2.86, .98), [2.56, 53 * deg]], side, { nu: 4, nv: 3 }); patch(w, GLASS, JET, [A(2.58, .42), A(3.2, .46), A(3.12, .94), A(2.94, .98)], side)
     const glass = i => mat('solid', 0, 0x10161c, { glow: 3.2, mode: GLOW.window, rough: ((seed * 37 + i * 29 + (side > 0 ? 13 : 0)) % 100) / 100 * 1.5 + .12 })
     for (let i = 0; i < 27; i++) porthole(w, glass(i), JET, 6.5 + i * .72, .34, side)
     // Airline name, reading forwards on both sides.
     const r = pictureRect(`title${livery}`).uv, d0 = livery ? 7 : 6.7, d1 = livery ? 12.1 : 12.4, y0 = .62, y1 = livery ? 1.55 : 1.5
-    patch(w, pictureMat(`title${livery}`), JET, [A(d0, y0), A(d1, y0), A(d1, y1), A(d0, y1)], side, { nu: 2, nv: 5, out: .006, uv: (u, v) => [side > 0 ? r[2] + (r[0] - r[2]) * u : r[0] + (r[2] - r[0]) * u, r[1] + (r[3] - r[1]) * v] })
+    patch(w, pictureMat(`title${livery}`, { glow: 1 }), JET, [A(d0, y0), A(d1, y0), A(d1, y1), A(d0, y1)], side, { nu: 2, nv: 5, out: .006, uv: (u, v) => [side > 0 ? r[2] + (r[0] - r[2]) * u : r[0] + (r[2] - r[0]) * u, r[1] + (r[3] - r[1]) * v] })
   })
 }
 /** Turbofan under a wing: cowl, lip, fan with blades, core. */
-function engine(w, x, y, z, m, side) {
+export function engine(w, x, y, z, m, side = 0) {
   const lip = P.metal(0xd6dadc), R = seg => pts => pts.map(([r, d]) => ringZ(x, y, z + d, r, r, seg)), out = R(20)
   w.loft(m, out([[1.03, .22], [1.1, .7], [1.12, 1.3], [1.04, 2.5], [.86, 3.5]])); w.farOnly(() => w.loft(m, R(8)([[1.03, .22], [1.12, 1.3], [.86, 3.5]])))
   w.noCast(() => {
@@ -115,7 +115,8 @@ function engine(w, x, y, z, m, side) {
     w.loft(DARK, out([[.002, .42], [.14, .56], [.25, .85]].reverse()).reverse())
     w.loft(P.flat(0x565d62), out([[.8, 3.35], [.62, 3.3], [.52, 3.9], [.4, 4.2]])); w.loft(DARK, out([[.3, 4.05], [.17, 4.4], [.01, 4.75]])); w.cap(P.flat(0x14171a), ringZ(x, y, z + 4.1, .41, .41, 14))
   })
-  // Pylon.
+  // Pylon (left off when the engine stands in a workshop).
+  if (!side) return
   const px = x - side * .02
   w.box(P.flat(0xc3c8cb, { rough: .6 }), px - .14, y + .75, z + 1.5, px + .14, y + 1.42, z + 5, 'b')
 }
@@ -143,7 +144,7 @@ export function lightAircraft(w, { colour = 0xb3282d } = {}) {
   w.noCast(() => {
     w.bar(LEG, [0, .2, z(.75)], [0, .8, z(.8)], .035, 5); w.loft(trim, [[.02, -.34], [.13, -.2], [.17, .02]].map(([r, d]) => ringZ(0, 1.12, z(d), r, r, 10)))
     for (const s of [-1, 1]) w.quad(P.flat(0x1c1f21), [.07 * s + .05, 1.12, z(-.12)], [.07 * s - .05, 1.12, z(-.1)], [-.03, 1.12 + s * .92, z(-.1)], [.03, 1.12 + s * .92, z(-.12)], { n: [0, 0, -1] })
-    for (const [a, b] of [[-.06, -.18]]) w.box(DARK, -.36, 1.02, z(.02), -.16, 1.18, z(.03), 'b'), w.box(DARK, .16, 1.02 + a - a, z(.02), .36, 1.18 + b - b, z(.03), 'b')
+    for (const x of [-.36, .16]) w.box(DARK, x, 1.02, z(.02), x + .2, 1.18, z(.03), 'b')
   })
   w.solid(-.6, z(-.2), .6, z(7.8), 0, 2.2, 'building'); w.solid(-5.5, z(2), 5.5, z(3.7), 2.05, 2.5, 'building'); w.solid(-1.2, z(2.6), 1.2, z(3.3), 0, 1, 'building')
 }

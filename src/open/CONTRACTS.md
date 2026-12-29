@@ -40,3 +40,8 @@ Target: 60 FPS at 1440x900 on 'medium' on an Intel integrated GPU, everything to
 - Looks: write `src/open/demos/<name>.demo.js` (see `demos/harness.js`, `demos/hero.demo.js`, `demos/map.demo.js`), run `node scripts/shot.mjs <name> [--only a,b] [--query "x=1"] [--size 1440x900] [--bench]`, then open `artifacts/<name>-<shot>.jpg` with Read and criticise it hard: would this look good in a trailer? Fix and repeat. Simulation demos can step the simulation many times inside a shot function.
 - `npx eslint <your files>` must pass. Short comments that explain why. No TODOs, no dead code.
 - Report briefly: what exists, exact exports, measured numbers (calls, triangles, ms), what you tested, and what is still weak.
+
+## Many hands (from 15:25)
+About twenty people now work here, each with their own files, and test browsers are the scarce resource. So: do the work in code and Node tests first, take one demo run with several views instead of many small ones, run only your own tests, and one heavy command at a time. Finish by the shortest route: working and tested first, at most two rounds of polish, no nice-to-haves. Never edit a file you do not own; if you need a change there, say so in your report.
+
+**Deadline: the owner plays the assembled game at 15:45.** Have a version that works (even if plain) saved on disk by 15:38, importable without errors at all times: write new code in one go, never leave a file half-edited. Improve it afterwards. `src/open/parts.js` swaps in a stand-in for any module that fails to import, so a broken file means your part is missing from the first play.

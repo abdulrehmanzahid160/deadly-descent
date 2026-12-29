@@ -7,7 +7,7 @@ const [demo, ...rest] = process.argv.slice(2)
 const opt = name => { const i = rest.indexOf(`--${name}`); return i < 0 ? undefined : rest[i + 1] }
 // Slot 0 is always available. Slot 1 opens only when there is memory for a second Chrome. A benchmark takes both,
 // so nothing else disturbs its timing.
-const SLOTS = ['.shotlock', '.shotlock2'], ROOM = 1.8 * 2 ** 30, bench = rest.includes('--bench'), owned = []
+const SLOTS = ['.shotlock', '.shotlock2'], ROOM = 1.4 * 2 ** 30, bench = rest.includes('--bench'), owned = []
 await fs.mkdir('artifacts', { recursive: true })
 async function take(slot) {
   try { await fs.mkdir(slot); owned.push(slot); return true } catch {

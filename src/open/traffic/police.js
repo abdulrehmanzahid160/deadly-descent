@@ -64,7 +64,7 @@ export function createPolice({ scene, map, colliders, emit = () => {}, traffic =
     const u = {
       kind: 'police', id: ++serial, ...UNIT, model: takeModel(), role, mode: 'police', rails: false, siren: false, wrecked: false, skill: LEVELS[Math.max(1, state.level)], phase: random() * 3,
       x, y, z, heading, pitch: 0, roll: 0, vx: Math.sin(heading) * v, vy: 0, vz: -Math.cos(heading) * v, yawRate: 0, speed: v, v, groundY: y, surface: 'asphalt', dims: null, heavy: false,
-      steer: 0, curve: 0, aim: 0, free: Infinity, freeV: 0, want: v, tx: x, tz: z, stray: .4, ram: false, line: 0, lineV: Infinity, braking: false, reversing: false,
+      steer: 0, curve: 0, aim: 0, free: Infinity, freeV: 0, want: v, tx: x, tz: z, stray: .4, ram: false, backing: false, line: 0, lineV: Infinity, braking: false, reversing: false,
       road: null, s: 0, lat: 0, roadHeading: 0, onRoad: false, recheck: 0, legs: null, routeT: 0, slot: -1, last: -1, side: 0, rank: 0, away: 999, along: 0, beside: 0,
       think: random() * .08, eyes: random() * .2, sees: false, held: 0, reverseT: 0, back: 1, tries: 0, still: 0, mx: x, mz: z, settled: 0, gone: 0, age: 0, health: 100, hitT: 0, goal: null, goalT: 0, lean: 0, nose: 0, before: v, spin: 0,
     }
@@ -240,18 +240,19 @@ export function createPolice({ scene, map, colliders, emit = () => {}, traffic =
       if (!u.goal.road) { const near = map.nearestRoad(u.goal.x, u.goal.z, 200); if (near) { u.goal.road = near.road; u.goal.s = near.s } }
       u.routeT = 0
     }
-    u.stray = .45; u.ram = false; u.slot = -1
+    u.stray = .45; u.ram = u.backing = false; u.slot = -1
     tactics.travel(u, u.goal.road, u.goal.s, u.goal, ctx, .5)
   }
 
   function manage(dt, known) {
-    const skill = LEVELS[state.level]
+    // On the highway two or three of the units come as a road block.
+    const enough = LEVELS[state.level].units - (state.level >= 4 && prey.onRoad && prey.road.type === 'highway' ? 2 : 0)
     let active = 0
     for (let i = units.length - 1; i >= 0; i--) {
       const u = units[i]
       if (u.role === 'post' || u.role === 'cruise' || u.role === 'idle') {
         // Other patrols join in when they notice, or when the radio calls for help.
-        if (u.away < 420 && (u.sees || (known && countChase() < skill.units && u.away < 300))) join(u)
+        if (u.away < 420 && (u.sees || (known && countChase() < enough && u.away < 300))) join(u)
         else if (u.away > OPEN_VIEW && units.length > 4) { removeUnit(u); continue }
       }
       if (u.role === 'wreck') { if (hidden(u.x, u.y, u.z)) removeUnit(u); continue }
@@ -265,9 +266,9 @@ export function createPolice({ scene, map, colliders, emit = () => {}, traffic =
       active++
     }
     callT -= .2; blockT -= .2
-    if (!known || prey.flying || arrested) return
-    if (state.level >= 4 && blockT <= 0 && prey.speed > 16 && active <= skill.units && units.length <= MOST - 2) { blockT = 4; if (placeBlock()) blockT = state.level > 4 ? 26 : 36 }
-    else if (active < skill.units && callT <= 0 && units.length < MOST) {
+    if (!state.seen || prey.flying || arrested) return
+    if (state.level >= 4 && blockT <= 0 && prey.speed > 16 && active <= enough) { blockT = 4; if (placeBlock()) blockT = state.level > 4 ? 26 : 36 }
+    else if (active < enough && callT <= 0 && units.length < MOST) {
       const u = reinforce()
       if (u) join(u)
       callT = u ? 7 - state.level : 1
@@ -336,7 +337,7 @@ export function createPolice({ scene, map, colliders, emit = () => {}, traffic =
     tactics.locate(u)
     if (known) { u.goal = null; tactics.pursue(u, prey, ctx) } else search(u)
     if (arrested) u.want = 0
-    planPath(u, ctx)
+    if (!u.backing) planPath(u, ctx)
   }
   function contacts(u, dt) {
     u.hitT -= dt

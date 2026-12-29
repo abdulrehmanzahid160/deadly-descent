@@ -65,6 +65,13 @@ export default async ({ THREE, scene, camera, renderer, params }) => {
   function run(seconds, move) { for (let i = 0; i < seconds * 60; i++) { move?.(1 / 60); show(); traffic.update(1 / 60, player, night) } }
   /** Lets time pass until a stretch of highway is busy. */
   function until(from, to, wanted) { for (let i = 0; i < 900 && traffic.cars.filter(c => c.mode === 'lane' && c.road.id === 'highway' && c.s > from && c.s < to).length < wanted; i++) run(.1) }
+  function gather(x, z, r, wanted) { for (let i = 0; i < 2400 && traffic.cars.filter(c => Math.hypot(c.x - x, c.z - z) < r).length < wanted; i++) run(.1) }
+  /** What the traffic alone costs, shadow pass included. */
+  function cost() {
+    let calls = 0, triangles = 0
+    scene.traverse(o => { const n = o.isInstancedMesh ? o.count : o.geometry?.instanceCount; if (n > 0 && n < 1e4 && o.visible) { const passes = o.castShadow ? 2 : 1; calls += passes; triangles += passes * n * (o.geometry.index || o.geometry.attributes.position).count / 3 } })
+    console.log(`# traffic alone: ${calls} calls, ${Math.round(triangles)} triangles, ${traffic.cars.length} cars`)
+  }
   function look(from, to) { camera.position.set(from.x, from.y, from.z); camera.lookAt(to.x, to.y, to.z) }
   const spot = (road, s, t, up = 0) => { const p = map.roadPose(road, s, t); return { x: p.x, y: p.y + up, z: p.z, heading: p.heading } }
   function scenario(road, s, t, value) { light(value); traffic.reset(); ram.visible = false; const p = spot(road, s, t); sit(p.x, p.z, p.heading) }
@@ -76,9 +83,9 @@ export default async ({ THREE, scene, camera, renderer, params }) => {
         const c = traffic.cars.filter(o => o.road.id === 'highway' && o.dir > 0).sort((p, q) => Math.abs(p.s - 1500) - Math.abs(q.s - 1500))[0]
         look(spot('highway', c.s + 7, 10, 1.5), { x: c.x, y: c.y + .7, z: c.z })
       },
-      town() { scenario('avenue', 1015, 45, 0); run(20); for (let i = 0; i < 900 && traffic.cars.filter(c => Math.hypot(c.x - 500, c.z - 250) < 32).length < 4; i++) run(.1); look(spot('avenue', 986, 15, 12), spot('avenue', 1018, 0, 0)) },
-      pass() { scenario('pass', 640, 30, 0); run(40); look(spot('pass', 700, 26, 26), spot('pass', 900, 0, 0)) },
-      dusk() { scenario('highway', 1500, 40, .92); run(20); until(1495, 1590, 5); look(spot('highway', 1484, 9, 2.6), spot('highway', 1560, -1, .5)) },
+      town() { scenario('avenue', 1015, 45, 0); run(20); gather(500, 250, 24, 3); look(spot('avenue', 986, 15, 12), spot('avenue', 1018, 0, 0)) },
+      pass() { scenario('pass', 640, 30, 0); run(20); const p = spot('pass', 760, 0); gather(p.x, p.z, 45, 1); look(spot('pass', 700, 26, 26), spot('pass', 900, 0, 0)) },
+      dusk() { scenario('highway', 1500, 40, .92); run(20); until(1495, 1590, 5); look(spot('highway', 1484, 9, 2.6), spot('highway', 1560, -1, .5)); cost() },
       siren() {
         scenario('highway', 1500, 40, .75); run(20); until(1500, 1600, 3)
         const unit = traffic.newUnit(), at = { s: 1420 }

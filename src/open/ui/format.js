@@ -42,7 +42,7 @@ export function describeEvent(event, combo) {
   const amount = event.reward ?? event.cash
   switch (event.type) {
     case 'toast': return event.text ? { slot: 'toast', tone: 'plain', title: event.text, detail: signed(amount) } : null
-    case 'nearMiss': return { slot: 'pop', tone: 'good', title: 'Near miss', count: combo?.count || 1, detail: signed(event.cash ?? event.reward) }
+    case 'nearMiss': return { slot: 'pop', tone: 'good', title: 'Near miss', count: event.combo || combo?.count || 1, detail: signed(event.cash ?? event.reward) }
     case 'wanted': return event.level === 1 ? { slot: 'toast', tone: 'alert', title: 'Police are after you. Break their line of sight.', detail: '' } : null
     case 'busted': return { slot: 'banner', tone: 'bad', title: 'Busted', detail: event.fine ? `${formatCash(Math.abs(event.fine))} fine` : '' }
     case 'escaped': return { slot: 'banner', tone: 'good', title: 'Escaped', detail: signed(amount) }
@@ -54,6 +54,10 @@ export function describeEvent(event, combo) {
     default: return null
   }
 }
+
+const TYPES = [[/\bsuv\b|off-?road|4x4/i, 'SUV'], [/pick-?up|truck/i, 'Pickup'], [/sedan|saloon/i, 'Sedan'], [/muscle/i, 'Muscle'], [/hatch/i, 'Hatchback'], [/estate|wagon/i, 'Estate'], [/classic|vintage/i, 'Classic'], [/sport|super|coup|roadster|track/i, 'Sports']]
+/** 'Sedan', 'SUV', ... worked out from the car's own words. The body style wins, so a sports sedan is a sedan. '' when unknown. */
+export const carType = ({ tagline = '', name = '' }) => (TYPES.find(([word]) => word.test(tagline)) || TYPES.find(([word]) => word.test(name)))?.[1] || ''
 
 /** Credits files are plain text: split them into lines and turn addresses into links. */
 export const linkify = line => line.split(/(https?:\/\/[^\s)]+)/).filter(Boolean).map(part => /^https?:/.test(part) ? { href: part, text: part.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') } : { text: part })

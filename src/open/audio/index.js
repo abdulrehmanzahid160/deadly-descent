@@ -1,13 +1,13 @@
 // The game's sound. createAudio() may be called anywhere: without Web Audio, or before unlock(), every method is a harmless no-op.
 // Sources and filters are made once and then only steered; new nodes appear for one-shots and when the vehicle type changes.
 import { clamp, lerp, seeded, smoothstep } from '../core/noise.js'
-import { ENGINES, dopplerCents, engineMix, engineRpm, engineSpec, sirenHz, sirenLevel, stepsPerSecond, surfaceOf, tyreMix, volumeGain, windHz, windLevel } from './curves.js'
+import { ENGINES, dopplerCents, engineMix, engineRpm, engineSpec, needle, sirenHz, sirenLevel, stepsPerSecond, surfaceOf, tyreMix, volumeGain, windHz, windLevel } from './curves.js'
 import { LOOP_NAMES, RATE, SHOT_NAMES, curve, render, saturate, softClip } from './synth.js'
 
 const MAX_SHOTS = 18
 // Level of each one-shot at volume 1. `gap` is the shortest time between two of the same kind.
 const SHOTS = {
-  crash: { level: .8, gap: .09 }, horn: { level: .3, gap: .12 }, door: { level: .4, gap: .08 }, engineStart: { level: .34, gap: .5 }, turbineStart: { level: .2, gap: .5 }, splash: { level: .6, gap: .25 },
+  crash: { level: 1, gap: .09 }, horn: { level: .3, gap: .12 }, door: { level: .5, gap: .08 }, engineStart: { level: .34, gap: .5 }, turbineStart: { level: .2, gap: .5 }, splash: { level: .6, gap: .25 },
   cash: { level: .2, gap: .08 }, click: { level: .16, gap: .03 }, busted: { level: .34, gap: .5 }, escaped: { level: .32, gap: .5 }, whoosh: { level: .5, gap: .12 },
 }
 const QUIET = { on: false }, finite = (v, fallback = 0) => Number.isFinite(v) ? v : fallback
@@ -61,7 +61,7 @@ export function createAudio({ context = null, seed = 7 } = {}) {
     clip.curve = curve(softClip)
     for (const [key, value] of Object.entries({ threshold: -9, knee: 8, ratio: 12, attack: .004, release: .2 })) limiter[key].value = value
     // Browsers add make-up gain to a compressor by themselves. This takes it out again.
-    link(mix, limiter, gain(.6), clip, out, ctx.destination)
+    link(mix, limiter, gain(.8), clip, out, ctx.destination)
     const world = gain(1), engines = gain(1), shots = gain(1)
     for (const bus of [world, engines, shots]) bus.connect(mix)
 
@@ -135,12 +135,12 @@ export function createAudio({ context = null, seed = 7 } = {}) {
       e.calm += (steady - e.calm) * (1 - Math.exp(-dt / (steady ? 9 : .5)))
       if (now > e.from) e.flare *= Math.exp(-dt / .35)
     }
-    const n = clamp(e.rpm + (car ? e.flare * .16 + (e.rpm < .2 ? (random() - .5) * .006 * e.spec.uneven * 10 : 0) : 0), 0, 1), push = clamp(e.load + e.blip * .45 + e.flare * .3, 0, 1), rpm = Math.max(1, engineRpm(e.type, n))
-    engineMix(e.type, n, push, m)
+    const n = clamp(e.rpm + (car ? e.flare * .16 + (e.rpm < .2 ? (random() - .5) * .006 * e.spec.uneven * 10 : 0) : 0), 0, 1), push = clamp(e.load + e.blip * .45 + e.flare * .3, 0, 1), revs = needle(e.type, n, push), rpm = Math.max(1, engineRpm(e.type, revs))
+    engineMix(e.type, revs, push, m)
     for (const layer of e.layers) layer.rate(rpm / layer.rpm)
     e.low(m.low); e.high(1 - m.low); e.drive(m.drive); e.cut(m.cutoff * (1 - .4 * e.dip)); e.intake(m.intake); e.intakeHz(m.intakeHz)
     e.level(now < e.from ? 0 : m.level * (1 - .55 * e.dip) * (1 - .28 * e.calm), now - e.from < .3 ? .09 : .035)
-    e.pops?.(e.spec.crackle * .5 * (e.overrun * (1 - e.load) + e.dip * .35) * smoothstep(.3, .7, e.rpm))
+    e.pops?.(e.spec.crackle * .85 * (e.overrun * (1 - e.load) + e.dip * .35) * smoothstep(.3, .7, e.rpm))
     if (e.whine) { e.whine(m.whine); e.whineHz(m.whineHz) }
   }
 
@@ -195,7 +195,7 @@ export function createAudio({ context = null, seed = 7 } = {}) {
 
     // The countryside is heard on foot and in a slow car, and disappears behind an engine.
     const near = !playing ? .8 : foot ? 1 : flying ? 0 : .45 * (1 - smoothstep(3, 16, speed))
-    g.air.level((foot || !playing ? .05 : .02) * (.35 + gust) * (flying ? 0 : 1), .4); g.air.hz(270 + 150 * gust, .5)
+    g.air.level((foot || !playing ? .06 : .02) * (.35 + gust) * (flying ? 0 : 1), .4); g.air.hz(270 + 150 * gust, .5)
     g.crickets.level(.13 * smoothstep(.35, .85, night) * near, .5)
     if (now > nextBird) {
       const day = (1 - smoothstep(.2, .55, night)) * near

@@ -10,6 +10,7 @@ import { clamp, wrapAngle } from './core/noise.js'
 import { HOUSE, HOME_AIRFIELD, AIRPORT } from './core/mapData.js'
 import { createCar, TUNINGS } from './cars/drive.js'
 import { loadPeople } from './person/index.js'
+import { createPedestrians } from './person/pedestrians.js'
 import { loadParts } from './parts.js'
 import { createInput } from './input.js'
 import { createCameraRig, CAMERA_MODES } from './camera.js'
@@ -87,6 +88,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const traffic = createTraffic({ scene, map, colliders, emit, models: trafficModels, count: TRAFFIC[state.quality] })
   let policeUsed = false
   const police = createPolice({ scene, map, colliders, emit, traffic, makeModel: () => { if (!policeUsed) { policeUsed = true; return policeModel } return policeModel.userData.make?.() || policeModel.clone(true) } })
+  const crowd = createPedestrians({ scene, map, colliders, library: people, sidewalks: [...(buildings.sidewalks || []), ...(airports.sidewalks || [])], quality: state.quality })
   const avatar = people.createPlayer(); scene.add(avatar.object)
   const walker = createWalker({ map, colliders })
   const rig = createCameraRig(camera, { map, colliders })
@@ -98,13 +100,13 @@ export async function createOpenWorld(canvas, callbacks) {
   const playerView = { mode: 'foot', x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, vx: 0, vz: 0, speed: 0, boost: false, model: null, seat: null, hint: null, length: 0 }
 
   function toast(text, extra) { callbacks.onEvent?.({ type: 'toast', text, ...extra }) }
-  function earn(amount) { state.cash = Math.max(0, state.cash + amount); save() }
+  function earn(amount) { if (amount > 0) audio.play('cash'); state.cash = Math.max(0, state.cash + amount); save() }
   function emit(type, data = {}) {
     if (disposed) return
     const near = data.x === undefined ? 1 : clamp(1 - Math.hypot(data.x - player.x, data.z - player.z) / 160, 0, 1)
     if (type === 'impact') {
       if (near <= 0) return
-      effects.sparks(data.x, data.y, data.z, data.nx || 0, data.nz || 0, clamp(data.speed / 22, .1, 1))
+      effects.sparks(data.x, data.y, data.z, data.nx || 0, data.nz || 0, clamp(data.speed / 22, .1, 1), data.body?.vx || 0, data.body?.vz || 0)
       audio.play(data.speed > 5 ? 'crash' : 'scrape', { volume: clamp(data.speed / 24, .12, 1) * near })
       if (current && (data.body === current.body || data.other === current.body)) { rig.shake = Math.max(rig.shake, clamp(data.speed / 16, 0, 1.4)); state.combo = 0 }
     } else if (type === 'nearMiss') {
@@ -190,7 +192,7 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   function toHome() {
     current = null; action = null; state.mode = 'foot'; state.combo = 0; avatar.stop()
-    police.reset(); vehicles.forEach(park)
+    police.reset(); crowd.reset(); vehicles.forEach(park)
     standAt(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.heading); rig.snap(HOUSE.spawn.heading); input.clear(); refreshPlayer()
   }
   function later(seconds, fn) { setTimeout(() => { if (!disposed) fn() }, seconds * 1000) }
@@ -241,7 +243,7 @@ export async function createOpenWorld(canvas, callbacks) {
     const speed = resolveContact(a, b, contact)
     if (speed > 1.5) emit('impact', { x: contact.px, y: a.y + .5, z: contact.pz, speed, nx: contact.nx, nz: contact.nz, kind: 'vehicle', body: a, other: b })
   }
-  const nearBodies = []
+  const nearBodies = [], around = []
   function simulate(dt) {
     state.elapsed += dt; state.hours = (state.hours + dt / HOUR) % 24
     if (action) { action.left -= dt; if (action.left <= 0) action.finish() }
@@ -273,18 +275,14 @@ export async function createOpenWorld(canvas, callbacks) {
     refreshPlayer()
     traffic.update(dt, player, scenery.night)
     if (!frozen) police.update(dt, player, scenery.night)
+    around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const unit of police.units) around.push(unit)
+    crowd.update(dt, player, camera, around)
     if (current?.kind === 'car') tyreEffects(current, dt)
     effects.update(dt)
   }
-  function tyreEffects({ body, id }, dt) {
-    body.wheels.forEach((wheel, i) => {
-      if (body.airborne) return
-      const soft = ['grass', 'gravel', 'snow'].includes(body.surface)
-      if (wheel.sliding > .25 && !soft) {
-        effects.skid(`${id}${i}`, wheel.wx, wheel.wz, .24, wheel.sliding)
-        if (!wheel.front || wheel.sliding > .6) effects.smoke(wheel.wx, wheel.wy + .15, wheel.wz, wheel.sliding * dt * 60, 0xdadada)
-      } else if (soft && player.speed > 7 && !wheel.front) effects.dust(wheel.wx, wheel.wy + .1, wheel.wz, clamp(player.speed / 30, 0, 1) * dt * 60, body.surface)
-    })
+  function tyreEffects(vehicle, dt) {
+    const { body } = vehicle
+    effects.follow(body, dt, vehicles.indexOf(vehicle))
     if (body.health < 35) effects.smoke(body.x + Math.sin(body.heading) * body.hl * .7, body.y + 1, body.z - Math.cos(body.heading) * body.hl * .7, dt * 30 * (1 - body.health / 35), 0x3a3a3a)
   }
 
@@ -302,13 +300,14 @@ export async function createOpenWorld(canvas, callbacks) {
   function setQuality(quality) {
     if (!(quality in TRAFFIC)) return
     state.quality = quality; state.scale = 1
-    scenery.setQuality(quality); buildings.setQuality(quality); airports.setQuality(quality); traffic.setQuality(quality); resize(); sendHud()
+    scenery.setQuality(quality); buildings.setQuality(quality); airports.setQuality(quality); traffic.setQuality(quality); crowd.setQuality(quality); resize(); sendHud()
   }
   const listener = { distance: 0, pan: 0 }
   function nearestSiren() {
     listener.distance = Infinity
     if (police.state.status === 'clear') return null
     for (const unit of police.units) {
+      if (!unit.siren) continue
       const dx = unit.x - camera.position.x, dz = unit.z - camera.position.z, d = Math.hypot(dx, dz)
       if (d < listener.distance) { listener.distance = d; listener.pan = clamp((dx * Math.cos(rig.yaw) + dz * Math.sin(rig.yaw)) / Math.max(d, 1), -1, 1) }
     }
@@ -325,7 +324,7 @@ export async function createOpenWorld(canvas, callbacks) {
     const night = scenery.night, focus = state.phase === 'ready' ? HOUSE.spawn : player
     scenery.setTimeOfDay(state.hours)
     scenery.update(dt, { x: focus.x, y: focus.y ?? map.pads.house.y, z: focus.z }, camera)
-    buildings.setNight(night); buildings.update(dt, focus, camera); airports.setNight(night); airports.update(dt, focus, camera)
+    effects.setNight(night); buildings.setNight(night); buildings.update(dt, focus, camera); airports.setNight(night); airports.update(dt, focus, camera)
     for (const vehicle of vehicles) {
       const lights = vehicle.model.userData.headLights
       if (lights) lights.emissiveIntensity = vehicle === current ? 1.2 + night * 5 : .15
@@ -341,7 +340,7 @@ export async function createOpenWorld(canvas, callbacks) {
     const body = current?.body, siren = playing ? nearestSiren() : null
     audio.update(dt, {
       mode: playing ? state.mode : 'menu',
-      engine: { type: current?.type || 'super', rpm: body ? body.rpm ?? body.engine ?? 0 : 0, load: current?.kind === 'car' ? Number(!!(input.held.forward || input.held.arrowUp)) : body?.throttle ?? .6, on: playing && !!current && !current.wrecked },
+      engine: { type: current?.type || 'super', rpm: body ? body.rpm ?? body.engine ?? 0 : 0, load: body?.throttle ?? (current?.kind === 'car' ? Number(!!(input.held.forward || input.held.arrowUp)) : .6), on: playing && !!current && !current.wrecked },
       speed: playing ? player.speed : 0, slip: body?.slip || 0, surface: body?.surface || walker.surface, wind: clamp(player.speed / 70, 0, 1),
       siren: { on: !!siren, distance: siren?.distance || 0, pan: siren?.pan || 0 }, night, foot: { speed: playing && !current ? walker.speed : 0, surface: walker.surface },
     })
@@ -409,11 +408,11 @@ export async function createOpenWorld(canvas, callbacks) {
     destroy() {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
-      police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      crowd.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
       composer.dispose(); target.dispose(); renderer.dispose()
     },
   }
   if (import.meta.env?.DEV) window.__open = game
-  if (import.meta.env?.DEV) game.debug = { THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  if (import.meta.env?.DEV) game.debug = { THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
   return game
 }

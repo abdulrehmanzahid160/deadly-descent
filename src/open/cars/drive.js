@@ -275,7 +275,9 @@ export function createCar({ map, colliders = null, emit = () => {}, dims, tuning
   /** Steering for on/off keys: the input asks for a share of the front grip, not for an angle. The front wheels also turn
    *  into a slide by themselves, as a real caster does, so holding or releasing a key is enough to catch the car. */
   function steering(h, input, forward) {
-    const v = Math.abs(forward), quick = input * car.steer < 0 || Math.abs(input) < Math.abs(car.steer) ? 1.9 : 1
+    const v = Math.abs(forward)
+    // Letting go centres the wheel slowly at town speed, so taps can hold a medium bend, and quickly at high speed.
+    const quick = input * car.steer < 0 ? 1.9 : Math.abs(input) < Math.abs(car.steer) ? lerp(.8, 1.9, smoothstep(8, 32, v)) : 1
     car.steer = approach(car.steer, input, 3.4 * T.steerRate * quick * lerp(1, .72, clamp(v / 60, 0, 1)) * h)
     let angle
     if (forward < -.5) angle = car.steer * Math.atan(Math.min(Math.tan(T.lock), L * 3.2 / (v * v))) // Calm: a car in reverse wants to swap ends.

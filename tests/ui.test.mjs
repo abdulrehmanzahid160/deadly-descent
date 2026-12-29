@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { createWorldMap } from '../src/open/core/worldMap.js'
 import { PLACES, HOUSE } from '../src/open/core/mapData.js'
 import { project, unproject, worldTransform, zoomAt, keepInside, clampToCircle, simplify, buildShapes, reliefPixels, createRouter, groupMarkers, placeBox, around } from '../src/open/ui/mapView.js'
-import { formatCash, formatDistance, formatClock, parseClock, formatClimb, dayPart, percent, nextCombo, describeEvent, linkify } from '../src/open/ui/format.js'
+import { createInput } from '../src/open/input.js'
+import { BUTTONS, STICKS, TOUCH_NAMES } from '../src/open/ui/controls.js'
+import { formatCash, formatDistance, formatClock, parseClock, formatClimb, dayPart, percent, nextCombo, describeEvent, linkify, carType } from '../src/open/ui/format.js'
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`)
 const map = createWorldMap()
@@ -77,6 +79,19 @@ test('formatting', () => {
   near(parseClock('18:30'), 18.5); assert.equal(parseClock('25:00'), null); assert.equal(parseClock(''), null)
   assert.equal(formatClimb(3.21), '+3.2'); assert.equal(formatClimb(-.01), '0.0'); assert.equal(formatClimb(-4), '\u22124.0')
   assert.equal(dayPart(23), 'Night'); assert.equal(dayPart(12), 'Midday'); assert.equal(percent(.25), 25); assert.equal(percent(140, 100), 100); assert.equal(percent(NaN), 0)
+})
+test('car types come from the tagline', () => {
+  const types = ['Sports car, 4.5 litre V8', 'Fast sedan with room for four', 'SUV that goes anywhere', 'Muscle car', 'Sports sedan', 'Pickup truck', 'Stand-in'].map(tagline => carType({ tagline, name: 'X' }))
+  assert.deepEqual(types, ['Sports', 'Sedan', 'SUV', 'Muscle', 'Sedan', 'Pickup', '']); assert.equal(carType({ name: 'Family Sedan' }), 'Sedan')
+})
+test('every touch control reaches the game', () => {
+  globalThis.addEventListener ??= () => {}
+  const input = createInput({ addEventListener() {} }, { onPress() {}, isPlaying: () => true }), idle = mode => JSON.stringify(input[mode]())
+  for (const mode of ['foot', 'car', 'heli', 'plane']) {
+    const { up, down, left = 'left', right = 'right' } = STICKS[mode] || {}, names = [up, down, left, right, ...BUTTONS[mode].map(([name]) => name)].filter(Boolean), still = idle(mode)
+    for (const name of names) { input.setControl(name, 1); assert.notEqual(idle(mode), still, `${mode}: ${name} does nothing`); input.setControl(name, 0); assert.equal(idle(mode), still); assert.ok(TOUCH_NAMES.includes(name)) }
+  }
+  input.setControl(STICKS.plane.down, 1); assert.equal(input.plane().pitch, 1, 'pulling back climbs')
 })
 test('events become messages', () => {
   const one = nextCombo(null, 1000), two = nextCombo(one, 3000)

@@ -134,6 +134,7 @@ export function driveUnit(u, dt, ctx) {
     want = Math.min(want, Math.max(4.5, Math.sqrt(skill.grip * .92 / Math.max(1e-4, Math.abs(u.aim)))))
     if (u.free < Infinity) want = Math.min(want, Math.sqrt(u.freeV ** 2 + 15 * Math.max(0, u.free - u.hl - 1)))
   }
+  if (want < 0 && !roomBehind(u, ctx)) want = 0
   u.reverseT -= dt
   if (u.reverseT <= 0) {
     u.held = speed < .5 && u.want > 1.5 ? u.held + dt : Math.max(0, u.held - dt * 2)

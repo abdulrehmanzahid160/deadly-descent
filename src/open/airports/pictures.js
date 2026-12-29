@@ -29,11 +29,12 @@ export const LIVERIES = [
   { white: '#f3f5f6', main: '#10305c', line: '#2fa7b8', belly: 0x10305c, engine: 0x10305c, winglet: 0x10305c, title: 'ALPINE AIR', letters: '#10305c' },
   { white: '#f6f4f0', main: '#c8402a', line: '#f0a83a', belly: 0xd9d8d3, engine: 0xf3f1ec, winglet: 0xc8402a, title: 'edelwind', letters: '#c8402a' },
 ]
+/** Night picture of something under floodlights: the day picture, much darker. */
+const floodlit = (g, w, h) => fill(g, 'rgba(0,0,0,.84)', 0, 0, w, h)
 LIVERIES.forEach((livery, i) => {
   put(`body${i}`, 0, 0, i * 200, 1024, 200, (g, w, h, pass) => {
     const X = d => d / BODY.length * w, Y = y => (BODY.y1 - y) / (BODY.y1 - BODY.y0) * h
     if (pass === 'gloss') return fill(g, grey(.27), 0, 0, w, h)
-    if (pass === 'night') return fill(g, '#000', 0, 0, w, h)
     fill(g, livery.white, 0, 0, w, h)
     // The colour runs along the belly and sweeps up into the tail.
     const sweep = off => {
@@ -50,6 +51,7 @@ LIVERIES.forEach((livery, i) => {
     hatch(4.7, -.62, .86, 1.9); hatch(26.1, -.62, .8, 1.85); hatch(14.9, -.1, .55, .95); hatch(16.1, -.1, .55, .95)
     hatch(8, -1.5, 1.8, .95, 'rgba(150,165,180,.5)'); hatch(21.5, -1.45, 1.7, .9, 'rgba(150,165,180,.5)')
     fill(g, '#39434c', X(5.02), Y(.62), 5, 8); fill(g, '#39434c', X(26.4), Y(.62), 5, 8)
+    if (pass === 'night') floodlit(g, w, h)
   })
   put(`fin${i}`, 0, i * 256, 400, 256, 256, (g, w, h, pass) => {
     if (pass === 'gloss') return fill(g, grey(.27), 0, 0, w, h)
@@ -66,8 +68,8 @@ LIVERIES.forEach((livery, i) => {
   })
   put(`title${i}`, 0, 512, 400 + i * 110, 512, 110, (g, w, h, pass) => {
     if (pass === 'gloss') return fill(g, grey(.27), 0, 0, w, h)
-    if (pass === 'night') return fill(g, '#000', 0, 0, w, h)
     fill(g, livery.white, 0, 0, w, h); text(g, livery.title, w / 2, h / 2 + 2, i ? 100 : 84, livery.letters, { weight: i ? 700 : 800, italic: !i, max: w - 14 })
+    if (pass === 'night') floodlit(g, w, h)
   })
 })
 put('tanker', 0, 512, 620, 512, 120, (g, w, h, pass) => {

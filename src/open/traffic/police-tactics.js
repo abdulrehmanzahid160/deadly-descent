@@ -62,7 +62,7 @@ export function createTactics({ map, network }) {
   /** Aim point and speed for one unit in pursuit. */
   function pursue(u, prey, ctx) {
     const dy = Math.abs(prey.y - u.y), slow = prey.speed < 4
-    u.away = Math.hypot(prey.x - u.x, prey.z - u.z); u.stray = .45; u.ram = false
+    u.away = Math.hypot(prey.x - u.x, prey.z - u.z); u.stray = .45; u.ram = u.backing = false
     if (prey.foot) { onFoot(u, prey, ctx); return }
     if (prey.onRoad && u.onRoad && u.road === prey.road) {
       const gap = between(u.road, u.s, prey.s)
@@ -130,6 +130,12 @@ export function createTactics({ map, network }) {
     u.stray = prey.onRoad ? .2 : 0
     if (slow) {
       u.tx = x; u.tz = z
+      const sin = Math.sin(u.heading), cos = Math.cos(u.heading), on = dx * sin - dz * cos
+      if (on < -1.2 && d < 28 && sin * prey.fx - cos * prey.fz > .4) {
+        // Overshot: back up into place instead of turning round.
+        u.backing = true; u.want = -Math.min(7, Math.sqrt(5 * d)); u.curve = clamp(2 * (dx * cos + dz * sin) / (d * d), -.2, .2)
+        return
+      }
       // Close enough counts: a car pressed against the player's does not need to shuffle.
       u.want = d < 1.5 || (u.away < prey.hl + u.hl + 1.6 && Math.abs(u.speed) < 1 && u.settled > 1.2) ? 0 : Math.min(15, Math.sqrt(6.5 * Math.max(0, d - .8)) + .8)
       return

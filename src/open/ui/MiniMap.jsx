@@ -17,7 +17,9 @@ export default function MiniMap() {
     const view = { x: 0, z: 0, px: 0, py: 0, scale: 1, turn: 0 }, p = {}
     let frame, range = RANGE[hud.get().mode] || 190, size = 0, dpr = 1, last = 0, way = null, wayKey = '', wayAt = 0, shown = ''
     const resize = () => {
-      size = canvas.clientWidth; dpr = Math.min(2, devicePixelRatio || 1)
+      // Past its normal size the whole drawing is magnified, so icons grow with the rest of the interface.
+      const wide = canvas.clientWidth, zoom = Math.max(1, wide / 208)
+      size = wide / zoom; dpr = Math.min(2, devicePixelRatio || 1) * zoom
       canvas.width = canvas.height = Math.max(1, Math.round(size * dpr))
     }
     const observer = new ResizeObserver(resize)

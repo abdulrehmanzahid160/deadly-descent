@@ -46,7 +46,7 @@ export function createHeliSim({ map, colliders, emit }) {
     let climb
     if (!manned) { climb = -Math.min(6, .7 + height * .4); hold = null }
     else if (Math.abs(lift) > .02) { climb = lift > 0 ? lift * CLIMB : lift * SINK; hold = null }
-    else { hold ??= body.y + body.vy * .45; climb = clamp((hold - body.y) * 1.4, -4, 4) }
+    else { hold ??= body.y + body.vy * .8; climb = clamp((hold - body.y) * 1.4, -4, 4) }
     if (manned && lift >= 0 && speed > 12) {
       // Rising ground ahead: climb over it rather than fly into it.
       for (let t = 1; t <= 3; t++) {

@@ -83,9 +83,10 @@ test('stable at top speed: key taps never start a slide', () => {
   }
 })
 
-/** Drives a road in its right-hand lane. keyboard: steer is only -1, 0 or 1 and is decided ten times a second, like a person. */
-function follow(car, road, { limit, keyboard = false, dir = 1, margin = .8, accel = 6.5 }) {
-  const lane = map.laneOffset(road, road.lanes > 1 ? 1 : 0, dir), pose = {}, half = road.halfWidth
+/** Drives a road in its right-hand lane. keyboard: steer is only -1, 0 or 1 and is decided ten times a second, like a person.
+ *  middle: 1 keeps to the lane, 0 drives on the centre line. */
+function follow(car, road, { limit, keyboard = false, dir = 1, margin = .8, accel = 6.5, middle = 1 }) {
+  const lane = map.laneOffset(road, road.lanes > 1 ? 1 : 0, dir) * middle, pose = {}, half = road.halfWidth
   const start = road.closed ? 0 : dir > 0 ? 3 : road.length - 3, distance = road.closed ? road.length : road.length - 10
   let s = start, travelled = 0, steer = 0, wait = 0, worst = 0, time = 0, sum = 0, lift = 0
   map.roadPose(road, s, lane, pose); car.place(pose.x, pose.z, pose.heading + (dir < 0 ? Math.PI : 0))
@@ -135,6 +136,18 @@ test('keyboard autopilot: highway at 150, pass at 60, every car', () => {
   }
 })
 
+test('keyboard autopilot climbs the private drive and comes down again, every car', () => {
+  const road = map.roadById.driveway, rise = road.ys[road.segments] - road.ys[0]
+  console.log(`# driveway: ${road.length.toFixed(0)} m long, climbs ${rise.toFixed(0)} m, half width ${road.halfWidth.toFixed(1)} m`)
+  for (const id of Object.keys(TUNINGS)) for (const dir of [1, -1]) {
+    // A narrow private road without traffic: people drive it near the middle. Strictly in the lane it only has to stay off the grass.
+    const strict = follow(make(id, map), road, { limit: road.limit, keyboard: true, dir }), r = follow(make(id, map), road, { limit: road.limit, keyboard: true, dir, middle: .5 })
+    console.log(`# keys driveway ${id} strictly in the lane: ${strict.worst.toFixed(2)} m from the centre`)
+    assert.ok(strict.worst < road.halfWidth - .7 && strict.travelled >= strict.distance, `${id} ${JSON.stringify(strict)}`)
+    report(`keys driveway ${dir > 0 ? 'up' : 'down'} ${id} at ${road.limit}`, r)
+    assert.ok(!r.left && r.travelled >= r.distance, `${id} ${JSON.stringify(r)}`)
+  }
+})
 test('keyboard autopilot at four fifths of top speed on the highway', () => {
   for (const id of Object.keys(TUNINGS)) {
     const limit = Math.round(TUNINGS[id].top * .8), r = follow(make(id, map), map.roadById.highway, { limit, keyboard: true })

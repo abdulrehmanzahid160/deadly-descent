@@ -43,7 +43,7 @@ const stand = {
     loadPoliceModel: async () => { const make = () => { const g = adapt(oldTraffic('sedan', '#f2f4f5'), dims); g.userData.make = make; return g }; return make() },
     loadTrafficModels: async () => ['sedan', 'pickup', 'truck'].map(type => ({ id: type, dims, make: color => adapt(oldTraffic(type, color), dims) })), disposeCarModels: nothing,
   },
-  effects: { createEffects: () => ({ skid: nothing, smoke: nothing, sparks: nothing, dust: nothing, update: nothing, clear: nothing, destroy: nothing }) },
+  effects: { createEffects: () => ({ skid: nothing, smoke: nothing, sparks: nothing, dust: nothing, flame: nothing, follow: nothing, setNight: nothing, update: nothing, clear: nothing, destroy: nothing }) },
   traffic: { createTraffic: () => ({ cars: [], update: nothing, setQuality: nothing, reset: nothing, destroy: nothing }) },
   police: { createPolice: () => ({ units: [], state: { level: 0, status: 'clear', evade: 0, busted: 0 }, update: nothing, reset: nothing, destroy: nothing }) },
   aircraft: { createHelicopter: craft('heli'), createPlane: craft('plane') },

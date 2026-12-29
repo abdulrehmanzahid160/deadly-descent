@@ -48,7 +48,7 @@ export default function FullMap({ onClose, keysRef }) {
   useEffect(() => {
     const canvas = canvasRef.current, ctx = canvas.getContext('2d'), { painter } = world, { half } = painter.map
     const view = { x: 0, z: 0, px: 0, py: 0, scale: 0, turn: 0 }, p = {}
-    let frame = 0, w = 0, h = 0, dpr = 1, min = .1, left = 0, bottom = 0, reserved = []
+    let frame = 0, w = 0, h = 0, dpr = 1, min = .1, left = 0, bottom = 0, reserved = [], zoom = 1
     const redraw = () => { frame ||= requestAnimationFrame(draw) }
     function text(value, x, y, font, color, spacing) {
       ctx.font = font; ctx.letterSpacing = spacing; ctx.lineJoin = 'round'
@@ -100,7 +100,9 @@ export default function FullMap({ onClose, keysRef }) {
     }
     function resize() {
       const style = getComputedStyle(canvas), first = !w
-      w = canvas.clientWidth; h = canvas.clientHeight; dpr = Math.min(2, devicePixelRatio || 1)
+      // On big screens the whole drawing is magnified, so icons and names grow with the rest of the interface.
+      zoom = Math.max(1, parseFloat(style.fontSize) / 16)
+      w = canvas.clientWidth / zoom; h = canvas.clientHeight / zoom; dpr = Math.min(2, devicePixelRatio || 1) * zoom
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr)
       // The panel covers part of the canvas, so centre the map in what is left.
       left = parseFloat(style.getPropertyValue('--panel-left')) / 100 * w || 0; bottom = parseFloat(style.getPropertyValue('--panel-bottom')) / 100 * h || 0
@@ -109,7 +111,7 @@ export default function FullMap({ onClose, keysRef }) {
       const frameBox = canvas.getBoundingClientRect()
       reserved = [...rootRef.current.querySelectorAll('.dd-close, .dd-map-tools button')].map(button => {
         const box = button.getBoundingClientRect()
-        return { x: box.x + box.width / 2 - frameBox.x, y: box.y + box.height / 2 - frameBox.y, w: box.width + 8, h: box.height + 8 }
+        return { x: (box.x + box.width / 2 - frameBox.x) / zoom, y: (box.y + box.height / 2 - frameBox.y) / zoom, w: box.width / zoom + 8, h: box.height / zoom + 8 }
       })
       if (first) { view.x = 0; view.z = -20; view.scale = min * 1.1 }
       view.scale = clamp(view.scale, min, MAX)
@@ -121,14 +123,14 @@ export default function FullMap({ onClose, keysRef }) {
     let moved = 0, pinch = 0
     const spread = () => { const [a, b] = [...pointers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
     function down(event) {
-      canvas.setPointerCapture(event.pointerId); pointers.set(event.pointerId, { x: event.offsetX, y: event.offsetY })
+      canvas.setPointerCapture(event.pointerId); pointers.set(event.pointerId, { x: event.offsetX / zoom, y: event.offsetY / zoom })
       if (pointers.size === 1) moved = 0; else { moved = 99; pinch = spread().d }
     }
     function move(event) {
       const last = pointers.get(event.pointerId)
       if (!last) return
-      const dx = event.offsetX - last.x, dy = event.offsetY - last.y, count = pointers.size
-      last.x = event.offsetX; last.y = event.offsetY; moved += Math.abs(dx) + Math.abs(dy)
+      const dx = event.offsetX / zoom - last.x, dy = event.offsetY / zoom - last.y, count = pointers.size
+      last.x = event.offsetX / zoom; last.y = event.offsetY / zoom; moved += Math.abs(dx) + Math.abs(dy)
       if (moved < 5) return
       view.x -= dx / view.scale / count; view.z -= dy / view.scale / count
       if (count === 2) { const now = spread(); zoomAt(view, now.x, now.y, now.d / (pinch || now.d), min, MAX); pinch = now.d }
@@ -138,14 +140,14 @@ export default function FullMap({ onClose, keysRef }) {
       if (!pointers.delete(event.pointerId)) return
       canvas.classList.remove('is-panning')
       if (event.type !== 'pointerup' || moved >= 5) return
-      const now = act.current, mark = now.state.waypoint, hit = (x, z, r) => { project(view, x, z, p); return Math.hypot(p.x - event.offsetX, p.y - event.offsetY) < r }
+      const now = act.current, mark = now.state.waypoint, hit = (x, z, r) => { project(view, x, z, p); return Math.hypot(p.x - event.offsetX / zoom, p.y - event.offsetY / zoom) < r }
       if (mark && hit(mark.x, mark.z, 18)) { now.setWaypoint(null); return }
-      const place = painter.places.find(item => hit(item.x, item.z, RADIUS + 6)), at = place || unproject(view, event.offsetX, event.offsetY)
+      const place = painter.places.find(item => hit(item.x, item.z, RADIUS + 6)), at = place || unproject(view, event.offsetX / zoom, event.offsetY / zoom)
       if (Math.abs(at.x) < half && Math.abs(at.z) < half) now.setWaypoint({ x: at.x, z: at.z })
     }
     function wheel(event) {
       event.preventDefault()
-      zoomAt(view, event.offsetX, event.offsetY, Math.exp(-clamp(event.deltaY, -240, 240) * .0016), min, MAX); keepInside(view, half); redraw()
+      zoomAt(view, event.offsetX / zoom, event.offsetY / zoom, Math.exp(-clamp(event.deltaY, -240, 240) * .0016), min, MAX); keepInside(view, half); redraw()
     }
     canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move)
     for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, up)

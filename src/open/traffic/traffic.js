@@ -17,7 +17,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
   const network = createNetwork(map), random = seeded(20241), fleet = createFleet({ scene, models })
   const cars = [], units = [], bodies = [], hits = [], loose = []
   const walker = { kind: 'person', x: 0, y: 0, z: 0, heading: 0, hl: .4, hw: .4, height: 1.8, vx: 0, vz: 0, mass: 80 }
-  const view = { x: 0, y: 0, z: 0, fx: 0, fz: 0, speed: 0, body: null, road: null }
+  const view = { x: 0, y: 0, z: 0, fx: 0, fz: 0, speed: 0, vx: 0, vz: 0, body: null, road: null }
   let target = count ?? COUNTS[quality], time = 0, spawnClock = 0, serial = 0, fresh = true
   const isTraffic = road => road.traffic
   const laneT = (road, lane) => map.laneOffset(road, lane, 1)
@@ -59,16 +59,24 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
       pace: (heavy ? .8 : .9) + random() * .16, headway: 1.1 + random() * .7, phase: random() * 9, met: false, nearT: -1, spin: 0,
     }
   }
+  /** Either way, but far out mostly the way that brings the car nearer: the others would leave again at once. */
+  function pickDirection(p, d) {
+    const dir = random() < .5 ? 1 : -1
+    if (d < 300 || random() < .15) return dir
+    map.roadPose(p.road, p.s, 0, pose)
+    const v = network.calmSpeed(p.road, dir, p.s) * dir, rx = Math.sin(pose.heading) * v - view.vx, rz = -Math.cos(pose.heading) * v - view.vz
+    return rx * (view.x - p.x) + rz * (view.z - p.z) > 0 ? dir : -dir
+  }
   const WEIGHT = { highway: 1, road: .75, street: .7, pass: .4 }
   function spawnOne(anywhere) {
     for (let tries = 0; tries < 30; tries++) {
       const p = network.points[Math.floor(random() * network.points.length)], d = Math.hypot(p.x - view.x, p.z - view.z)
       if (d > FAR || d < (anywhere ? 45 : NEAR) || random() > WEIGHT[p.road.type] * (p.road === view.road ? 1 : .38) * (1.15 - d / 900)) continue
-      const { road } = p, dir = random() < .5 ? 1 : -1, lane = road.lanes > 1 && random() < .62 ? 1 : 0, s = map.wrapS(road, p.s + random() * 16 - 8)
+      const { road } = p, dir = pickDirection(p, d), lane = road.lanes > 1 && random() < .62 ? 1 : 0, s = map.wrapS(road, p.s + random() * 16 - 8)
       if (network.stops.get(road).some(stop => Math.min(ahead(road, 1, s, stop.s), ahead(road, -1, s, stop.s)) < 34)) continue
       if (!anywhere && !hidden(p.x, p.z, p.y)) continue
       const v = network.calmSpeed(road, dir, s) * .85
-      if (bodies.some(b => (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < (b.mode === 'lane' && b.road === road && b.dir === dir && b.lane !== lane ? 100 : (16 + v * 1.1) ** 2))) continue
+      if (bodies.some(b => (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < (b.mode === 'lane' && b.road === road && (b.dir !== dir || b.lane !== lane) ? 100 : (16 + v * 1.1) ** 2))) continue
       const c = setOnRoad(newCar(), road, dir, lane, s, v)
       cars.push(c); bodies.push(c); fleet.add(c)
       return true
@@ -133,7 +141,11 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
       const dx = o.x - node.x, dz = o.z - node.z, speed = Math.hypot(o.vx, o.vz)
       if (dx * dx + dz * dz > (25 + speed * clear) ** 2 || (speed < .8 && c.wait > 3) || long) continue
       if ((o.x - c.x) * sin - (o.z - c.z) * cos < 0 && o.vx * sin - o.vz * cos > 0) continue
-      for (let t = 0; t < clear; t += .4) {
+      if (!m.stay && speed > 6) {
+        const d = Math.hypot(dx, dz), on = -(dx * o.vx + dz * o.vz) / (d * speed)
+        if (d > 14 && on > .8 && (d - 8) / (speed * on) < clear + .8 && node.roads.some(({ road, s }) => { const p = map.roadPose(road, s, 0, pose), side = dx * Math.sin(p.heading) - dz * Math.cos(p.heading); return network.project(road, s + side, o.x, o.z, seen) && Math.abs(seen.lat) < road.halfWidth + 2 })) return false
+      }
+      for (let t = 0, pace = Math.min(.4, 2.8 / Math.max(speed, .1)); t < clear; t += pace) {
         const x = o.x + o.vx * t, z = o.z + o.vz * t
         for (let i = 0; i <= m.n; i += 3) if ((x - m.xs[i]) ** 2 + (z - m.zs[i]) ** 2 < 11) return false
       }
@@ -212,7 +224,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
       if (other.d <= 0 || (turning && other.d > c.dist + 9)) continue
       // While moving across, only what cannot be cleared in time counts as being in the way.
       const need = shift > .25 ? other.hi + c.hw + pad - c.t : shift < -.25 ? c.t - other.lo + c.hw + pad : 0
-      const settle = need <= 0 || gap > Math.max(2.1 * Math.sqrt(6 * need), v * (need / Math.max(across, .3) + .5)), lo = (settle ? c.goal : Math.min(c.t, c.goal)) - c.hw - pad, hi = (settle ? c.goal : Math.max(c.t, c.goal)) + c.hw + pad
+      const settle = need <= 0 || gap > (c.passing ? passRoom(need) : Math.max(2.1 * Math.sqrt(6 * need), v * (need / Math.max(across, .3) + .5))), lo = (settle ? c.goal : Math.min(c.t, c.goal)) - c.hw - pad, hi = (settle ? c.goal : Math.max(c.t, c.goal)) + c.hw + pad
       if (other.hi < lo || other.lo > hi) continue
       // Two drivers nose to nose will never move by themselves either.
       const facing = c.stuck > 3 && Math.cos(o.heading - c.heading) < -.5
@@ -242,6 +254,8 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
       }
     }
   }
+  /** Metres a slow car needs to move this far sideways. */
+  const passRoom = across => across / .55 + 1.2
   const spans = []
   /** Looks for a way round something that is not going to move. */
   function findPass(c) {
@@ -258,7 +272,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
       if (t > edge + .9 || t < -edge) continue
       let ok = true
       for (let i = 0; ok && i < spans.length; i += 2) if (spans[i + 1] > t - c.hw - .3 && spans[i] < t + c.hw + .3) ok = false
-      if (!ok || c.gap < 2.1 * Math.sqrt(6 * Math.abs(t - c.t)) - 1.5) continue
+      if (!ok || c.gap < passRoom(Math.abs(t - c.t)) + .8) continue
       for (const o of bodies) {
         if (o === c || !locate(c, o, 170) || other.hi < Math.min(t, c.t) - c.hw - .4 || other.lo > Math.max(t, c.t) + c.hw + .4) continue
         // Oncoming cars must not arrive before we are back; faster ones behind go first.
@@ -522,7 +536,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
   // ---------------------------------------------------------------- every frame
   function look(player) {
     const { body } = player
-    view.x = player.x; view.y = player.y; view.z = player.z; view.speed = player.speed; view.body = body || null
+    view.x = player.x; view.y = player.y; view.z = player.z; view.speed = player.speed; view.vx = player.vx || 0; view.vz = player.vz || 0; view.body = body || null
     const v = Math.hypot(player.vx || 0, player.vz || 0)
     if (v > 3) { view.fx = player.vx / v; view.fz = player.vz / v } else if (body) { view.fx = Math.sin(body.heading); view.fz = -Math.cos(body.heading) } else view.fx = view.fz = 0
     bodies.length = loose.length = 0

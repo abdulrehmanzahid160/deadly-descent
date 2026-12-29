@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { clamp } from '../core/noise.js'
 import { useGame, useHud } from './store.js'
-import { BUTTONS, STICKS } from './controls.js'
+import { BUTTONS, STICKS, TOUCH_NAMES } from './controls.js'
 import Icon from './Icon.jsx'
 
 export function HoldButton({ name, className = '', label, children }) {
@@ -35,7 +35,7 @@ function Stick({ map }) {
     const length = Math.hypot(x, y)
     if (length > 1) { x /= length; y /= length }
     knobRef.current.style.transform = `translate(${x * r * .55}px, ${y * r * .55}px)`
-    const ease = v => Math.abs(v) < .18 ? 0 : +(Math.sign(v) * clamp((Math.abs(v) - .18) / .74, 0, 1)).toFixed(2)
+    const ease = v => Math.abs(v) < .3 ? 0 : +(Math.sign(v) * clamp((Math.abs(v) - .2) / .7, 0, 1)).toFixed(2) // Wide enough that a push up is not also a turn.
     send(ease(x), ease(y))
   }
   function release() { if (knobRef.current) knobRef.current.style.transform = ''; send(0, 0) }
@@ -50,7 +50,7 @@ export default function Touch({ onPause, onMap }) {
   const { game } = useGame(), mode = useHud(hud => hud.mode)
   // Nothing may stay pressed when the layout changes under a finger.
   useEffect(() => () => {
-    for (const name of ['forward', 'back', 'left', 'right', 'up', 'down', 'run', 'jump', 'use', 'handbrake', 'boost', 'camera', 'brake']) game.setControl(name, 0)
+    for (const name of TOUCH_NAMES) game.setControl(name, 0)
   }, [game, mode])
   return (
     <div className="dd-touches" key={mode}>

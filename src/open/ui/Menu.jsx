@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGame, useHud, useOverlayKeys } from './store.js'
-import { dayPart, formatClock, linkify, parseClock } from './format.js'
+import { carType, dayPart, formatClock, linkify, parseClock } from './format.js'
 import { ALWAYS, CONTROLS } from './controls.js'
 import { Keys } from './Hud.jsx'
 import Icon from './Icon.jsx'
@@ -17,7 +17,7 @@ function Garage({ settings, onPaint }) {
   return (
     <>
       <div className="dd-tabs" role="group" aria-label="Cars">
-        {game.cars.map(item => <button key={item.id} aria-pressed={item.id === current} onClick={() => setCurrent(item.id)}><i style={{ '--paint': colorOf(item) }} />{item.name}</button>)}
+        {game.cars.map(item => <button key={item.id} aria-pressed={item.id === current} onClick={() => setCurrent(item.id)}><i style={{ '--paint': colorOf(item) }} /><span>{item.name}<small>{carType(item)}</small></span></button>)}
       </div>
       <div className="dd-paint" style={{ '--paint': color }}><div><h3 className="dd-display">{car.name}</h3><p>{car.tagline}</p></div></div>
       <div className="dd-garage-row">
@@ -76,7 +76,7 @@ const Controls = () => (
   <div className="dd-controls">
     {useGame().touch && <p className="dd-note is-wide">On a touch screen, use the buttons over the game. With a keyboard:</p>}
     {CONTROLS.map(list => <section key={list.mode}><h3 className="dd-display">{list.title}</h3><Keys keys={list.keys} /></section>)}
-    <section className="is-wide"><h3 className="dd-display">Any time</h3><Keys keys={[ALWAYS[0], [['P', 'Esc'], 'Pause']]} /></section>
+    <section className="is-wide"><h3 className="dd-display">Any time</h3><Keys keys={[ALWAYS[0], [['P', 'Esc'], 'Pause'], [['K'], 'Controls on screen']]} /></section>
   </div>
 )
 

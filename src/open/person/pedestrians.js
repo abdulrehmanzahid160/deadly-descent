@@ -30,11 +30,13 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
   }
   function welcome(zone, loop, i, dir, x, z) {
     const body = recruit(), heading = headingAt(loop, i, dir)
+    map.groundAt(x, z, ground)
     const p = {
-      x, y: map.groundAt(x, z, ground).y, z, heading, speed: 0, vx: 0, vz: 0, state: 'walk',
+      x, y: ground.y, z, heading, speed: 0, vx: 0, vz: 0, state: 'walk',
       body, zone, loop, i, dir, link: null, pace: between(1, 1.62), offset: KEEP_RIGHT + between(-.18, .22), dodge: 0, clock: 0, turning: 0,
       rest: zone.id === 'town' ? between(6, 45) : between(2, 10), chat: between(3, 14), nerve: between(.08, .26), face: null, mate: null, talks: false,
       threat: null, side: 0, stuck: 0, reversed: 0, lean: 0, squeezed: 0, skip: 0, wait: 0, think: random() * .1, frame: random() * .1, away: 0, gone: false,
+      want: 0, course: heading, floor: ground.y, hurry: 0, shaken: false, crossing: null, late: 0, fromX: x, fromZ: z,
     }
     people.push(p); body.avatar.object.visible = true
     return p
@@ -95,6 +97,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
       cars.push(car)
     }
   }
+  const carNear = p => { for (const { b, speed } of cars) if (speed > 1 && Math.abs(b.x - p.x) < 9 + speed && Math.abs(b.z - p.z) < 9 + speed) return true; return false }
   /** Seconds until this car reaches the person, or Infinity if it will miss. Leaves its sideways offset in miss. */
   let miss = 0
   function danger(car, p, exposed, margin) {
@@ -158,7 +161,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     }
     return best
   }
-  function sense(p) {
+  function sense(p, dt) {
     const exposed = p.state === 'cross' || onRoad(map, p.x, p.z)
     let worst = null, soonest = Infinity, offset = 0
     for (const car of cars) {
@@ -173,7 +176,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     if (!worst) return
     if (p.state !== 'flee') {
       // A moment to react, unless there is no time for one.
-      if (p.state !== 'stumble' && soonest > .9 && (p.away += .016) < p.nerve) return
+      if (p.state !== 'stumble' && soonest > .9 && (p.away += dt) < p.nerve) return
       if (p.mate) part(p, .3)
       p.state = 'flee'; p.threat = null
     }
@@ -293,7 +296,8 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
       if (rushed) { p.dir = -dir; return false } // No time to wait for a gap.
       ux = loop.xs[end] - p.x; uz = loop.zs[end] - p.z
     } else {
-      const links = !rushed && !p.skip && loop.links.get(p.i)
+      // They cut corners, so look a little ahead as well.
+      const links = !rushed && !p.skip && (loop.links.get(p.i) || loop.links.get(step(loop, p.i, dir)) || loop.links.get(next))
       if (!links) return false
       p.skip = 3
       if (random() > .45) return false
@@ -357,7 +361,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     }
   }
   function move(p, dt, player, late) {
-    if (late) { if (p.state !== 'stumble') sense(p); p.want = decide(p, late, player); p.course = aim.heading }
+    if (late) { if (p.state !== 'stumble') sense(p, late); p.want = decide(p, late, player); p.course = aim.heading }
     if (p.state === 'stumble') {
       const ease = Math.exp(-1.7 * dt)
       p.vx *= ease; p.vz *= ease
@@ -376,7 +380,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     if (late) {
       touchCars(p, late)
       p.floor = map.groundAt(p.x, p.z, ground).y
-    }
+    } else colliders.pushCircle(p, RADIUS)
     p.y += (p.floor - p.y) * (Math.abs(p.floor - p.y) > 1.2 ? 1 : 1 - Math.exp(-14 * dt))
     const real = Math.min(RUN + 1, Math.hypot(p.x - p.fromX, p.z - p.fromZ) / dt)
     p.speed += (real - p.speed) * Math.min(1, dt * 12)
@@ -386,7 +390,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     } else p.stuck = Math.max(0, p.stuck - dt)
     p.lean = Math.max(0, p.lean - dt * 1.05)
   }
-  function show(p, dt, player) {
+  function show(p, dt) {
     const { avatar, meshes } = p.body, d = Math.hypot(p.x - eye.x, p.z - eye.z), { object } = avatar, visible = d < HIDE
     if (object.visible !== visible) object.visible = visible
     if (!visible) return
@@ -402,7 +406,6 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     if (p.frame < every) return
     avatar.setMotion(p.speed < .06 ? 0 : p.speed, { turning: p.turning })
     avatar.update(p.frame); p.frame = 0
-    void player
   }
 
   function update(dt, player, camera, vehicles = []) {
@@ -419,13 +422,13 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
       for (const zone of zones) if (Math.hypot(player.x - zone.x, player.z - zone.z) < zone.r + FAR && population(zone) < wanted(zone)) for (let k = 0, n = people.length; k < 4 && people.length === n; k++) populate(zone, player)
     }
     for (const p of people) {
-      // Close by they think every frame; further off, ten times a second.
-      p.think += dt; p.late = Math.hypot(p.x - player.x, p.z - player.z) < 60 || p.think > .1 ? p.think : 0
+      // Near the player or a moving car they think every frame; elsewhere ten times a second.
+      p.think += dt; p.late = p.think > .1 || Math.hypot(p.x - player.x, p.z - player.z) < 60 || carNear(p) ? p.think : 0
       if (p.late) p.think = 0
       move(p, dt, player, p.late)
     }
     keepApart(player)
-    for (const p of people) { settle(p, dt, p.late); show(p, dt, player) }
+    for (const p of people) { settle(p, dt, p.late); show(p, dt) }
   }
 
   function trim(zone) { while (population(zone) > wanted(zone)) dismiss(people.reduce((far, p) => p.zone === zone && (!far || Math.hypot(p.x - eye.x, p.z - eye.z) > Math.hypot(far.x - eye.x, far.z - eye.z)) ? p : far, null)) }

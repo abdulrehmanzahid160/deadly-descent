@@ -135,16 +135,19 @@ function Prompt() {
   return <p className="dd-prompt" role="status"><kbd>{key}</kbd><span>{text}</span></p>
 }
 
-/** The controls for each way of moving, shown the first time only. */
+const HINT_TIME = 12000 // Matches dd-hints in ui.css, which fades the list out at the end.
+/** The controls for each way of moving: shown the first time, then whenever the player presses K. */
 function Hints() {
-  const mode = useHud(hud => hud.mode), [seen, setSeen] = useState(() => readSettings().hints || {}), known = !!seen[mode]
+  const mode = useHud(hud => hud.mode), [seen, setSeen] = useState(() => readSettings().hints || {}), [called, setCalled] = useState('')
+  const list = CONTROLS.find(item => item.mode === mode), open = !!list && (called === mode || !seen[mode])
   useEffect(() => {
-    if (known) return
-    const timer = setTimeout(() => setSeen(previous => { const next = { ...previous, [mode]: 1 }; writeSettings({ hints: next }); return next }), 11000)
-    return () => clearTimeout(timer)
-  }, [mode, known])
-  const list = CONTROLS.find(item => item.mode === mode)
-  if (known || !list) return null
+    const hide = () => { const next = { ...readSettings().hints, [mode]: 1 }; writeSettings({ hints: next }); setSeen(next); setCalled('') }
+    const onKey = event => { if (event.code === 'KeyK' && !event.repeat) { if (open) hide(); else setCalled(mode) } }
+    const timer = open ? setTimeout(hide, HINT_TIME) : 0
+    window.addEventListener('keydown', onKey)
+    return () => { clearTimeout(timer); window.removeEventListener('keydown', onKey) }
+  }, [mode, open])
+  if (!open) return null
   return (
     <aside className="dd-hints" key={mode} aria-label={`${list.title} controls`}>
       <h2 className="dd-display">{list.title}</h2>

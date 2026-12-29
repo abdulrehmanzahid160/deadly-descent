@@ -5,14 +5,16 @@ export const CONTROLS = [
   { mode: 'heli', title: 'Helicopter', keys: [[['Space'], 'Up'], [['Shift'], 'Down'], [['W', 'S'], 'Forward, back'], [['A', 'D'], 'Turn'], [['Q', 'E'], 'Slide'], [['F'], 'Get out']] },
   { mode: 'plane', title: 'Plane', keys: [[['W', 'S'], 'Throttle'], [['\u2191', '\u2193'], 'Pitch'], [['\u2190', '\u2192'], 'Roll'], [['Q', 'E'], 'Rudder'], [['B'], 'Brake'], [['F'], 'Get out']] },
 ]
-export const ALWAYS = [[['M'], 'Map'], [['P'], 'Pause']]
+export const ALWAYS = [[['M'], 'Map'], [['P'], 'Pause'], [['K'], 'Show or hide this list']]
 
 // Touch: what each button sends. Values are 0..1; the sticks send part values.
 export const STICKS = {
   foot: { label: 'Walk', up: 'forward', down: 'back', left: 'left', right: 'right' },
   heli: { label: 'Fly and turn', up: 'forward', down: 'back', left: 'left', right: 'right' },
-  plane: { label: 'Pull back to climb', up: 'down', down: 'up', left: 'left', right: 'right' }, // Like a real stick.
+  // The game reads pitch from the arrow names (its 'up' and 'down' are the helicopter's lift). Pulling back climbs, like a real stick.
+  plane: { label: 'Pull back to climb', up: 'arrowUp', down: 'arrowDown', left: 'left', right: 'right' },
 }
+export const TOUCH_NAMES = ['forward', 'back', 'left', 'right', 'up', 'down', 'arrowUp', 'arrowDown', 'run', 'jump', 'use', 'handbrake', 'boost', 'camera', 'brake']
 export const BUTTONS = {
   foot: [['run', 'Run'], ['jump', 'Jump', 'main']],
   car: [['boost', 'Boost', 'small'], ['handbrake', 'Drift', 'small'], ['back', 'Brake'], ['forward', 'Gas', 'main']],

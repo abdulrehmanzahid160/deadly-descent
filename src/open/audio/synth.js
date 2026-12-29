@@ -104,7 +104,7 @@ export function engineLoop(type, layer, seed = 5) {
 function noiseLoop(random) {
   const x = white(RATE * 5, random), a = filter(x, 'low', 220, .5, true), b = filter(x, 'low', 1400, .5, true)
   for (let i = 0; i < x.length; i++) x[i] = a[i] * 3.2 + b[i] * 1.2 + x[i] * .22
-  return toRms(x, .2)
+  return toRms(filter(x, 'high', 55, .6, true), .2) // Deeper rumble only eats headroom.
 }
 function grains(seconds, perSecond, random, hz, decay) {
   const out = make(seconds)
@@ -165,8 +165,8 @@ function cricketLoop(random) {
 // ---- One-shots ----------------------------------------------------------------------------------------------------
 function crash(random, size) {
   const out = make(.5 + size * 1.1)
-  ring(out, 0, [[52 + random() * 12, 1, .09 + size * .05], [96, .8, .06], [171, .5, .045]], .002)
-  puff(out, 0, 1.5, .03 + size * .035, random, 'low', 500 + size * 900, .7, .002)
+  ring(out, 0, [[52 + random() * 12, 1, .09 + size * .05], [96, .8, .06], [171, .7, .045], [305, .4, .03]], .002)
+  puff(out, 0, 2.4, .03 + size * .035, random, 'low', 500 + size * 900, .7, .002)
   // Sheet metal folds in several quick blows rather than one.
   for (let k = 0, at = 0; k < 2 + size * 6; k++, at += .012 + random() * .045) {
     const level = (.15 + size * .4) * Math.exp(-at * 6)
@@ -191,7 +191,7 @@ function horn() {
 function door(random) {
   const out = make(.42)
   puff(out, 0, .3, .006, random, 'band', 2100, 1.2); ring(out, .002, [[1450, .1, .008], [890, .12, .01]])
-  ring(out, .05, [[74, 1, .06], [121, .7, .045], [212, .35, .03], [390, .16, .02]], .003)
+  ring(out, .05, [[74, .8, .06], [121, .8, .045], [212, .6, .03], [390, .35, .02]], .003)
   puff(out, .05, 1.1, .022, random, 'low', 620, .7, .002); puff(out, .072, .22, .007, random, 'band', 1700, 1)
   return finish(out)
 }

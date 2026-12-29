@@ -34,7 +34,7 @@ export function createGlow(scene, most) {
   item.rotation.order = 'YXZ'
   function update(units, time, night) {
     let n = 0, p = 0
-    const power = .22 + night * 1.1
+    const power = .16 + night * .8
     for (const u of units) {
       const c = Math.cos(u.heading), s = Math.sin(u.heading)
       if (u.siren) for (const side of [0, 1]) {

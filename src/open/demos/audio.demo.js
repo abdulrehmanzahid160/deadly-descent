@@ -1,6 +1,6 @@
 // Renders the game's sounds offline, measures them and draws a spectrogram of each. Shots: engines, world, shots, stress.
 import { createAudio } from '../audio/index.js'
-import { ENGINES, firingHz } from '../audio/curves.js'
+import { ENGINES, firingHz, needle } from '../audio/curves.js'
 import { clamp, lerp } from '../core/noise.js'
 
 const RATE = 44100, SIZE = 4096, db = v => 20 * Math.log10(Math.max(1e-6, v)), fixed = v => v.toFixed(1)
@@ -65,7 +65,7 @@ export default async () => {
     g.fillStyle = '#ffffff66'; g.font = '10px sans-serif'
     for (const hz of [100, 300, 1000, 3000, 8000]) { const y = y0 + 20 + H * (1 - Math.log(hz / 40) / Math.log(300)); g.fillRect(x0 + 4, y, 5, 1); g.fillText(hz, x0 + 12, y + 3) }
   }
-  const drive = (type, rpm, load) => ({ mode: type === 'heli' || type === 'plane' ? type : 'car', engine: { type, rpm, load, on: true } })
+  const drive = (type, rpm, load) => ({ mode: type === 'heli' || type === 'plane' ? type : 'car', engine: { type, rpm, load, on: true }, surface: 'snow' }) // No birds over snow, so only the engine is measured.
   const shots = {
     async engines() {
       begin(2, 4)
@@ -75,7 +75,7 @@ export default async () => {
         const all = measure(sweep); draw(`${type}  peak ${all.peak.toFixed(2)}`, sweep)
         console.log(`# ${type} sweep: ${text(all)}, CPU ${sweep.cost.toFixed(1)}%`)
         const line = []
-        for (const [n, load] of [[.12, 0], [.4, .3], [.5, 1], [.9, 1]]) { const m = measure(await record(1.6, () => drive(type, n, load)), .6); line.push(`${n}/${load}: ${fixed(m.rms)} heard ${fixed(m.heard)} c${m.centroid.toFixed(0)} f${m.strongest.toFixed(0)}(${firingHz(type, n).toFixed(0)}) h${(m.harsh * 100).toFixed(0)}% j${m.jump.toFixed(2)}`) }
+        for (const [n, load] of [[.12, 0], [.4, .3], [.5, 1], [.9, 1]]) { const m = measure(await record(1.6, () => drive(type, n, load)), .6); line.push(`${n}/${load}: ${fixed(m.rms)} heard ${fixed(m.heard)} c${m.centroid.toFixed(0)} f${m.strongest.toFixed(0)}(${firingHz(type, needle(type, n, load)).toFixed(0)}) h${(m.harsh * 100).toFixed(0)}% j${m.jump.toFixed(2)}`) }
         console.log(`# ${type} ${line.join(' | ')}`)
       }
     },
@@ -116,6 +116,10 @@ export default async () => {
         if (k === 14) { audio.update(0, undefined); audio.update(NaN, { mode: 'boat' }) }
         return k % 5 === 4 ? { mode: 'menu' } : { mode: 'car', engine: { type: types[k % types.length], rpm: k % 3 ? .6 : NaN, load: Infinity, on: true }, speed: k % 7 ? 30 : NaN, slip: NaN, surface: k % 2 ? 'lava' : undefined, wind: -3, night: NaN, siren: k % 3 ? null : { on: true }, foot: null }
       })
+      // The real speakers path: headless Chrome keeps it asleep, but nothing may throw.
+      const live = createAudio(); live.unlock(); live.play('engineStart')
+      for (let i = 0; i < 30; i++) { live.update(1 / 60, { ...base, ...drive('super', i / 30, 1) }); await new Promise(requestAnimationFrame) }
+      live.setMuted(true); live.setMuted(false); console.log(`# live context: ${JSON.stringify(live.state)}`); live.destroy(); live.update(1 / 60, base)
       draw('nonsense input, swaps, pauses, mute at 2.25-3 s', odd); console.log(`# nonsense: ${text(measure(odd))}; muted part ${text(measure(odd, 2.6, 2.95))}`)
     },
   }
