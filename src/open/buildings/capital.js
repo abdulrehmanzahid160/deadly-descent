@@ -251,8 +251,8 @@ export function buildCapital(plan, w) {
   row(x.w1 - b, -1764, EAST, 48); row(x.w0 + b, -1714, WEST, 48); row(x.e0 + b, -1714, WEST, 48); row(x.e1 - b, -1764, EAST, 48)
   row(-340, -1792 - b, SOUTH, 160); row(28, -1792 - b, SOUTH, 128)
   row(x.w0 - b, -1770, EAST, 66, { min: 3, max: 4 }); row(x.w1 + b, -1708, WEST, 62, { min: 3, max: 4 }); row(x.e0 - b, -1770, EAST, 62, { min: 3, max: 4 }); row(x.e1 + b, -1708, WEST, 62, { min: 3, max: 4 })
-  row(-603, -1690 + bv, NORTH, 108, { ...grand, depth: 11 }); row(-388, -1690 + bv, NORTH, 98, { ...grand, max: 5 }); row(-124, -1690 + bv, NORTH, 226, { ...grand, max: 5 })
-  row(x.w0 - 12, -1690 - bv, SOUTH, 70, grand); row(101, -1690 - bv, SOUTH, 40, grand)
+  row(-582, -1690 + bv, NORTH, 87, { ...grand, depth: 11 }); row(-388, -1690 + bv, NORTH, 98, { ...grand, max: 5 }); row(-124, -1690 + bv, NORTH, 206, { ...grand, max: 5 })
+  row(x.w0 - 12, -1690 - bv, SOUTH, 70, grand); row(86, -1690 - bv, SOUTH, 26, grand)
   // Ministries: taller blocks in the courtyards, so the city has a skyline.
   for (const [px, pz, heading, width, floors] of [[-452, -1735, SOUTH, 24, 9], [-388, -1737, SOUTH, 20, 12], [-62, -1735, SOUTH, 20, 11], [-10, -1738, SOUTH, 24, 8]]) place(px, pz, heading, () => townBuilding(w, r, { width, depth: 17, floors, style: 'modern', shop: false, compact: true }))
   // Terminal of the small airfield.
@@ -269,7 +269,7 @@ export function buildCapital(plan, w) {
   const p = {}, free = (px, pz, d) => map.roads.every(q => { const n = map.nearestRoad(px, pz, 30, k => k === q); return !n || n.dist >= n.road.halfWidth + d }) && !taken.some(o => overlaps(o, [px - .6, pz - .6, px + .6, pz + .6]))
   for (const [road, a, z1] of [[avenue, A(-600), A(100)], [west, 8, west.length - 8], [east, 8, east.length - 8]]) for (const s of [-1, 1]) for (let q = a, i = 0; q < z1; q += 11, i++) {
     map.roadPose(road, q, s * (road.halfWidth + 1.1), p)
-    if (!free(p.x, p.z, .9)) continue
+    if (!free(p.x, p.z, .9) || i % 6 === 1 && [-1.8, 1.8].some(k => { const e = map.roadPose(road, q + k, s * (road.halfWidth + 1.1), {}); return !free(e.x, e.z, .6) })) continue
     const heading = p.heading - s * EAST
     if (i % 2 === 0) place(p.x, p.z, heading, () => streetLamp(w, { arm: .45, pool: 9 }))
     else if (i % 6 === 1) place(p.x, p.z, heading + SOUTH, () => { bench(w); w.in(1.5, 0, 0, 0, () => bin(w)) })

@@ -174,7 +174,7 @@ export function plantForest(map, rules, grid) {
   return { data, count: total, chunks: list, trunks }
 }
 
-/** Boulders and stones: { x, y, z, r, angle, tint }, largest first. */
+/** Boulders and stones: { x, y, z, r, angle, tint }, largest first. On a slope they sit deeper, so that no side hangs in the air. */
 export function placeRocks(map, rules) {
   const rng = seeded(771), rocks = [], STEP = 19
   for (let z = -PLAY_LIMIT; z < PLAY_LIMIT; z += STEP) for (let x = -PLAY_LIMIT; x < PLAY_LIMIT; x += STEP) {
@@ -183,7 +183,7 @@ export function placeRocks(map, rules) {
     if (roll > .035 + high * .22 + scree * .3 + (noise2(px / 60, pz / 60) > .45 ? .22 : 0)) continue
     const r = .28 + size ** 4 * (1.1 + high * 1.9) + size * .3
     if (!rules.isFree(px, pz, 3.2 + r * 1.6, 12 + r)) continue
-    rocks.push({ x: px, y, z: pz, r, angle: rng() * 6.28, tint: rng() })
+    rocks.push({ x: px, y: y - r * .7 * Math.min(1.3, slope), z: pz, r, angle: rng() * 6.28, tint: rng() })
   }
   return rocks.sort((a, b) => b.r - a.r)
 }

@@ -143,7 +143,7 @@ function buildBunker(b) {
     for (let q = -w / 2 + .72; q < w / 2 - .4; q += 1.42) { b.box('black', x + q, .82, z + .02, 1.3, .52, .06, 0, -.12); b.pane('monitor', x + q, 1.09, z + .075, 1.22, .46, Math.PI); b.box('black', x + q, .752, z + .42, .5, .02, .18); b.box(['key', 'green', 'blue'][Math.abs(Math.round(q)) % 3], x + q + .4, .756, z + .4, .05, .02, .05) }
   }
   desk(-3.6, -4.1, 7); desk(3.6, -4.1, 7); desk(-4.7, -.9, 4.4); desk(4.7, -.9, 4.4)
-  for (const [x, z] of SEATS) { b.box('dark', x, .4, z + .06, .5, .09, .5); b.box('dark', x, .55, z + .32, .48, .62, .07, 0, .1); b.cyl('steel', x, .06, z + .06, .035, .035, .34, 8); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; b.box('steel', x + Math.cos(a) * .15, .04, z + .06 + Math.sin(a) * .15, .3, .03, .04, a) } b.solid(x - .26, z - .2, x + .26, z + .4, 0, 1.1) }
+  for (const [x, z] of SEATS) { b.box('dark', x, .4, z + .06, .5, .09, .5); b.box('dark', x, .5, z + .46, .48, .74, .07, 0, .3); b.cyl('steel', x, .06, z + .06, .035, .035, .34, 8); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; b.box('steel', x + Math.cos(a) * .15, .04, z + .06 + Math.sin(a) * .15, .3, .03, .04, a) } b.solid(x - .26, z - .2, x + .26, z + .4, 0, 1.1) }
   // The commander's platform with the command desk.
   b.box('grey', 0, 0, 4, 7, .32, 4.2); b.box('floor', 0, .32, 4, 7, .02, 4.2); for (let i = 0; i < 22; i++) b.box(i % 2 ? 'yellow' : 'black', -3.42 + i * .326, .3, 1.88, .326, .05, .06); b.box('blue', 0, .12, 1.88, 6.9, .04, .03)
   b.solid(-3.5, 1.9, 3.5, 6.1, -.3, .34, 'floor', true)

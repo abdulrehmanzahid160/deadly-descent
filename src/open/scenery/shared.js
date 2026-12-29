@@ -82,6 +82,9 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
   // Snow gathers on gentler ground, with a ragged lower edge.
   float snow = smoothstep(181., 198., snowLine(p, macro, mid) + (near2.g - .5) * 14.) * smoothstep(.54, .70, n.y + (near2.g - .5) * .22 + clamp((p.y - 260.) / 2600., 0., .14));
   snow *= 1. - .85 * smoothstep(.60, .74, mid.g * .75 + near2.a * .3) * (1. - smoothstep(215., 290., p.y)); // Wind-bared patches on the pass.
+  // On high cliffs it clings to ledges.
+  float along = p.x + p.z, ledges = texture2D(uNoise, vec2(along / 52. + mid.r * .3, p.y / 15. + macro.g * 1.4)).g * .55 + texture2D(uNoise, vec2(along / 460., p.y / 52. + .3)).r * .5 + (near2.g - .5) * .24;
+  snow = max(snow, steep * smoothstep(224., 262., p.y) * smoothstep(.50, .68, ledges) * .9 * (1. - smoothstep(700., 1500., dist)));
   float ripples = texture2D(uNoise, vec2(turned.x / 9., turned.y / 2.6) + mid.r * .4).g;
   c = mix(c, vec3(.43, .475, .54) * (.66 + .34 * ripples + .20 * near2.g + .26 * macro.r), snow); relief = mix(relief, .20, snow);
   // Pebble beach round the lake.

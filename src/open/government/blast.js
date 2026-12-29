@@ -35,8 +35,8 @@ export function createCloud({ size = 1000, count = 1500, hazy = 0 } = {}) {
         vec2 c = gl_PointCoord * 2. - 1.; float d = length(c); if (d > 1.) discard;
         vec2 q = mat2(cos(vTurn), sin(vTurn), -sin(vTurn), cos(vTurn)) * c;
         float lump = .72 + .28 * sin(q.x * 6. + sin(q.y * 5.) * 1.6) * sin(q.y * 6.4 + 1.);
-        vec3 smoke = mix(vec3(.2, .18, .17), vec3(.86, .8, .74), clamp(vLook.y * .8 - c.y * .22 + (lump - .72) * .6, 0., 1.)) * mix(.16, 1., uDay);
-        vec3 fire = mix(vec3(1.5, .34, .05), vec3(3.6, 2.5, 1.3), clamp(vLook.x * 1.3 - .3, 0., 1.)) * clamp(vLook.x * 1.6, 0., 1.);
+        vec3 smoke = mix(vec3(.13, .11, .1), vec3(.74, .67, .6), clamp(vLook.y * .85 - c.y * .3 + (lump - .72) * .9 - .06, 0., 1.)) * mix(.16, 1., uDay);
+        vec3 fire = mix(vec3(1.7, .3, .03), vec3(3.6, 2.2, .9), clamp(vLook.x * 1.3 - .3, 0., 1.)) * clamp(vLook.x * 1.6, 0., 1.);
         vec3 colour = mix(smoke, uHaze, uHazy) + fire * lump;
         gl_FragColor = vec4(colour, vAlpha * smoothstep(1., .25, d) * lump);
         #include <tonemapping_fragment>

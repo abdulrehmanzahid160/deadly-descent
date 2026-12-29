@@ -52,7 +52,7 @@ export function createScreens() {
     }
     g.fillStyle = 'rgba(2,10,15,.8)'; g.fillRect(0, 0, W, 46); text(g, title || `STRATEGIC MAP  /  ${COUNTRY.toUpperCase()}`, 22, 32, 24, real ? RED : CYAN); text(g, real ? 'LIVE' : flight !== undefined ? 'SIMULATION' : 'ALL SYSTEMS READY', W - 22, 32, 22, real ? RED : GREEN, 'right')
     if (big) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H / 2 - 150, W, 290); text(g, big.top, W / 2, H / 2 - 86, 36, AMBER, 'center'); text(g, big.main, W / 2, H / 2 + 78, 178, alarm && time % 1 < .5 ? '#fff' : RED, 'center', 700); text(g, big.under, W / 2, H / 2 + 124, 28, '#fff', 'center') }
-    if (result) { g.fillStyle = 'rgba(2,10,15,.86)'; g.fillRect(W - 610, H - 226, 590, 206); g.strokeStyle = real ? RED : GREEN; g.lineWidth = 2; g.strokeRect(W - 610, H - 226, 590, 206); result.forEach((line, i) => text(g, line, W - 588, H - 190 + i * 34, i ? 20 : 25, i ? '#d5eef5' : real ? RED : GREEN, 'left', i ? 500 : 700)) }
+    if (result) { g.fillStyle = 'rgba(2,10,15,.86)'; g.fillRect(W - 760, H - 226, 740, 206); g.strokeStyle = real ? RED : GREEN; g.lineWidth = 2; g.strokeRect(W - 760, H - 226, 740, 206); result.forEach((line, i) => text(g, line, W - 736, H - 190 + i * 34, i ? 20 : 25, i ? '#d5eef5' : real ? RED : GREEN, 'left', i ? 500 : 700)) }
     g.fillStyle = 'rgba(0,0,0,.14)'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1)
     main.t.needsUpdate = true
   }
@@ -69,11 +69,11 @@ export function createScreens() {
 
   // ---- The drone picture: a small landscape of its own, drawn into the big screen. ----
   const target = new THREE.WebGLRenderTarget(1024, 384, { type: THREE.HalfFloatType, samples: 2 }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, W / H, 5, 30000)
-  const sun = new THREE.DirectionalLight(0xfff0dd, 3), sky = new THREE.HemisphereLight(0xbcd4ee, 0x6a5a4a, 1.3), flash = new THREE.AmbientLight(0xfff0d8, 0); sun.position.set(-900, 800, 500); scene.add(sun, sky, flash)
+  const sun = new THREE.DirectionalLight(0xffe9cc, 3.6), sky = new THREE.HemisphereLight(0xa9c4e6, 0x5a4a3a, .75), flash = new THREE.AmbientLight(0xfff0d8, 0); sun.position.set(-900, 800, 500); scene.add(sun, sky, flash)
   const cloud = createCloud({ size: 1500, count: 2600 }); scene.add(cloud.object); cloud.uniforms.uScale.value = 384 / (2 * Math.tan(16 * Math.PI / 180))
   const ground = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), things = new THREE.MeshStandardMaterial({ color: 0xa7a59b, roughness: .9 }), darkThings = new THREE.MeshStandardMaterial({ color: 0x3b3f3e, roughness: .9 }), marks = new THREE.MeshBasicMaterial({ color: 0xe8e4d6 })
   const ringMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }), wave = new THREE.Mesh(new THREE.RingGeometry(.93, 1, 96), ringMaterial); wave.rotation.x = -Math.PI / 2; wave.position.y = 6; scene.add(wave)
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); scene.add(ball)
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); scene.add(ball)
   const streak = new THREE.Mesh(new THREE.CylinderGeometry(3, 9, 900, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.2, 3), transparent: true, opacity: .85, depthWrite: false })); streak.geometry.translate(0, 450, 0); streak.rotation.z = .35; scene.add(streak)
   let site = null, siteId = ''
   function buildSite(kind, id) {
@@ -107,9 +107,9 @@ export function createScreens() {
     const size = .75 + .25 * Math.cbrt(kt / 800); cloud.object.scale.setScalar(size); cloud.object.visible = after > 0; cloud.uniforms.uTime.value = Math.max(0, after)
     streak.visible = after < 0 && after > -.55; streak.position.set(-after * 5200 * .35, -after * 5200, 0)
     const bright = after < 0 ? 0 : Math.exp(-after * 1.15); flash.intensity = bright * 26
-    ball.visible = after > 0 && after < 4; ball.scale.setScalar(20 + 170 * size * (1 - Math.exp(-after * 2.2))); ball.position.y = 40 + Math.max(0, after) * 46; ball.material.color.setRGB(9, 6.5, 3.6).multiplyScalar(Math.exp(-Math.max(0, after) * .75))
+    ball.visible = after > 0 && after < 2.6; ball.material.opacity = clamp((2.6 - after) / 1.6, 0, 1); ball.scale.setScalar(20 + 170 * size * (1 - Math.exp(-after * 2.2))); ball.position.y = 40 + Math.max(0, after) * 46; ball.material.color.setRGB(9, 6.5, 3.6).multiplyScalar(Math.exp(-Math.max(0, after) * .75))
     wave.visible = after > .1 && after < 6; wave.scale.setScalar(60 + after * 620); ringMaterial.opacity = .5 * Math.exp(-after * .7)
-    scene.background = new THREE.Color(.42, .56, .72).multiplyScalar(night ? .1 : 1).lerp(new THREE.Color(12, 10.5, 8), clamp(bright * 1.4 - .25, 0, 1)); scene.fog = new THREE.Fog(scene.background, 4200, 13000)
+    scene.background = new THREE.Color(.27, .4, .58).multiplyScalar(night ? .1 : 1).lerp(new THREE.Color(12, 10.5, 8), clamp(bright * 1.4 - .25, 0, 1)); scene.fog = new THREE.Fog(scene.background, 5200, 17000)
     if (site) site.children.forEach((node, i) => { if (i) node.visible = after < .6 || Math.hypot(node.position.x, node.position.z) > 620 * size })
     const old = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = shadows
   }

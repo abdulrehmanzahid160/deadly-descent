@@ -162,6 +162,49 @@ export const scenarios = {
     check(result.health > 0 && result.within150m > 0, 'convoy lost the player car or its escorts')
     if (result.health > 0 && (town.arrived || highway.road !== 'highway' && town.road === 'highway')) await photo(`convoy-${town.arrived ? 'town' : 'highway'}`, convoyView)
   }),
+  capital: timed('capital', async ({ page, photo }) => {
+    await page.evaluate(() => {
+      const g = window.__open, d = g.debug, t = window.__t, road = d.map.roadById['capital-road']
+      g.setTimeOfDay(10); g.setDesk({ suvs: 4, police: 2, bodyguards: 4 }); t.sit('eclass')
+      const at = d.map.nearestRoad(road.points?.[0]?.x ?? -540, road.points?.[0]?.z ?? -1441, 60, r => r.id === 'pass')
+      t.onRoad('eclass', 'pass', at.s - 160, 1, 0); d.setEscort(true); t.track()
+    })
+    const leg = await driveLeg(page, 'capital', null, 260)
+    const end = await page.evaluate(() => { const d = window.__open.debug, p = d.player; return { ...window.__t.metrics(), x: Math.round(p.x), z: Math.round(p.z), health: p.body?.health, near: d.escort.units.filter(u => Math.hypot(u.x - p.x, u.z - p.z) < 90).length } })
+    log('arrival at Government House', { ...leg, ...end })
+    check(leg.arrived, 'motorcade did not arrive at Government House'); await photo('capital-arrival', convoyView)
+    const out = await page.evaluate(() => {
+      const d = window.__open.debug, t = window.__t, w = d.walker; t.untrack(); t.skip(3)
+      d.interact ? d.interact() : window.__open.press?.('interact'); t.skip(3.4)
+      const team = d.government.guards.team.filter(x => x.out)
+      return { mode: d.state.mode, guards: team.length, far: team.map(x => +Math.hypot(x.x - w.x, x.z - w.z).toFixed(1)) }
+    })
+    log('out of the car', out); check(out.mode === 'foot' && out.guards === 4, 'bodyguards did not get out')
+    await photo('capital-guards', () => window.__t.photo(0))
+    const inside = await page.evaluate(() => {
+      const d = window.__open.debug, t = window.__t, w = d.walker, door = { x: -220, z: -1757.8 }, seen = []
+      const walk = (to, most) => t.skip(most, () => { const a = Math.atan2(to.x - w.x, -(to.z - w.z)); d.rig.snap(a); t.keys({ forward: true }); return Math.hypot(to.x - w.x, to.z - w.z) > .8 })
+      const first = walk({ x: -220, z: -1748 }, 60), second = walk(door, 20); t.keys({}); seen.push({ walked: +(first + second).toFixed(1), x: +w.x.toFixed(1), z: +w.z.toFixed(1), spot: d.government.spot()?.id })
+      d.interact?.(); t.skip(2.5); seen.push({ where: d.government.state.where, guards: d.government.guards.team.filter(x => x.out && Math.abs(x.y - w.y) < 1).length })
+      return seen
+    })
+    log('walking in', inside); await photo('capital-office', () => window.__t.photo(0))
+    const down = await page.evaluate(() => { const d = window.__open.debug, t = window.__t; d.government.go('bunker', true); t.skip(6); const w = d.walker; return { where: d.government.state.where, y: w.y, guards: d.government.guards.team.filter(x => x.out && Math.abs(x.y - w.y) < 1).length } })
+    log('lift', down); check(down.where === 'bunker' && down.guards === 4, 'bodyguards missed the lift'); await photo('capital-bunker', () => window.__t.photo(0))
+    await page.evaluate(() => { const d = window.__open.debug; d.government.go(null); window.__t.skip(3) })
+  }),
+  landing: timed('landing', async ({ page, photo }) => {
+    for (const [id, x, z, height, heading, speed] of [['heli', -100, -1200, 420, 0, 30], ['jet', -1900, -1500, 620, Math.PI / 2, 95]]) {
+      const result = await page.evaluate(([id, x, z, height, heading, speed]) => {
+        const d = window.__open.debug, t = window.__t, v = d.vehicles.find(q => q.id === id) || d.vehicles.find(q => q.kind === (id === 'heli' ? 'heli' : 'plane')); t.sit(v.id)
+        const b = v.body; b.place(x, z, heading, speed, height); t.skip(.5)
+        const sites = window.__open.getLandingSites().map(s => s.id + ':' + s.name), site = window.__open.getLandingSites().find(s => /white|capital/i.test(s.id + s.name)); window.__open.setAutoland(true, site?.id)
+        const on = d.autoland.state.on, seconds = t.skip(240, () => !b.crashed && d.autoland.state.on)
+        return { id: v.id, sites, on, seconds: Math.round(seconds), x: Math.round(b.x), y: +b.y.toFixed(1), z: Math.round(b.z), ground: b.onGround, crashed: b.crashed, kmh: Math.round(b.speed * 3.6) }
+      }, [id, x, z, height, heading, speed])
+      log('landing', result); check(result.ground && !result.crashed, id + ' did not land at Whitecrown'); await photo('landing-' + id, () => window.__t.photo(0))
+    }
+  }),
   dismiss: timed('dismiss', async ({ page }) => {
     const result = await page.evaluate(() => {
       const g = window.__open, d = g.debug, t = window.__t
