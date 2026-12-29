@@ -252,10 +252,11 @@ export async function createOpenWorld(canvas, callbacks) {
     if (autopilot.state.arrived) { toast(`You have arrived: ${autopilot.state.name}`); autopilot.stop('arrived'); escort.setRoute(null) }
     return controls
   }
-  function setAutoland(on) {
+  function setAutoland(on, place = null) {
     if (!on) { autoland.stop(); return }
     if (state.phase !== 'playing' || !current || current.kind === 'car' || action || state.busy || current.body.onGround) return
-    if (!autoland.start(current.body)) toast('No landing site available')
+    if (!autoland.start(current.body, place)) toast(place && current.kind === 'heli' ? `${place} is occupied` : 'No way to land there from here')
+    else toast(`Landing at ${autoland.state.name}`)
   }
   const FLIGHT_KEYS = ['forward', 'back', 'left', 'right', 'arrowUp', 'arrowDown', 'arrowLeft', 'arrowRight', 'q', 'e']
   function fly(dt, body) {
@@ -300,7 +301,7 @@ export async function createOpenWorld(canvas, callbacks) {
       if (name === 'use') interact()
       else if (name === 'camera') { rig.cycle(state.mode); fitCamera() }
       else if (name === 'escort') setEscort(!escorted())
-      else if (name === 'land') setAutoland(!autoland.state.on)
+      else if (name === 'land') { if (autoland.state.on) { setAutoland(false); toast('You have the controls') } else if (current && current.kind !== 'car' && !current.body.onGround) callbacks.onEvent?.({ type: 'desk' }) }
       else if (name === 'desk') callbacks.onEvent?.({ type: 'desk' })
       else if (name === 'reset') recover()
     },
@@ -489,7 +490,7 @@ export async function createOpenWorld(canvas, callbacks) {
     setPaint(id, color) { const vehicle = vehicles.find(item => item.id === id); if (!vehicle?.model.userData.paint) return; vehicle.model.userData.paint.color.set(color); vehicle.color = color; state.paints[id] = color; save() },
     setTimeOfDay(hours) { state.hours = ((hours % 24) + 24) % 24 },
     goHome() { if (police.state.status === 'pursuit') { toast('Lose the police first'); return false } toHome(); return true },
-    setEscort, autoDrive, setAutoland, getPlaces: () => autopilot.places.map(({ id, name, x, z }) => ({ id, name, x, z })),
+    setEscort, autoDrive, setAutoland, getLandingSites: () => current && current.kind !== 'car' ? autoland.sites(current.body) : [], getPlaces: () => autopilot.places.map(({ id, name, x, z }) => ({ id, name, x, z })),
     setDesk(change) {
       for (const [name, [least, most]] of Object.entries(DESK)) if (Number.isFinite(change?.[name])) desk[name] = clamp(Math.round(change[name]), least, most)
       if (guards.state.count !== desk.guards) guards.setCount(desk.guards)

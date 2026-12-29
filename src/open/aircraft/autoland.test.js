@@ -48,4 +48,20 @@ for (const spec of [...Object.values(JET_TYPES), LIGHT_PLANE, { type: 'heli', to
     }
     assert.deepEqual(failures, [])
   })
+  test(`${spec.type} lands where the player asks`, () => {
+    const failures = []; let tried = 0
+    const make = () => { const world = { map, colliders: createColliders() }; return spec.type === 'light' ? createPlaneSim(world) : spec.type === 'heli' ? createHeliSim(world) : createJetSim(spec, model, world) }
+    for (const site of createAutoland({ map }).sites(make())) for (const [x, z, height, heading] of starts) {
+      const body = make(), pilot = createAutoland({ map }), speed = spec.topSpeed * .87
+      body.place(x, z, heading)
+      Object.assign(body, { y: map.heightAt(x, z) + height, altitude: height, onGround: false, engine: 1, vx: Math.sin(heading) * speed, vz: -Math.cos(heading) * speed, airspeed: speed })
+      tried++
+      if (!pilot.start(body, site.id)) { failures.push(`${site.name} from ${x},${z}: no way`); continue }
+      for (let i = 0; i < 260 / dt && pilot.state.on && !body.crashed; i++) body.update(dt, pilot.controls(dt, body))
+      const far = Math.hypot(body.x - site.x, body.z - site.z)
+      if (body.crashed || !body.onGround || !body.canExit || far > (spec.type === 'heli' ? 5 : 600)) failures.push(`${site.name} from ${x},${z}: crashed ${body.crashed} on ground ${body.onGround} at ${body.x.toFixed()},${body.z.toFixed()}`)
+    }
+    console.log(`# ${spec.type}: ${tried - failures.length} of ${tried} chosen landings`)
+    assert.deepEqual(failures, [])
+  })
 }

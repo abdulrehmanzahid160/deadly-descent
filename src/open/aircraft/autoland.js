@@ -50,13 +50,21 @@ export function createAutoland({ map, occupied = () => false }) {
     const x = runway.x - fx * (runway.length / 2 - 125), z = runway.z - fz * (runway.length / 2 - 125)
     return { name, runway, heading, fx, fz, x, z, y: map.heightAt(x, z) }
   }))
-  let target, pad, path, index, retry, spec
+  let target, pad, path, index, retry, spec, only = null
+  /** Where this aircraft can be put down: runways long enough for it, or every helipad. */
+  function sites(body) {
+    if (body?.kind === 'heli') return pads.map(({ name, x, z }) => ({ id: name, name, x, z }))
+    const need = (JET_TYPES[body?.type] || LIGHT_PLANE).minRunway
+    return RUNWAYS.filter(({ runway }) => runway.length >= need).map(({ name, runway }) => ({ id: name, name, x: runway.x, z: runway.z }))
+  }
 
   function plan(body) {
     const speed = approachSpeed(spec)
     const radius = speed / (Math.sin(spec.bank) * spec.turn) * 1.27
     let best = Infinity
+    target = null
     for (const runway of candidates) {
+      if (only && runway.name !== only) continue
       if (runway.runway.length < spec.minRunway) continue
       const { x, y, z, fx, fz, heading } = runway
       for (const distance of [850, 1100, 650]) {
@@ -91,13 +99,16 @@ export function createAutoland({ map, occupied = () => false }) {
     Object.assign(state, { on: false, name: '', phase: '', left: 0 })
   }
 
-  function start(body) {
+  /** place: the name of a site from sites(), or nothing for the easiest one. */
+  function start(body, place = null) {
     if (!body || body.onGround || body.crashed || !['plane', 'heli'].includes(body.kind)) return false
     target = pad = null
+    only = place
     retry = false
     if (body.kind === 'heli') {
       let best = Infinity
       for (const candidate of pads) {
+        if (only && candidate.name !== only) continue
         const d = Math.hypot(candidate.x - body.x, candidate.z - body.z)
         if (d >= best || occupied(candidate, body)) continue
         best = d
@@ -226,5 +237,5 @@ export function createAutoland({ map, occupied = () => false }) {
     return pad ? heli(body) : plane(body)
   }
 
-  return { state, start, stop, controls }
+  return { state, sites, start, stop, controls }
 }
