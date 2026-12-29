@@ -11,6 +11,6 @@ try {
   const shot = part => page.screenshot({ path: `artifacts/${name}-${part}.jpg`, type: 'jpeg', quality: 80 }), hud = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 260)
   await start.click(); await page.waitForTimeout(1500); await shot('spawn')
   await page.keyboard.down('Shift'); await page.keyboard.down('w'); await page.waitForTimeout(1500); await page.keyboard.up('w'); await page.keyboard.up('Shift'); await page.waitForTimeout(600); console.log('at the cars:', await hud())
-  await page.keyboard.press('f'); await page.waitForTimeout(3600); await page.keyboard.down('w'); await page.waitForTimeout(2300); await shot('drive'); console.log('driving:', await hud())
+  await page.keyboard.press('f'); await page.waitForFunction(() => /km\/h/.test(document.body.innerText), null, { timeout: 12000 }).catch(() => console.log('did not get in')); await page.waitForTimeout(300); await page.keyboard.down('w'); await page.waitForTimeout(2300); await shot('drive'); console.log('driving:', await hud())
   console.log('errors', JSON.stringify([...new Set(errors)].slice(0, 8)))
 } finally { await browser.close() }

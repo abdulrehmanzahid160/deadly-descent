@@ -4,6 +4,7 @@ const browser = await chromium.launch({ headless: true, ...(process.platform ===
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1); let long = 0
   await page.addInitScript(() => { window.__long = []; new PerformanceObserver(list => { for (const e of list.getEntries()) if (e.duration > 400) window.__long.push([Math.round(e.startTime), Math.round(e.duration)]) }).observe({ entryTypes: ['longtask'] }) })
+  page.on('pageerror', e => console.log(at(), 'ERROR', e.message)); page.on('response', r => { if (r.status() >= 400) console.log(at(), r.status(), r.url()) })
   await page.goto(process.argv[2]); console.log(at(), 'page')
   let last = ''
   while (Date.now() - t0 < 50000) {

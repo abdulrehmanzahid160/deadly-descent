@@ -23,7 +23,7 @@ export function createScenery({ scene, renderer, map, colliders, quality = 'medi
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy
     return texture
   }
-  const ground = photo('/textures/mountain-ground-hd.png'), asphalt = photo('/textures/asphalt-hd.png')
+  const ground = photo('/textures/mountain-ground-hd.webp'), asphalt = photo('/textures/asphalt-hd.webp')
   const shared = createShared({ noise: makeNoise(), ...makeDetail(anisotropy), ground })
   const rules = createRules(map), forest = forestGrid(map, rules)
   const terrain = createTerrain({ map, rules, shared, forest })
