@@ -38,6 +38,7 @@ export function ServiceActions({ onDesk, open }) {
   const escort = useHud(hud => !!hud.escort?.can)
   const escorted = useHud(hud => !!hud.escort?.on)
   const kind = useHud(hud => hud.escort?.kind)
+  const front = useHud(hud => hud.escort?.front ?? null)
   const fallback = useHud(hud => hud.escort?.text)
   const suvs = useHud(hud => hud.desk?.suvs)
   const police = useHud(hud => hud.desk?.police)
@@ -68,6 +69,9 @@ export function ServiceActions({ onDesk, open }) {
         {canEscort && <button type="button" className={`${button} dd-escort`} aria-keyshortcuts="G" onClick={() => game.setEscort(!escorted)}>
           <span>{escorted ? 'Dismiss escort' : 'Escort'} {cap('G')}</span>
           {count && <small>{count}</small>}
+        </button>}
+        {front !== null && typeof game.setSeat === 'function' && <button type="button" className={button} aria-keyshortcuts="V" onClick={() => game.setSeat(!front)}>
+          {front ? 'Sit in the back' : 'Take the wheel'} {cap('V')}
         </button>}
         {(canLand || landing) && <button type="button" className={button} aria-keyshortcuts="L" onClick={() => landing ? game.setAutoland(false) : onDesk()}>
           {landing ? 'Fly myself' : 'Land for me'} {cap('L')}

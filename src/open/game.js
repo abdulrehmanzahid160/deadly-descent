@@ -165,14 +165,20 @@ export async function createOpenWorld(canvas, callbacks) {
     avatar.update(action ? dt * 1.5 : dt) // Getting in and out is played a little faster than it was captured.
   }
   /** The driver stays visible at the wheel, except from inside the car. */
-  // With the motorcade on, the player is driven: a driver at the wheel, the secretary in front, the player in the back.
-  let limousine = null, hinted = -9
-  const riding = () => current?.kind === 'car' && escort.state.on
+  // With the motorcade on there is a driver at the wheel, the secretary in front and the player in the back, or at the wheel if they
+  // like. The driving keys always work: from the back seat the driver does what the player asks.
+  let limousine = null, front = false, stopping = false, backing = null
+  const riding = () => current?.kind === 'car' && escort.state.on, inBack = () => riding() && !front
+  function setSeat(value) {
+    if (!riding() || action) return
+    front = !!value; avatar.stop(); avatar.placeAtCar(current.model, 'drive', front ? chair(current) : staff.seat(current)); avatar.play('drive')
+    rig.snap(current.body.heading); toast(front ? 'You are at the wheel' : 'You are in the back seat')
+  }
   function seatDriver(dt) {
     const camera_ = CAMERA_MODES.car[rig.modes.car % CAMERA_MODES.car.length]
     avatar.object.visible = current.kind === 'car' && camera_ !== 'cockpit' && camera_ !== 'hood'
     if (!avatar.object.visible) return
-    avatar.passenger = riding()
+    avatar.passenger = inBack()
     avatar.placeAtCar(current.model, 'drive', avatar.passenger ? staff.seat(current) : chair(current)); avatar.setMotion(0, { turning: avatar.passenger ? 0 : (current.body.steerAngle || 0) * 2 }); avatar.update(dt)
   }
   const local = (body, x, z) => ({ x: body.x + Math.cos(body.heading) * x - Math.sin(body.heading) * z, z: body.z + Math.sin(body.heading) * x + Math.cos(body.heading) * z })
@@ -210,7 +216,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (vehicle.kind === 'car' ? Math.abs(body.speed) > 2.5 : !(body.canExit || vehicle.wrecked)) { toast(vehicle.kind === 'car' ? 'Slow down to get out' : 'Land and stop to get out'); return }
     autoland.stop()
     const side = vehicle.door?.x ?? -1.4, along = vehicle.door?.z ?? 0
-    const rear = riding() ? staff.eye(vehicle).z : 0 // From the back seat one gets out at the back door.
+    const rear = inBack() ? staff.eye(vehicle).z : 0 // From the back seat one gets out at the back door.
     const spots = rear ? [[-side, rear], [side, rear], [0, -body.hl - 1]] : [[side, along], [-side, along], [side, body.hl + .8], [0, body.hl + 1], [0, -body.hl - 1]]
     const free = spots.find(([x, z]) => {
       const p = local(body, x, z), probe = { x: p.x, y: body.y + .1, z: p.z }
@@ -249,14 +255,19 @@ export async function createOpenWorld(canvas, callbacks) {
     if (!desk.suvs && !desk.police) { toast('Choose at least one escort car first'); return }
     if (escort.start(player, desk) === false) { toast('No road close enough for the escort'); return }
     if (autopilot.state.on) { toast('Your driver takes over'); return }
-    toast('Your driver is ready. Where to?'); callbacks.onEvent?.({ type: 'desk' })
+    front = false; toast('Your driver is ready. Pick a place, or drive with the keys'); callbacks.onEvent?.({ type: 'desk' })
   }
   /** The chauffeur: a place id or a point to be driven to, null to take the wheel again. */
   function autoDrive(target) {
-    if (!target) { if (autopilot.state.on) toast(escort.state.on ? 'Your driver is stopping' : 'You have the wheel'); autopilot.stop('player'); escort.setRoute(null); return }
+    backing = null
+    if (!target) { if (autopilot.state.on) { const keys = STEERING.some(name => input.held[name]); stopping = escort.state.on && !keys; toast(stopping ? 'Your driver is stopping' : 'You are driving') } autopilot.stop('player'); escort.setRoute(null); return }
     if (current?.kind !== 'car' || action || state.busy) { toast('Get in one of your cars first'); return }
-    if (autopilot.start(current.body, target) === false) { toast('There is no road to that place'); return }
-    escort.setRoute(autopilot.route); toast(`Driving you to ${autopilot.state.name}`)
+    if (autopilot.start(current.body, target) === false) {
+      // Nose to a wall: back out first, then look for the way again.
+      if (Math.abs(current.body.speed) < 2 && map.nearestRoad(current.body.x, current.body.z, 120)) { backing = { target, left: 5, look: 1 }; stopping = false; toast('Backing out first') } else toast('There is no road to that place')
+      return
+    }
+    escort.setRoute(autopilot.route); stopping = false; toast(`Driving you to ${autopilot.state.name}`)
   }
   const STEERING = ['forward', 'back', 'left', 'right', 'arrowUp', 'arrowDown', 'arrowLeft', 'arrowRight', 'space']
   const road = []
@@ -275,10 +286,18 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   function drive(dt, body) {
     const steering = STEERING.some(name => input.held[name])
-    if (riding()) {
-      if (steering && state.elapsed - hinted > 7) { hinted = state.elapsed; toast('Your driver has the wheel. T: choose a place, G: drive yourself') }
-      if (!autopilot.state.on) return { throttle: 0, brake: Math.abs(body.speed) > .4 ? .55 : 0, steer: 0, handbrake: Math.abs(body.speed) < 1, boost: false }
-    } else if (autopilot.state.on && steering) autoDrive(null)
+    if (steering) { stopping = false; backing = null }
+    if (backing) {
+      backing.left -= dt; backing.look -= dt
+      if (backing.look <= 0) { backing.look = .4; if (autopilot.start(body, backing.target) !== false) { escort.setRoute(autopilot.route); toast(`Driving you to ${autopilot.state.name}`); backing = null } }
+      if (backing?.left <= 0) { backing = null; stopping = true; toast('There is no way out from here. Drive a little first') }
+      if (backing) return { throttle: 0, brake: body.speed < -3.5 ? 0 : .7, steer: 0, handbrake: false, boost: false }
+    }
+    if (autopilot.state.on && steering) { autoDrive(null); stopping = false }
+    if (stopping && !autopilot.state.on) { // "Stop here": brake until the car stands.
+      if (Math.abs(body.speed) < .5) stopping = false
+      return { throttle: 0, brake: .55, steer: 0, handbrake: false, boost: false }
+    }
     if (!autopilot.state.on) return input.car()
     const controls = autopilot.controls(dt, body, clearOfEscort(body), { escorted: escort.state.on })
     if (autopilot.state.arrived) { toast(`You have arrived: ${autopilot.state.name}`); autopilot.stop('arrived'); escort.setRoute(null) }
@@ -300,7 +319,7 @@ export async function createOpenWorld(canvas, callbacks) {
     return body.kind === 'heli' ? input.heli() : input.plane()
   }
   function toHome() {
-    escort.reset(); wingmen.reset(); autopilot.stop('home'); autoland.stop(); escort.setRoute(null)
+    backing = null; stopping = false; escort.reset(); wingmen.reset(); autopilot.stop('home'); autoland.stop(); escort.setRoute(null)
     current = null; action = null; state.mode = 'foot'; state.combo = 0; avatar.stop()
     police.reset(); crowd.reset(); vehicles.forEach(park)
     standAt(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.heading); rig.snap(HOUSE.spawn.heading); input.clear(); refreshPlayer()
@@ -334,6 +353,7 @@ export async function createOpenWorld(canvas, callbacks) {
       else if (name === 'camera') { rig.cycle(state.mode); fitCamera() }
       else if (name === 'escort') setEscort(!escorted())
       else if (name === 'land') { if (autoland.state.on) { setAutoland(false); toast('You have the controls') } else if (current && current.kind !== 'car' && !current.body.onGround) callbacks.onEvent?.({ type: 'desk' }) }
+      else if (name === 'seat') setSeat(!front)
       else if (name === 'desk') callbacks.onEvent?.({ type: 'desk' })
       else if (name === 'reset') recover()
     },
@@ -393,7 +413,7 @@ export async function createOpenWorld(canvas, callbacks) {
     traffic.update(dt, player, scenery.night)
     if (!frozen) police.update(dt, player, scenery.night)
     if (current?.kind === 'car') limousine = current
-    staff.update(dt, escort.state.on ? limousine : null, CAMERA_MODES.car[rig.modes.car % CAMERA_MODES.car.length] === 'cockpit' && riding())
+    staff.update(dt, escort.state.on ? limousine : null, CAMERA_MODES.car[rig.modes.car % CAMERA_MODES.car.length] === 'cockpit' && riding(), riding() && front)
     escort.update(dt, player, scenery.night); wingmen.update(dt, player, scenery.night); guards.update(dt, player, scenery.night)
     around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const list of [police.units, escort.units]) for (const unit of list) around.push(unit)
     crowd.update(dt, player, camera, around)
@@ -439,7 +459,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (state.phase === 'ready') rig.title(dt, { x: HOUSE.garage.x, y: map.pads.house.y, z: HOUSE.garage.z - 3 })
     else if (playing) {
       const body = current ? current.body : walker
-      Object.assign(view, { mode: state.mode, x: body.x, y: body.y, z: body.z, heading: body.heading, pitch: body.pitch || 0, roll: body.roll || 0, vx: body.vx, vz: body.vz, speed: body.speed ?? player.speed, model: current?.model, seat: riding() ? staff.eye(current) : current?.seat, cabin: current?.body.cabin || null, hint: current?.body.camera || null, length: current ? body.hl * 2 : 0, boost: current?.kind === 'car' && input.held.shift && body.boost > .02 })
+      Object.assign(view, { mode: state.mode, x: body.x, y: body.y, z: body.z, heading: body.heading, pitch: body.pitch || 0, roll: body.roll || 0, vx: body.vx, vz: body.vz, speed: body.speed ?? player.speed, model: current?.model, seat: inBack() ? staff.eye(current) : current?.seat, cabin: current?.body.cabin || null, hint: current?.body.camera || null, length: current ? body.hl * 2 : 0, boost: current?.kind === 'car' && input.held.shift && body.boost > .02 })
       rig.update(dt, view, input.look)
     }
     const night = scenery.night, focus = state.phase === 'ready' ? HOUSE.spawn : player
@@ -480,7 +500,7 @@ export async function createOpenWorld(canvas, callbacks) {
     callbacks.onHud?.({
       mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
       camera: names[rig.modes[state.mode] % names.length], fps: state.fps, quality: state.quality, prompt, wanted: { level, status, evade, busted },
-      escort: { can: !!current || escort.state.on, on: escorted(), kind: current?.kind || 'car' }, desk: { ...desk }, auto: { on: autopilot.state.on, name: autopilot.state.name, left: autopilot.state.left },
+      escort: { can: !!current || escort.state.on, on: escorted(), kind: current?.kind || 'car', front: riding() ? front : null }, desk: { ...desk }, auto: { on: autopilot.state.on, name: autopilot.state.name, left: autopilot.state.left },
       landing: { ...autoland.state, can: !!current && current.kind !== 'car' && !body.onGround && !body.crashed },
       car: current?.kind === 'car' ? { name: current.name, speed, limit, over: limit !== null && speed > limit + 3, gear: body.gear, rpm: body.rpm, boost: body.boost, health: body.health, handbrake: !!input.held.space } : null,
       air: current && current.kind !== 'car' ? { name: current.name, speed: body.airspeed * KMH, altitude: body.altitude, climb: body.verticalSpeed, throttle: body.throttle ?? body.engine, stall: (body.stall || 0) > .5, onGround: body.onGround, health: body.health * 100 } : null,
@@ -524,7 +544,7 @@ export async function createOpenWorld(canvas, callbacks) {
     setPaint(id, color) { const vehicle = vehicles.find(item => item.id === id); if (!vehicle?.model.userData.paint) return; vehicle.model.userData.paint.color.set(color); vehicle.color = color; state.paints[id] = color; save() },
     setTimeOfDay(hours) { state.hours = ((hours % 24) + 24) % 24 },
     goHome() { if (police.state.status === 'pursuit') { toast('Lose the police first'); return false } toHome(); return true },
-    setEscort, autoDrive, setAutoland, getLandingSites: () => current && current.kind !== 'car' ? autoland.sites(current.body) : [], getPlaces: () => autopilot.places.map(({ id, name, x, z }) => ({ id, name, x, z })),
+    setEscort, setSeat, autoDrive, setAutoland, getLandingSites: () => current && current.kind !== 'car' ? autoland.sites(current.body) : [], getPlaces: () => autopilot.places.map(({ id, name, x, z }) => ({ id, name, x, z })),
     setDesk(change) {
       for (const [name, [least, most]] of Object.entries(DESK)) if (Number.isFinite(change?.[name])) desk[name] = clamp(Math.round(change[name]), least, most)
       if (guards.state.count !== desk.guards) guards.setCount(desk.guards)

@@ -15,7 +15,8 @@ export function createStaff({ scene, people }) {
     return twoSeats(vehicle) ? { x: -x, y, z } : { x: -x * .3, y: y + .06, z: z + .8 } // Between the front seats, so that the road can be seen.
   }
   const place = ({ x, y, z }) => ({ x, z, hip: Math.max(.2, y - HIP) })
-  function update(dt, vehicle, inside) {
+  /** atWheel: the player sits at the wheel, so the driver follows in one of the SUVs. */
+  function update(dt, vehicle, inside, atWheel) {
     const { x, y, z } = vehicle?.seat || {}
     if (vehicle !== seated) {
       seated = vehicle
@@ -27,7 +28,7 @@ export function createStaff({ scene, people }) {
     }
     if (!vehicle) return
     driver.placeAtCar(vehicle.model, 'drive', place(vehicle.seat))
-    driver.setMotion(0, { turning: (vehicle.body.steerAngle || 0) * 2 }); driver.update(dt)
+    driver.object.visible = !atWheel; driver.setMotion(0, { turning: (vehicle.body.steerAngle || 0) * 2 }); driver.update(dt)
     // In a car with two seats the secretary follows in one of the SUVs.
     secretary.object.visible = !twoSeats(vehicle)
     if (secretary.object.visible) { secretary.placeAtCar(vehicle.model, 'drive', place({ x: -x, y, z })); secretary.update(dt) }
