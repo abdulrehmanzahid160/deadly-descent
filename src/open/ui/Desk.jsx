@@ -85,7 +85,13 @@ export function ServiceActions({ onDesk, open }) {
   )
 }
 
-export default function Desk({ onClose, keysRef }) {
+// A new menu whenever the player gets in or out, so that the places always fit.
+export default function Desk(props) {
+  const mode = useHud(hud => hud.mode)
+  return <DeskMenu key={mode} {...props} />
+}
+
+function DeskMenu({ onClose, keysRef }) {
   const { game } = useGame()
   const driving = useHud(hud => hud.mode === 'car'), flying = useHud(hud => hud.mode === 'plane' || hud.mode === 'heli')
   const hasDesk = useHud(hud => !!hud.desk) && typeof game.setDesk === 'function'

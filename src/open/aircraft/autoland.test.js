@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorldMap } from '../core/worldMap.js'
 import { createColliders } from '../core/colliders.js'
-import { AIRPORT, HOME_AIRFIELD } from '../core/mapData.js'
+import { AIRPORT, CAPITAL, HOME_AIRFIELD } from '../core/mapData.js'
 import { createAutoland } from './autoland.js'
 import { createJetSim } from './jet-sim.js'
 import { createPlaneSim } from './plane-sim.js'
@@ -40,7 +40,7 @@ for (const spec of [...Object.values(JET_TYPES), LIGHT_PLANE, { type: 'heli', to
         body.update(dt, input)
         if (body.onGround) touchdown ??= { x: body.x, z: body.z, health: body.health }
       }
-      const field = [AIRPORT, HOME_AIRFIELD].find(({ runway }) => touchdown &&
+      const field = [AIRPORT, HOME_AIRFIELD, CAPITAL].find(({ runway }) => touchdown &&
         Math.abs(touchdown.x - runway.x) < runway.length / 2 && Math.abs(touchdown.z - runway.z) < runway.width / 2)
       if (body.crashed || !body.canExit || !touchdown || touchdown.health < .99 || spec.type !== 'heli' && !field) {
         failures.push(`${x},${z} via ${pilot.state.name} / ${phase}: ${JSON.stringify(touchdown)} stopped ${body.canExit} crashed ${body.crashed} at ${body.x.toFixed()},${body.z.toFixed()},${body.y.toFixed()}`)

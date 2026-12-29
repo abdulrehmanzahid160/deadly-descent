@@ -79,7 +79,7 @@ export function createStrike({ scene, map, screens, country, audio, camera, rend
   function skip() { if (state.phase === 'lift') state.t = LIFT; else if (state.phase === 'flight') state.t = FLIGHT; else if (state.phase === 'impact') state.t = Math.max(state.t, IMPACT) }
   function finish() {
     const e = estimate(state.target, state.yield.kt)
-    state.result = [state.real ? `IMPACT CONFIRMED: ${state.target.name}` : `SIMULATION: ${state.target.name}`, `${state.yield.kt} kilotons, ${Math.round(e.distance)} km away, ${Math.round(flightTime() / 60)} min of flight`, `${e.rings.map(ring => `${ring.name.toLowerCase()} ${ring.km.toFixed(1)} km`).join(', ')}`, e.result, state.real ? 'Missile spent.' : 'Nothing was fired.']
+    state.result = [state.real ? `IMPACT CONFIRMED: ${state.target.name}` : `SIMULATION: ${state.target.name}`, `${state.yield.kt} kilotons, ${Math.round(e.distance)} km away, ${Math.round(flightTime() / 60)} min of flight`, `${e.rings.map((ring, i) => `${i ? ring.name.toLowerCase() : ring.name} ${ring.km.toFixed(1)} km`).join(', ')}`, e.result, state.real ? 'Missile spent.' : 'Nothing was fired.']
   }
   function sky(kind) { // The real cloud beyond the mountains.
     const angle = Math.atan2(state.target.x, -state.target.z), far = 8600; clouds = { t: 0 }; cloud.object.position.set(CAPITAL.house.x + Math.sin(angle) * far, -150, CAPITAL.house.z - Math.cos(angle) * far); cloud.object.scale.setScalar(kind.kt > 500 ? 1.15 : kind.kt > 100 ? .9 : .6)

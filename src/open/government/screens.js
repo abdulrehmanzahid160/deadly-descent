@@ -110,7 +110,7 @@ export function createScreens() {
     ball.visible = after > 0 && after < 2.6; ball.material.opacity = clamp((2.6 - after) / 1.6, 0, 1); ball.scale.setScalar(20 + 170 * size * (1 - Math.exp(-after * 2.2))); ball.position.y = 40 + Math.max(0, after) * 46; ball.material.color.setRGB(9, 6.5, 3.6).multiplyScalar(Math.exp(-Math.max(0, after) * .75))
     wave.visible = after > .1 && after < 6; wave.scale.setScalar(60 + after * 620); ringMaterial.opacity = .5 * Math.exp(-after * .7)
     scene.background = new THREE.Color(.27, .4, .58).multiplyScalar(night ? .1 : 1).lerp(new THREE.Color(12, 10.5, 8), clamp(bright * 1.4 - .25, 0, 1)); scene.fog = new THREE.Fog(scene.background, 5200, 17000)
-    if (site) site.children.forEach((node, i) => { if (i) node.visible = after < .6 || Math.hypot(node.position.x, node.position.z) > 620 * size })
+    if (site) site.children.forEach((node, i) => { if (i) node.visible = after < .6 || Math.hypot(node.position.x, node.position.z) > 760 * size })
     const old = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = shadows
   }
   return {
