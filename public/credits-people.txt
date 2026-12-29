@@ -1,0 +1,66 @@
+Deadly Descent - people: characters and animations
+
+All characters and all motion-capture clips come from one library:
+
+  Title:    Microsoft Rocketbox Avatar Library
+  Authors:  Microsoft (copyright holder); contributors named by the project: Mar Gonzalez-Franco, Eyal Ofek,
+            Markus Wojcik (Rocketbox, original avatar creation team), Anthony Steed, Dave Garagan,
+            Matias Volonte, Fang Ma
+  Source:   https://github.com/microsoft/Microsoft-Rocketbox
+  Licence:  MIT License - https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md
+            (full text below; checked at the source on 29 December 2026)
+  Paper:    "The Rocketbox library and the utility of freely available rigged avatars",
+            Frontiers in Virtual Reality, https://doi.org/10.3389/frvir.2020.561558
+
+Characters (from Assets/Avatars/...)
+  public/models/people/player.glb    Adults/Male_Adult_07
+  public/models/people/civ0.glb      Adults/Male_Adult_12
+  public/models/people/civ1.glb      Adults/Female_Adult_05
+  public/models/people/civ2.glb      Adults/Male_Adult_15
+  public/models/people/civ3.glb      Adults/Female_Adult_14
+  public/models/people/civ4.glb      Adults/Female_Adult_06
+  public/models/people/officer.glb   Professions/Police_Male_03
+
+  Changes: converted from FBX to glTF (metres, facing -Z); thigh and collar bones re-parented; facial bones merged
+  into the head (except eyes and eyelids on the player); vertices welded; hair cards given two sides and rounded
+  normals; TGA textures resized to 1024 px (player) or 512 px per part and packed into one atlas (others), as WebP;
+  roughness derived from the specular maps; meshopt compression.
+
+Animations (from Assets/Animations/...), all in public/models/people/clips.glb
+  idle, look, talk          m_idle_breathe_01, m_idle_look_around_01, m_gestic_talk_neutral_01 (first 9 s)
+  walk, jog, run            m_walk_neutral, m_run_neutral_02, m_run_fast_01
+  turnL, turnR              m_turn_left_90, m_turn_right_90
+  f_idle, f_look, f_talk    f_idle_breathe_01, f_idle_look_around_01, f_gestic_talk_neutral_01 (first 9 s)
+  f_walk, f_jog, f_run      f_walk_fast_01, f_run_neutral_01, f_run_fast_01
+  enterCar                  edited from m_try_door_outwards + m_sit_down_chair_right
+  exitCar                   edited from m_sit_stand_up_chair_left
+  drive, driveL, driveR     posed for this project, starting from m_sit_chair_breathe_01
+  air, f_air                held from the flight phase of m_run_fast_01 / f_run_fast_01
+
+  Changes: forward travel removed, cycles aligned to the left heel strike, resampled, quantised; the car clips
+  were re-timed and re-targeted with inverse kinematics for a low seat and a door sill.
+
+Runtime: three.js GLTFLoader, SkeletonUtils and the bundled meshoptimizer decoder (Arseny Kapoulkine), MIT License.
+
+------------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

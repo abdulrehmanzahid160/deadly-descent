@@ -41,7 +41,7 @@ export const AREAS = [
 // The start of the game. The mansion faces north over the lake; the private airfield is behind it, to the south.
 export const HOUSE = {
   name: 'Home',
-  spawn: { x: -808, z: 700.5, heading: Math.PI },
+  spawn: { x: -808, z: 705, heading: Math.PI },
   garage: { x: -808, z: 716, hx: 9.6, hz: 4.4, height: 3.6, opensToward: 0 },
   building: { x: -750, z: 714, hx: 32, hz: 11 },
   pool: { x: -700, z: 712, hx: 13, hz: 18 }, // Terrace with the pool, east of the mansion.

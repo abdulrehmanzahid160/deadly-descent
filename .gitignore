@@ -12,4 +12,4 @@ controls-final.png
 artifacts/
 test-results/
 playwright-report/
-.shotlock/
+.shotlock*/

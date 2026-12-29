@@ -8,16 +8,9 @@ import { createColliders } from './core/colliders.js'
 import { bodyOverlap, resolveContact } from './core/dynamics.js'
 import { clamp, wrapAngle } from './core/noise.js'
 import { HOUSE, HOME_AIRFIELD, AIRPORT } from './core/mapData.js'
-import { createScenery } from './scenery/index.js'
-import { createBuildings } from './buildings/index.js'
 import { createCar, TUNINGS } from './cars/drive.js'
-import { createEffects } from './cars/effects.js'
-import { CAR_MODELS, loadCarModel, loadPoliceModel, loadTrafficModels, disposeCarModels } from './cars/models.js'
 import { loadPeople } from './person/index.js'
-import { createTraffic } from './traffic/traffic.js'
-import { createPolice } from './traffic/police.js'
-import { createHelicopter, createPlane } from './aircraft/index.js'
-import { createAudio } from './audio/index.js'
+import { loadParts } from './parts.js'
 import { createInput } from './input.js'
 import { createCameraRig, CAMERA_MODES } from './camera.js'
 import { createWalker } from './walker.js'
@@ -26,7 +19,7 @@ const SAVE = 'deadly-descent-open-1'
 const TRAFFIC = { low: 14, medium: 22, high: 30 }
 const HOUR = 150 // Real seconds per hour of game time.
 const STATS = {
-  super: { speed: 1, acceleration: 1, grip: .95, offroad: .2 }, muscle: { speed: .82, acceleration: .8, grip: .6, offroad: .35 },
+  super: { speed: 1, acceleration: 1, grip: .95, offroad: .2 }, sedan: { speed: .8, acceleration: .72, grip: .8, offroad: .35 }, pickup: { speed: .55, acceleration: .5, grip: .55, offroad: .9 }, muscle: { speed: .82, acceleration: .8, grip: .6, offroad: .35 },
   suv: { speed: .62, acceleration: .6, grip: .65, offroad: .95 }, classic: { speed: .6, acceleration: .55, grip: .75, offroad: .4 },
 }
 const KMH = 3.6
@@ -47,6 +40,10 @@ export async function createOpenWorld(canvas, callbacks) {
   const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ cash: Math.round(state.cash), paints: state.paints })) } catch { /* Private browsing. */ } }
 
   report(.03, 'Surveying the valley'); await breathe()
+  const parts = await loadParts()
+  const { createScenery } = parts.scenery, { createBuildings } = parts.buildings, { createAirports } = parts.airports, { createEffects } = parts.effects
+  const { CAR_MODELS, loadCarModel, loadPoliceModel, loadTrafficModels, disposeCarModels } = parts.models
+  const { createTraffic } = parts.traffic, { createPolice } = parts.police, { createHelicopter, createPlane } = parts.aircraft, { createAudio } = parts.audio
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -58,6 +55,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const scenery = createScenery({ scene, renderer, map, colliders, quality: state.quality })
   report(.28, 'Building Marlow Town'); await breathe()
   const buildings = createBuildings({ scene, map, colliders, quality: state.quality })
+  const airports = createAirports({ scene, map, colliders, quality: state.quality })
   report(.4, 'Rolling out the cars'); await breathe()
   let done = 0
   const step = (promise, label) => promise.then(value => { report(.4 + .5 * ++done / 9, label); return value })
@@ -123,9 +121,16 @@ export async function createOpenWorld(canvas, callbacks) {
 
   function standAt(x, z, heading, y = null) { walker.place(x, z, heading, y); avatar.object.visible = true; syncAvatar(0) }
   function syncAvatar(dt) {
-    avatar.object.position.set(walker.x, walker.y, walker.z); avatar.object.rotation.y = -walker.heading
+    if (!action || dt === 0) { avatar.object.position.set(walker.x, walker.y, walker.z); avatar.object.rotation.set(0, -walker.heading, 0) }
     if (!action) avatar.setMotion(walker.speed, { grounded: walker.grounded, turning: walker.turning })
-    avatar.update(dt)
+    avatar.update(action ? dt * 1.5 : dt) // Getting in and out is played a little faster than it was captured.
+  }
+  /** The driver stays visible at the wheel, except from inside the car. */
+  function seatDriver(dt) {
+    const camera_ = CAMERA_MODES.car[rig.modes.car % CAMERA_MODES.car.length]
+    avatar.object.visible = current.kind === 'car' && camera_ !== 'cockpit' && camera_ !== 'hood'
+    if (!avatar.object.visible) return
+    avatar.placeAtCar(current.model, 'drive', chair(current)); avatar.setMotion(0, { turning: (current.body.steerAngle || 0) * 2 }); avatar.update(dt)
   }
   const local = (body, x, z) => ({ x: body.x + Math.cos(body.heading) * x - Math.sin(body.heading) * z, z: body.z + Math.sin(body.heading) * x + Math.cos(body.heading) * z })
   function closest() {
@@ -139,36 +144,41 @@ export async function createOpenWorld(canvas, callbacks) {
     }
     return best
   }
+  // Where the driver sits. Models give the eye position; the hips are about 70 cm lower.
+  const chair = vehicle => ({ x: vehicle.seat?.x ?? -.37, z: vehicle.seat?.z ?? -.04, hip: Math.max(.2, (vehicle.seat?.y ?? 1.05) - .7) })
+  const once = fn => { let called = false; return () => { if (!called && !disposed) { called = true; fn() } } }
   function enter(vehicle) {
     const door = local(vehicle.body, vehicle.door?.x ?? -1.4, vehicle.door?.z ?? 0)
     walker.place(door.x, door.z, vehicle.body.heading + Math.PI / 2, vehicle.body.y + .2)
     prompt = null; audio.unlock(); audio.play('door')
-    // A clip that never finishes must not trap the player.
     const finish = once(() => {
-      action = null; current = vehicle; state.mode = vehicle.kind; avatar.object.visible = false; vehicle.awake = 2
-      if (vehicle.kind === 'car') vehicle.body.engineOn = true
+      action = null; current = vehicle; state.mode = vehicle.kind; vehicle.awake = 2
+      if (vehicle.kind === 'car') { vehicle.body.engineOn = true; avatar.play('drive') } else avatar.stop()
       rig.snap(vehicle.body.heading); input.clear(); audio.play('engineStart')
     })
-    action = { name: 'enter', left: 2.4, finish }
-    avatar.play('enterCar', { onDone: finish })
+    // The timer is a safety net: a clip that never finishes must not trap the player.
+    action = { name: 'enter', left: 2.6, finish }
+    if (vehicle.kind !== 'car') { action.left = .45; syncAvatar(0); return }
+    pose(vehicle); avatar.placeAtCar(vehicle.model, 'enterCar', chair(vehicle)); avatar.play('enterCar', { onDone: finish })
   }
-  const once = fn => { let called = false; return () => { if (!called && !disposed) { called = true; fn() } } }
   function leave() {
-    const { body } = current
-    if (current.kind === 'car' ? Math.abs(body.speed) > 2.5 : !(body.canExit || current.wrecked)) { toast(current.kind === 'car' ? 'Slow down to get out' : 'Land and stop to get out'); return }
-    const side = current.door?.x ?? -1.4, along = current.door?.z ?? 0
-    const free = [[side, along], [-side, along], [side, body.hl + .8], [0, body.hl + 1], [0, -body.hl - 1]].find(([x, z]) => {
+    const vehicle = current, { body } = vehicle
+    if (vehicle.kind === 'car' ? Math.abs(body.speed) > 2.5 : !(body.canExit || vehicle.wrecked)) { toast(vehicle.kind === 'car' ? 'Slow down to get out' : 'Land and stop to get out'); return }
+    const side = vehicle.door?.x ?? -1.4, along = vehicle.door?.z ?? 0
+    const spots = [[side, along], [-side, along], [side, body.hl + .8], [0, body.hl + 1], [0, -body.hl - 1]]
+    const free = spots.find(([x, z]) => {
       const p = local(body, x, z), probe = { x: p.x, y: body.y + .1, z: p.z }
       return !colliders.pushCircle(probe, .36) && Math.abs(map.heightAt(p.x, p.z) - body.y) < 2.5
-    }) || [side, along]
+    }) || spots[0]
     const p = local(body, free[0], free[1])
-    if (current.kind === 'car') body.stop()
-    audio.play('door'); current.awake = 3
+    if (vehicle.kind === 'car') body.stop()
+    audio.play('door'); vehicle.awake = 3
     standAt(p.x, p.z, body.heading, body.y + .3); rig.snap(body.heading)
     current = null; state.mode = 'foot'; input.clear()
-    const finish = once(() => { action = null })
-    action = { name: 'leave', left: 2, finish }
-    avatar.play('exitCar', { onDone: finish })
+    if (vehicle.kind !== 'car' || free !== spots[0]) { avatar.stop(); return }
+    const finish = once(() => { action = null; walker.place(avatar.object.position.x, avatar.object.position.z, body.heading - Math.PI / 2, body.y + .3) })
+    action = { name: 'leave', left: 2.4, finish }
+    pose(vehicle); avatar.placeAtCar(vehicle.model, 'exitCar', chair(vehicle)); avatar.play('exitCar', { onDone: finish })
   }
   function interact() {
     if (action || state.busy) return
@@ -179,7 +189,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (other) toast('Not your car. You can only drive your own.')
   }
   function toHome() {
-    current = null; action = null; state.mode = 'foot'; state.combo = 0
+    current = null; action = null; state.mode = 'foot'; state.combo = 0; avatar.stop()
     police.reset(); vehicles.forEach(park)
     standAt(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.heading); rig.snap(HOUSE.spawn.heading); input.clear(); refreshPlayer()
   }
@@ -245,6 +255,7 @@ export async function createOpenWorld(canvas, callbacks) {
       pose(vehicle)
     }
     if (current) {
+      seatDriver(dt)
       for (const vehicle of vehicles) if (vehicle !== current && Math.hypot(vehicle.body.x - current.body.x, vehicle.body.z - current.body.z) < 20) { touching(current.body, vehicle.body); if (Math.hypot(vehicle.body.vx, vehicle.body.vz) > .05) vehicle.awake = 2 }
       if (current.wrecked && state.elapsed - current.wrecked > 3 && !state.busy) {
         const lost = current.kind; earn(-Math.min(state.cash, 800)); toHome(); toast(lost === 'plane' ? 'Plane lost. Insurance cost $800' : 'Helicopter lost. Insurance cost $800')
@@ -256,7 +267,7 @@ export async function createOpenWorld(canvas, callbacks) {
       for (const unit of police.units) if (Math.hypot(unit.x - walker.x, unit.z - walker.z) < 8) nearBodies.push(unit)
       if (!action && !frozen) walker.update(dt, input.foot(), rig.yaw, nearBodies)
       syncAvatar(dt)
-      const vehicle = action || frozen ? null : closest()
+      const vehicle = action || current || frozen ? null : closest() // Getting in may have finished during this very step.
       prompt = vehicle ? { key: 'F', text: vehicle.wrecked ? `Tow ${vehicle.name}` : `${vehicle.kind === 'car' ? 'Drive' : 'Fly'} ${vehicle.name}` } : null
     }
     refreshPlayer()
@@ -291,7 +302,7 @@ export async function createOpenWorld(canvas, callbacks) {
   function setQuality(quality) {
     if (!(quality in TRAFFIC)) return
     state.quality = quality; state.scale = 1
-    scenery.setQuality(quality); buildings.setQuality(quality); traffic.setQuality(quality); resize(); sendHud()
+    scenery.setQuality(quality); buildings.setQuality(quality); airports.setQuality(quality); traffic.setQuality(quality); resize(); sendHud()
   }
   const listener = { distance: 0, pan: 0 }
   function nearestSiren() {
@@ -314,7 +325,7 @@ export async function createOpenWorld(canvas, callbacks) {
     const night = scenery.night, focus = state.phase === 'ready' ? HOUSE.spawn : player
     scenery.setTimeOfDay(state.hours)
     scenery.update(dt, { x: focus.x, y: focus.y ?? map.pads.house.y, z: focus.z }, camera)
-    buildings.setNight(night); buildings.update(dt, focus, camera)
+    buildings.setNight(night); buildings.update(dt, focus, camera); airports.setNight(night); airports.update(dt, focus, camera)
     for (const vehicle of vehicles) {
       const lights = vehicle.model.userData.headLights
       if (lights) lights.emissiveIntensity = vehicle === current ? 1.2 + night * 5 : .15
@@ -398,7 +409,7 @@ export async function createOpenWorld(canvas, callbacks) {
     destroy() {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
-      police.destroy(); traffic.destroy(); buildings.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
       composer.dispose(); target.dispose(); renderer.dispose()
     },
   }

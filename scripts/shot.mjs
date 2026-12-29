@@ -1,19 +1,28 @@
 // node scripts/shot.mjs <demo> [--only a,b] [--query "x=1"] [--size 1280x720] [--bench]
-// Writes artifacts/<demo>-<shot>.jpg. A lock keeps it to ONE Chrome at a time (the laptop has very little free RAM).
+// Writes artifacts/<demo>-<shot>.jpg. Locks keep it to one Chrome at a time, or two when memory allows (the laptop has very little free RAM).
 import { chromium } from '@playwright/test'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 const [demo, ...rest] = process.argv.slice(2)
 const opt = name => { const i = rest.indexOf(`--${name}`); return i < 0 ? undefined : rest[i + 1] }
-const LOCK = '.shotlock'
+// Slot 0 is always available. Slot 1 opens only when there is memory for a second Chrome. A benchmark takes both,
+// so nothing else disturbs its timing.
+const SLOTS = ['.shotlock', '.shotlock2'], ROOM = 1.8 * 2 ** 30, bench = rest.includes('--bench'), owned = []
 await fs.mkdir('artifacts', { recursive: true })
+async function take(slot) {
+  try { await fs.mkdir(slot); owned.push(slot); return true } catch {
+    const age = await fs.stat(slot).then(s => Date.now() - s.mtimeMs, () => 0)
+    if (age > 100000) await fs.rm(slot, { recursive: true, force: true })
+    return false
+  }
+}
+const release = () => Promise.all(owned.map(slot => fs.rm(slot, { recursive: true, force: true })))
 const began = Date.now()
 for (;;) {
-  try { await fs.mkdir(LOCK); break } catch {
-    const age = await fs.stat(LOCK).then(s => Date.now() - s.mtimeMs, () => 0)
-    if (age > 100000) { await fs.rm(LOCK, { recursive: true, force: true }); continue }
-    if (Date.now() - began > 240000) { console.log('GAVE UP waiting for the browser lock'); process.exit(2) }
-    await new Promise(r => setTimeout(r, 400 + Math.random() * 400))
-  }
+  if (owned.length || await take(SLOTS[0])) { if (!bench || await take(SLOTS[1])) break }
+  else if (!bench && os.freemem() > ROOM && await take(SLOTS[1])) break
+  if (Date.now() - began > 240000) { await release(); console.log('GAVE UP waiting for the browser lock'); process.exit(2) }
+  await new Promise(r => setTimeout(r, 300 + Math.random() * 300))
 }
 let browser
 try {
@@ -35,4 +44,4 @@ try {
       console.log(path, JSON.stringify(info), ms ? `${ms} ms/frame` : '')
     }
   }
-} finally { await browser?.close(); await fs.rm(LOCK, { recursive: true, force: true }) }
+} finally { await browser?.close(); await release() }
