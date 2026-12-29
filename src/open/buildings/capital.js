@@ -7,6 +7,7 @@ import { DARK, GRANITE, P, STEEL, WARM, flatRoof, hip, lit, paint, spread, store
 import { bench, bin, bollard, bollardLight, lightPool, mast, planter, steps, streetLamp, wallWash } from './props.js'
 import { drawArea, edgeLights, helipad, line, runway, taxiLine } from './slabs.js'
 import { tower } from '../airports/tower.js'
+import { launcher } from './battery.js'
 import { townBuilding } from './town-house.js'
 import { parkedCar } from './town-landmarks.js'
 import { garageHall, townLettering } from './town-garages.js'
@@ -135,16 +136,6 @@ function silo(w) {
   w.solid(-3.7, -3.7, 3.7, 3.7, 0, 1, 'silo')
 }
 
-/** Four launch tubes on a turntable, raised towards the east. */
-function launcher(w) {
-  const green = P.metal(0x4d5a4a), dark = P.metal(0x2a302b), sand = P.metal(0x8b8d76)
-  w.both(() => {
-    w.box(dark, -1.5, 0, -2.6, 1.5, .5, 2.6); for (const s of [-1, 1]) for (const z of [-2.2, 2.2]) w.box(dark, s * 1.5 - (s < 0 ? .9 : 0), 0, z - .25, s * 1.5 + (s < 0 ? 0 : .9), .22, z + .25)
-    w.cyl(green, 0, .5, 1, 0, 1.15, 1.15, 18); w.box(green, -1.05, 1, .3, 1.05, 2.1, 1.5)
-    for (const [x, y] of [[-.55, 0], [.55, 0], [-.55, .98], [.55, .98]]) { w.bar(sand, [x, 1.5 + y, 1.7 + y * .5], [x, 5.6 + y, -1.1 + y * .5], .44, 12); w.bar(dark, [x, 5.55 + y, -1.07 + y * .5], [x, 5.68 + y, -1.16 + y * .5], .47, 12) }
-  })
-  w.solid(-1.6, -2.7, 1.6, 2.7, 0, 4.5, 'prop')
-}
 function siloField(plan, w, r) {
   const { map } = plan, yard = map.areas.find(area => area.id === 'silo-yard'), zone = plan.zone('capital-silos', { x: yard.x, z: yard.z, near: 420, far: 4500 })
   w.at(zone, 0, 0, 0, 0, () => drawArea(w, yard, [], { vary: .34 }))

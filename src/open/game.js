@@ -141,6 +141,7 @@ export async function createOpenWorld(canvas, callbacks) {
   government = createGovernment({
     scene, renderer, camera, map, colliders, people, walker, rig, audio, saved: saved.country, makeJet: () => createJet('fighter', { map, colliders, emit: () => {} }),
     host: {
+      at: () => current ? current.body : walker, guide(point) { state.waypoint = point ? { x: point.x, z: point.z } : null }, readyPlane,
       setHours(hours) { state.hours = hours }, act(name) { if (name) avatar.play(name); else avatar.stop() }, pixels: () => { renderer.getDrawingBufferSize(pixels); return pixels.y / (2 * Math.tan(camera.fov * Math.PI / 360)) },
       avatar: avatar.object, hour: HOUR, guards: () => desk.bodyguards, night: () => scenery.night, hours: () => state.hours, toast: text => toast(text), event: data => callbacks.onEvent?.(data), save, refresh: () => sendHud(), earn,
       renderWorld(eye, into, focus) { showWorldTo(eye, focus); renderer.setRenderTarget(into); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(null) },
@@ -153,6 +154,12 @@ export async function createOpenWorld(canvas, callbacks) {
   const player = { mode: 'foot', body: null, x: 0, y: 0, z: 0, vx: 0, vz: 0, speed: 0, parked: [] }
   const playerView = { mode: 'foot', x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, vx: 0, vz: 0, speed: 0, boost: false, model: null, seat: null, hint: null, length: 0 }
 
+  /** The state jet is flown to a control tower while the player is on the way there. It stays where it is when the player is close enough to see it. */
+  function readyPlane(spot) {
+    const jet = ['bizjet', 'turboprop', 'plane-home'].map(id => vehicles.find(vehicle => vehicle.id === id)).find(vehicle => vehicle && vehicle !== current && !vehicle.wrecked && Math.hypot(vehicle.body.x - player.x, vehicle.body.z - player.z) > 60)
+    if (!jet || Math.hypot(spot.x - player.x, spot.z - player.z) < 20 || vehicles.some(({ body }) => body !== jet.body && Math.hypot(body.x - spot.x, body.z - spot.z) < 14)) return false
+    jet.body.place(spot.x, spot.z, spot.heading); jet.body.repair(); jet.awake = 1.5; jet.wrecked = 0; pose(jet); return true
+  }
   function toast(text, extra) { callbacks.onEvent?.({ type: 'toast', text, ...extra }) }
   function earn(amount) { if (amount > 0) audio.play('cash'); state.cash = Math.max(0, state.cash + amount); save() }
   function emit(type, data = {}) {

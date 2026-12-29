@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { seeded } from '../src/open/core/noise.js'
 import { createCountry, INTERCEPTORS_MAX } from '../src/open/government/country.js'
-import { createDefence, GREEN } from '../src/open/government/defence.js'
+import { BATTERIES } from '../src/open/core/mapData.js'
+import { createDefence, createSurprise, GREEN } from '../src/open/government/defence.js'
 
 const setup = (saved = {}, seed = 5) => { const seen = [], country = createCountry(saved, () => .999), defence = createDefence({ country, random: seeded(seed), tell: (kind, detail) => seen.push([kind, detail]) }); return { country, defence, seen } }
 /** play(track) is called for every missile in every step and may fire. */
@@ -35,9 +36,22 @@ test('a drill costs nothing and uses no real interceptors', () => {
 })
 test('Korvath attacks when the tension is high, never when it is calm, and answers a strike', () => {
   const waiting = tension => { const world = setup({ tension, interceptors: 12 }, 9); let first = 0; for (let t = 0; t < 3600 && !first; t++) { world.country.state.tension = tension; world.defence.update(1); if (world.defence.active()) first = t } return first }
-  assert.equal(waiting(50), 0); const high = waiting(90); assert.ok(high > 60 && high < 1500, `${high}`)
+  assert.equal(waiting(20), 0); const high = waiting(90); assert.ok(high > 60 && high < 1000, `${high}`)
+  const usual = Array.from({ length: 12 }, (_, i) => { const world = setup({ tension: 35 }, i + 1); let t = 0; while (t < 20000 && !world.defence.active()) { t++; world.country.state.tension = 35; world.defence.update(1) } return t }), mean = usual.reduce((a, b) => a + b) / 12; assert.ok(mean > 600 && mean < 3600, `${mean}`)
   let answers = 0; for (let seed = 1; seed < 40; seed++) { const world = setup({ tension: 40 }, seed); world.defence.provoke(); for (let t = 0; t < 130; t++) world.defence.update(1); if (world.seen.some(([kind]) => kind === 'warning')) answers++ } assert.ok(answers > 20 && answers < 39, `${answers}`)
   const held = setup({}, 3); held.defence.provoke(); for (let t = 0; t < 400; t++) held.defence.update(1, { free: false }); assert.equal(held.seen.length, 0)
+})
+test('an exercise in the field gives time for the way, costs nothing, and the crew helps out', () => {
+  const country = createCountry({ mood: 60 }, () => .999), before = JSON.stringify(country.save()), defence = createDefence({ country, random: seeded(3), limit: () => 90 }); defence.begin(true, 5, true); assert.equal(defence.hud().left, 90); assert.ok(defence.state.field)
+  for (let t = 0; t < 40; t++) defence.update(1); assert.equal(defence.hud().left, 50); defence.hurry(5); assert.equal(defence.hud().left, 5)
+  run({ defence }, {}); assert.equal(defence.state.phase, 'over'); assert.ok(defence.state.tracks.some(track => track.status === 'down')); assert.equal(JSON.stringify(country.save()), before); defence.clear(); assert.equal(defence.state.field, false)
+})
+test('a surprise missile: sirens first, then the battery destroys it, at every city sooner or later', () => {
+  const seen = [], places = new Set(), surprise = createSurprise({ places: BATTERIES, random: seeded(8), tell: (kind, detail) => { seen.push([kind, time]); if (kind === 'siren') places.add(detail.id) } }); let time = 0
+  for (; time < 7200; time += .1) surprise.update(.1, { near: { x: 500, z: 250 } })
+  const of = kind => seen.filter(([name]) => name === kind), rounds = of('siren').length; assert.ok(rounds > 14 && rounds < 45, `${rounds}`); assert.equal(places.size, BATTERIES.length)
+  assert.ok(of('fired').length >= rounds - 1 && of('down').length >= rounds - 1 && !of('hit').length); assert.ok(of('siren')[0][1] > 60 && of('siren')[0][1] < 160); assert.ok(of('fired')[0][1] - of('siren')[0][1] > 9)
+  const held = createSurprise({ places: BATTERIES, random: seeded(2) }); for (let t = 0; t < 2000; t++) held.update(1, { free: false }); assert.equal(held.hud(), null)
 })
 test('interceptors are bought one at a time up to the limit and are saved', () => {
   const { country, defence } = setup({ treasury: 1000, interceptors: 10 }); assert.ok(defence.buy() && defence.buy()); assert.equal(defence.buy(), false); assert.equal(country.state.interceptors, INTERCEPTORS_MAX); assert.equal(country.state.treasury, 960)

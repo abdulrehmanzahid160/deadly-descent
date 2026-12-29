@@ -101,6 +101,8 @@ function EventsPage({ gov }) {
     <p>You walk out to the square and it begins. A repeat soon after counts for less.</p>
     <h3>Celebrate</h3>
     <ul className="dd-options">{Object.entries(EVENTS).map(([id, item]) => <li key={id}><button type="button" className="dd-place" aria-disabled={gov.treasury < item.cost} onClick={() => government.hold(id)}><span>{item.name}<small>{item.text}</small></span><small>{money(item.cost)}, people +{item.mood}</small></button></li>)}</ul>
+    <h3>Be ready</h3>
+    <ul className="dd-options"><li><button type="button" className="dd-place" onClick={() => government.exercise()}><span>Air raid exercise<small>Get to the control tower in time and shoot down the practice missiles</small></span><small>free</small></button></li></ul>
     <h3>Speak to the country</h3>
     <ul className="dd-options">{Object.entries(SPEECHES).map(([id, item]) => <li key={id}><button type="button" className="dd-place" onClick={() => government.hold('speech', id)}><span>{item.name}<small>{item.text}</small></span><small>{[`people +${item.mood}`, item.tension && `tension ${item.tension > 0 ? '+' : '−'}${Math.abs(item.tension)}`].filter(Boolean).join(', ')}</small></button></li>)}</ul>
   </>
@@ -124,9 +126,9 @@ function DefencePage({ gov }) {
   </>
   const { tension } = gov
   return <>
-    <p>{tension < 50 ? 'The radar is quiet. Korvath is calm.' : tension < 58 ? 'The radar is quiet, but Korvath is getting nervous.' : 'Korvath may attack at any moment. Lower the tension, or be ready.'}</p>
-    <div className="dd-meters"><Meter label="Interceptors ready" value={`${gov.interceptors} of ${INTERCEPTORS_MAX}`} tone={gov.interceptors < 4 ? 'is-bad' : 'is-good'} /><Meter label="Tension" value={`${Math.round(tension)}%`} tone={tension >= 58 ? 'is-bad' : ''} /></div>
-    <p className="dd-gap">When missiles come, you fire from here. If you are away, the crew does it, and a higher alert makes the crew better.</p>
+    <p>{tension < 25 ? 'The radar is quiet. Korvath is calm and will not attack.' : tension < 50 ? 'The radar is quiet. An attack is unlikely, but it can happen.' : tension < 65 ? 'Korvath is getting nervous. Keep the interceptors ready.' : 'Korvath may attack at any moment. Lower the tension, or be ready.'}</p>
+    <div className="dd-meters"><Meter label="Interceptors" value={`${gov.interceptors} of ${INTERCEPTORS_MAX}`} tone={gov.interceptors < 4 ? 'is-bad' : 'is-good'} /><Meter label="Tension" value={`${Math.round(tension)}%`} tone={tension >= 60 ? 'is-bad' : ''} /></div>
+    <p className="dd-gap">When missiles come, you fire from the war room or from any control tower. If you do not get there in time, the crew does it. A higher alert gives you more time and makes the crew better.</p>
     <button type="button" className="dd-action" onClick={() => government.drill()}>Start a practice drill</button>
     <div className="dd-command-row"><button type="button" className="dd-link" aria-disabled={gov.interceptors >= INTERCEPTORS_MAX || gov.treasury < INTERCEPTOR_COST} onClick={() => government.buyInterceptor()}>Buy an interceptor, {money(INTERCEPTOR_COST)}</button></div>
   </>
@@ -136,23 +138,24 @@ const PAGES = { events: ['Events', EventsPage], defence: ['Defence', DefencePage
 
 /** Over the picture while the player is outside: what is said, what is being watched, and an attack. */
 export function Occasion() {
-  const busy = useHud(({ government: gov }) => !!gov && !gov.where && !!(gov.caption || gov.watching || !gov.raid.drill && /warning|attack/.test(gov.raid.phase)))
+  const busy = useHud(({ government: gov }) => !!gov && !gov.panel && gov.where !== 'bunker' && !!(gov.caption || gov.watching || gov.surprise && !gov.where || gov.raid.field && /warning|attack/.test(gov.raid.phase)))
   return busy ? <Overlay /> : null
 }
 function Overlay() {
   const { game, touch } = useGame(), gov = useHud(hud => hud.government)
-  const { raid, caption, watching } = gov, attack = !raid.drill && (raid.phase === 'warning' || raid.phase === 'attack')
+  const { raid, caption, watching, surprise } = gov, attack = raid.field && (raid.phase === 'warning' || raid.phase === 'attack'), clock = `${Math.floor(raid.left / 60)}:${String(raid.left % 60).padStart(2, '0')}`
   return <>
-    {attack && <div className="dd-attack" role="alert"><b>Missile attack</b><span>{raid.phase === 'warning' ? `first launch in ${raid.left} s` : `${raid.coming} coming, ${raid.down} shot down${raid.hit ? `, ${raid.hit} got through` : ''}`}</span></div>}
+    {attack && <div className="dd-attack" role="alert"><b>{raid.drill ? 'Exercise' : 'Korvath attacks'}</b><span>{raid.phase === 'warning' ? raid.goal ? <>Control tower, {raid.goal.name}: {raid.goal.far.toLocaleString('en-US')} m</> : 'Take the lift to the war room' : `${raid.coming} coming, ${raid.down} shot down${raid.hit ? `, ${raid.hit} got through` : ''}`}</span>{raid.phase === 'warning' && <strong className="dd-display">{clock}</strong>}</div>}
+    {surprise && !attack && !watching && <div className="dd-attack is-small"><b>Missile warning: {surprise.place}</b><span>{surprise.flying ? 'It comes from the east. Look up!' : 'Sirens on, air defence ready'}</span></div>}
     {caption && <p key={caption} className="dd-caption">{caption}</p>}
     {watching && <div className="dd-watch"><button type="button" className="dd-link" onClick={() => game.government.use()}>{watching === 'speech' ? 'End the speech' : 'Look around yourself'}{!touch && <> <kbd aria-hidden="true">F</kbd></>}</button></div>}
   </>
 }
 
 export default function Command({ keysRef }) {
-  const { game } = useGame(), gov = useHud(hud => hud.government), bunker = gov.panel === 'command', names = bunker ? ['launch', 'defence', 'simulation', 'decisions', 'country'] : ['country', 'decisions', 'events']
+  const { game } = useGame(), gov = useHud(hud => hud.government), bunker = gov.panel === 'command', tower = gov.panel === 'tower', names = tower ? ['defence'] : bunker ? ['launch', 'defence', 'simulation', 'decisions', 'country'] : ['country', 'decisions', 'events']
   const [page, setPage] = useState(() => gov.decision ? 'decisions' : names[0]), root = useRef(null), watching = WATCHING.has(gov.phase), locked = gov.phase === 'countdown'
-  const raided = bunker && gov.raid.phase !== 'quiet', shown = locked || watching || gov.phase === 'result' ? 'launch' : raided ? 'defence' : gov.phase === 'simulation' ? 'simulation' : names.includes(page) ? page : names[0], Page = PAGES[shown][1]
+  const raided = (bunker || tower) && gov.raid.phase !== 'quiet', shown = locked || watching || gov.phase === 'result' ? 'launch' : raided ? 'defence' : gov.phase === 'simulation' ? 'simulation' : names.includes(page) ? page : names[0], Page = PAGES[shown][1]
   useLayoutEffect(() => { (root.current?.querySelector('[role=tab][aria-selected=true]') || root.current)?.focus({ preventScroll: true }) }, [])
   useOverlayKeys(keysRef, event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -169,8 +172,8 @@ export default function Command({ keysRef }) {
   })
   if (watching) return <div className="dd-watch"><button type="button" className="dd-link" onClick={() => game.government.skip()}>Skip <kbd aria-hidden="true">F</kbd></button></div>
   return <section ref={root} className="dd-command" role="dialog" aria-modal="true" aria-labelledby="dd-command-title" tabIndex={-1} data-game-input-block>
-    <header><h2 id="dd-command-title" className="dd-display">{bunker ? 'War room' : COUNTRY}</h2>{!locked && <button type="button" className="dd-link" onClick={() => game.government.close()}>Leave</button>}</header>
-    <div className="dd-tabs" role="tablist">{names.map(name => <button key={name} type="button" role="tab" aria-selected={shown === name} aria-disabled={locked || raided} onClick={() => { if (locked || raided) return; if (gov.phase !== 'idle') game.government.clear(); setPage(name) }}>{PAGES[name][0]}{name === 'decisions' && gov.decision && <i aria-label="waiting" />}</button>)}</div>
+    <header><h2 id="dd-command-title" className="dd-display">{tower ? 'Control tower' : bunker ? 'War room' : COUNTRY}</h2>{!locked && <button type="button" className="dd-link" onClick={() => game.government.close()}>{tower ? 'Go down' : 'Leave'}</button>}</header>
+    {names.length > 1 && <div className="dd-tabs" role="tablist">{names.map(name => <button key={name} type="button" role="tab" aria-selected={shown === name} aria-disabled={locked || raided} onClick={() => { if (locked || raided) return; if (gov.phase !== 'idle') game.government.clear(); setPage(name) }}>{PAGES[name][0]}{name === 'decisions' && gov.decision && <i aria-label="waiting" />}</button>)}</div>}
     <div className="dd-command-page"><Page gov={gov} bunker={bunker} /></div>
   </section>
 }

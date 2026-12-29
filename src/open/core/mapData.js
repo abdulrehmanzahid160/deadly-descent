@@ -55,6 +55,9 @@ export const AREAS = [
   { id: 'capital-helipad-lane', pad: 'capital', x: -132, z: -1673.5, hx: 3.5, hz: 12.5, surface: 'asphalt' },
   { id: 'capital-plaza', pad: 'capital', x: -220, z: -1722, hx: 66, hz: 27.5, surface: 'paving' },
   { id: 'capital-garage', pad: 'capital', x: -290.9, z: -1722, hx: 4.9, hz: 9, surface: 'concrete' },
+  { id: 'battery-home', pad: 'house', x: -672, z: 702, hx: 7, hz: 7.6, surface: 'concrete' },
+  { id: 'battery-town', pad: 'town', x: 329, z: 23, hx: 7, hz: 7.6, surface: 'concrete' },
+  { id: 'battery-airport', pad: 'airport', x: 830, z: 1336, hx: 7, hz: 7.6, surface: 'concrete' },
   { id: 'silo-yard', pad: 'silo', x: -748, z: -1722, hx: 30, hz: 26, surface: 'concrete' },
 ]
 
@@ -125,6 +128,14 @@ export const TOWERS = [
   { id: 'home', name: 'Home Airfield', x: -710, z: 838, drop: 11, door: { x: -718, z: 838 }, plane: { x: -744, z: 846, heading: Math.PI } },
   { id: 'airport', name: 'Valley International', x: AIRPORT.tower.x, z: AIRPORT.tower.z, drop: 0, door: { x: 730, z: 1324.2 }, plane: { x: 738, z: 1396, heading: -Math.PI / 2 } },
   { id: 'capital', name: 'Whitecrown', x: -304, z: -1640, drop: 11, door: { x: -312, z: -1640 }, plane: { x: -338, z: -1632, heading: 0 } },
+]
+
+/** Anti-missile batteries and what they guard. The ids of the airfields match TOWERS. */
+export const BATTERIES = [
+  { id: 'home', name: 'your home', x: -672, z: 702, hx: 7, hz: 7.6, guards: { x: -760, z: 760 } },
+  { id: 'town', name: 'Marlow Town', x: 329, z: 23, hx: 7, hz: 7.6, guards: { x: 500, z: 250 } },
+  { id: 'airport', name: 'Valley International', x: 830, z: 1336, hx: 7, hz: 7.6, guards: { x: 600, z: 1400 } },
+  { id: 'capital', name: 'Whitecrown', x: -761, z: -1701, hx: 9, hz: 3, guards: { x: -260, z: -1560 } },
 ]
 
 export const PLACES = [

@@ -183,7 +183,8 @@ function CameraNote() {
 export default function Hud({ onPause, onMap, onDesk, deskOpen }) {
   const { touch } = useGame()
   const driving = useHud(hud => hud.mode === 'car' && !!hud.car), flying = useHud(hud => (hud.mode === 'heli' || hud.mode === 'plane') && !!hud.air)
-  const services = <ServiceActions onDesk={onDesk} open={deskOpen} />
+  const services = <ServiceActions onDesk={onDesk} open={deskOpen} />, watching = useHud(hud => !!hud.government?.watching)
+  if (watching) return <div className="dd-hud"><div className="dd-top"><Feed /></div></div> // Nothing over the picture during a speech or a show.
   return (
     <div className="dd-hud">
       <div className="dd-top"><Wanted /><Feed /></div>

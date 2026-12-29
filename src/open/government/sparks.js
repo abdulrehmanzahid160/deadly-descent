@@ -101,11 +101,11 @@ export function createSparks({ scene, sound = () => {} }) {
       let a = random() * 6.283, up = random() * 2 - 1, s = Math.sqrt(1 - up * up), dx = s * Math.cos(a), dy = up, dz = s * Math.sin(a)
       if (kind === 'ring') { a = i / count * 6.283; dx = Math.cos(a); dz = Math.sin(a); dy = dz * Math.sin(tilt); dz *= Math.cos(tilt); const c = Math.cos(spin), q = Math.sin(spin), k = dx * c - dz * q; dz = dx * q + dz * c; dx = k } else if (kind === 'palm') dy = Math.abs(dy) * .8 + .15
       const v = speed * (kind === 'ring' ? 1 : .86 + random() * .16), paint = second && i % 2 ? second : color, stay = life * (.75 + random() * .3), fall = slow ? 11 : 6, twinkle = kind === 'crackle' ? .9 : slow ? .45 : 0
-      streak(x, y, z, dx * v, dy * v, dz * v, { life: stay, drag, fall, color: bright(paint, slow ? 3.2 : 4.2), twinkle, length: long, parts: slow ? 5 : 2 })
+      streak(x, y, z, dx * v, dy * v, dz * v, { life: stay, drag, fall, color: bright(paint, slow ? 2.6 : 2.7), twinkle, length: long, parts: slow ? 5 : 2 })
       if (kind === 'palm') for (let k = 0; k < 7; k++) { const j = () => (random() - .5) * 7; streak(x, y, z, dx * v + j(), dy * v + j(), dz * v + j(), { life: stay * .9, drag, fall, color: bright(paint, 2.6), twinkle: .5, length: long, parts: 5 }) }
       glow.add(x, y, z, dx * v, dy * v, dz * v, { life: stay, size: kind === 'palm' ? 1.5 : .8, drag, fall, color: bright(kind === 'crackle' ? WHITE : paint, 2.6), twinkle })
     }
-    glow.add(x, y, z, 0, 0, 0, { life: .22, size: size * .7, color: bright(color, 2.2) }); glow.add(x, y, z, 0, 0, 0, { life: 1.1, size: size * 1.5, color: bright(color, .16) })
+    glow.add(x, y, z, 0, 0, 0, { life: .18, size: size * .5, color: bright(color, 1.6) }); glow.add(x, y, z, 0, 0, 0, { life: 1.1, size: size * 1.5, color: bright(color, .16) })
     for (let i = 0; i < 5; i++) smoke.add(x + (random() - .5) * size * .6, y + (random() - .5) * size * .6, z + (random() - .5) * size * .6, 0, -.6, 0, { life: 6, size: size * .22, grow: size * .5, color: [.42, .42, .45] })
     sound('firework', { x, y, z, volume: Math.min(1, .45 + size / 120), rate: 1.25 - size / 200 }); if (kind === 'crackle') sound('sparkle', { x, y, z, volume: .7 })
   }

@@ -103,7 +103,7 @@ export function createEvents({ scene, map, people, walker, sparks, audio, countr
   function speech() {
     const { t } = state, lines = SPEECHES[state.topic].lines, line = Math.floor((t - .8) / LINE), k = clamp((t - .8) / LINE - line, 0, 1)
     if (line !== state.line && line >= 0) { state.line = line; if (line > 0 && line < lines.length) audio.play('applause', { volume: .5 }); if (line === lines.length) { host.act(null); audio.play('cheer'); audio.play('applause'); outcome() } }
-    const views = [[-216.1, 2.95, -1746.6, X, 2.95, HOUSE_Z, 32], [-227.5, 2.1, -1736.2, X, 3.4, HOUSE_Z, 34], [-219.35, 3.75, -1758.8, -220.6, 1.7, -1742, 54], [-233, 3.4, -1721, X, 6.8, HOUSE_Z, 42], [-208.6, 2.5, -1748.4, -222.5, 1.35, -1741.5, 44]], [ex, ey, ez, ax, ay, az, fov] = views[clamp(line, 0, 4)], move = (k - .5) * .9
+    const views = [[-217.9, 2.85, -1748.6, X, 2.9, HOUSE_Z, 31], [-227.5, 2.1, -1736.2, X, 3.4, HOUSE_Z, 34], [-219.35, 3.75, -1758.8, -220.6, 1.7, -1742, 54], [-233, 3.4, -1721, X, 6.8, HOUSE_Z, 42], [-208.6, 2.5, -1748.4, -222.5, 1.35, -1741.5, 44]], [ex, ey, ez, ax, ay, az, fov] = views[clamp(line, 0, 4)], move = (k - .5) * .9
     eye.set(ex + move * (line === 3 ? 2.4 : .8), base + ey + move * .15, ez + move * .3); aim.set(ax, base + ay, az); shot.fov = fov
     if (t > .8 + LINE * lines.length + 5) { crowd.show(false); stop() }
   }
@@ -133,26 +133,30 @@ export function createEvents({ scene, map, people, walker, sparks, audio, countr
 }
 
 /** What an attack looks like from outside: warheads come down from the east, interceptors climb from the yard to meet them. */
-export function createSkyFight({ map, sparks }) {
-  const seen = new Map(), base = map.pads.silo.y, start = { x: -756, y: base + 4, z: -1701 }, at = new THREE.Vector3(), to = new THREE.Vector3()
-  const course = track => { let c = seen.get(track.id); if (!c) { const spread = (track.id * 2.399) % 1 - .5, near = track.worth ? 1 : 1.6, x = 900 + spread * 900, z = -1500 + ((track.id * 1.618) % 1 - .5) * 1700; seen.set(track.id, c = { a: { x: x + 5600, y: 5200, z: z - 900 }, b: { x: x * near, y: map.heightAt(x * near, z), z }, spill: 0, rise: null }) } return c }
+export function createSkyFight({ map, sparks, near: close = false }) {
+  const seen = new Map(), start = { x: 0, y: 0, z: 0 }, centre = { x: 0, z: 0 }, at = new THREE.Vector3(), to = new THREE.Vector3()
+  const course = track => { let c = seen.get(track.id); if (!c) { const spread = (track.id * 2.399) % 1 - .5, near = track.worth ? 1 : 1.6, x = centre.x + (close ? 380 + spread * 300 : 950 + spread * 700) * near, z = centre.z + ((track.id * 1.618) % 1 - .5) * (close ? 500 : 1500), y = map.heightAt(x, z); seen.set(track.id, c = { a: { x: x + 3300, y: y + 2700, z: z + ((track.id * 2.7) % 1 - .5) * (close ? 900 : 1500) }, b: { x, y, z }, spill: 0, rise: null }) } return c }
   const point = ({ a, b }, u, out) => { const k = clamp((u - .3) / .7, 0, 1); return out.set(lerp(a.x, b.x, k), lerp(a.y, b.y, 1 - (1 - k) ** 1.25), lerp(a.z, b.z, k)) }
   return {
-    clear() { seen.clear() },
-    fired(track) { const c = course(track); c.rise = { t: 0, side: (track.id % 3 - 1) * 5 }; for (let i = 0; i < 14; i++) sparks.smoke.add(start.x + c.rise.side, start.y - 2, start.z, (Math.random() - .5) * 9, 1, (Math.random() - .5) * 9, { life: 6, size: 1.4, grow: 6, drag: 1, color: [.8, .8, .8] }) },
-    down(track) { point(course(track), track.u, at); sparks.blast(at.x, at.y, at.z, 60) },
+    /** battery: one of BATTERIES. Its launchers fire, and the missiles come down near what it guards. */
+    clear(battery) { seen.clear(); Object.assign(centre, battery.guards); start.x = battery.x + 2; start.z = battery.z; start.y = map.heightAt(battery.x, battery.z) + 4.5 },
+    /** The middle of everything in the air, for a camera that follows the fight. Returns false when the sky is empty. */
+    middle(tracks, out) { let n = 0; out.set(0, 0, 0); for (const track of tracks) if (!track.ended && track.status !== 'waiting' && track.u > .34) { point(course(track), track.u, at); out.add(at); n++ } if (n) out.divideScalar(n); return n > 0 },
+    fired(track) { const c = course(track); c.rise = { t: 0, side: track.id % 2 ? 4.3 : -4.3 }; for (let i = 0; i < 14; i++) sparks.smoke.add(start.x, start.y - 2, start.z + c.rise.side, (Math.random() - .5) * 9, 1, (Math.random() - .5) * 9, { life: 6, size: 1.4, grow: 6, drag: 1, color: [.8, .8, .8] }) },
+    down(track) { point(course(track), track.u, at); sparks.blast(at.x, at.y, at.z, close ? 170 : 130) },
     hit(track) { const { b } = course(track); sparks.blast(b.x, b.y + 4, b.z, track.worth ? 95 : 60, true) },
     /** drawn: false while the player is in a room and the outside is not shown. */
     update(dt, tracks, reach, drawn) {
       for (const track of tracks) {
         if (track.ended || track.status === 'waiting') continue
         const c = course(track); if (!drawn) { if (c.rise) c.rise.t += dt; continue }
-        if (track.u > .34) { point(c, track.u, at); sparks.glow.add(at.x, at.y, at.z, 0, 0, 0, { life: .09, size: 13, color: [6, 2.6, 1] }); for (c.spill += dt * 34; c.spill > 1; c.spill--) sparks.smoke.add(at.x, at.y, at.z, 0, 0, 0, { life: 7, size: 3, grow: 13, color: [.75, .73, .7] }) }
+        if (track.u > .34) { point(c, track.u, at); sparks.glow.add(at.x, at.y, at.z, 0, 0, 0, { life: .09, size: 12, color: [6, 1.7, .4] }); for (c.spill += dt * 34; c.spill > 1; c.spill--) sparks.smoke.add(at.x, at.y, at.z, 0, 0, 0, { life: 7, size: 3, grow: 13, color: [.75, .73, .7] }) }
         if (track.status !== 'locked') { c.rise = null; continue }
         if (!c.rise) c.rise = { t: 0, side: 0 }
         c.rise.t += dt; const k = clamp(c.rise.t / reach, 0, 1); point(c, track.u + (1 - k) * reach / track.flight, to)
-        const w = k * k * (3 - 2 * k), x = lerp(start.x + c.rise.side, to.x, w * k), y = lerp(start.y, to.y, k ** 1.3), z = lerp(start.z, to.z, w * k)
-        sparks.glow.add(x, y, z, 0, 0, 0, { life: .08, size: 8, color: [5, 4.4, 3] }); for (let i = 0; i < 3; i++) sparks.smoke.add(x + (Math.random() - .5) * 2, y - i * 5, z + (Math.random() - .5) * 2, 0, -3, 0, { life: 8, size: 1.8, grow: 9, color: [.86, .86, .88] })
+        const w = k * k * (3 - 2 * k), x = lerp(start.x, to.x, w * k), y = lerp(start.y, to.y, k ** 1.3), z = lerp(start.z + c.rise.side, to.z, w * k)
+        const old = c.rise.last || { x: start.x, y: start.y, z: start.z + c.rise.side }, n = Math.min(14, Math.ceil(Math.hypot(x - old.x, y - old.y, z - old.z) / 5)); c.rise.last = { x, y, z }
+        sparks.glow.add(x, y, z, 0, 0, 0, { life: .08, size: 9, color: [5, 3.6, 1.8] }); for (let i = 1; i <= n; i++) sparks.smoke.add(lerp(old.x, x, i / n), lerp(old.y, y, i / n), lerp(old.z, z, i / n), (Math.random() - .5) * 2, -2, (Math.random() - .5) * 2, { life: 8, size: 3, grow: 10, color: [.88, .88, .9] })
       }
     },
   }

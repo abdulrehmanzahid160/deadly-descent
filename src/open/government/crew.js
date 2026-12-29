@@ -51,7 +51,8 @@ export function createBodyguards({ scene, colliders, people, floorAt, max = 6 })
     state.on = false
     for (const g of team) if (g.out) { let best = null, d = 45; for (const car of cars) { const k = Math.hypot(car.x - g.x, car.z - g.z); if (k < d) { d = k; best = car } } if (best) g.home = { car: best, left: 5 }; else { g.out = false; g.avatar.object.visible = false } }
   }
-  function update(dt, player) {
+  /** eye: the camera. A guard right in front of it is left out of the picture. */
+  function update(dt, player, eye = null) {
     if (player.speed > .5) facing = wrapAngle(facing + wrapAngle(player.heading - facing) * (1 - Math.exp(-4 * dt)))
     for (let i = 0; i < team.length; i++) {
       const g = team[i]; if (!g.out) continue
@@ -72,7 +73,7 @@ export function createBodyguards({ scene, colliders, people, floorAt, max = 6 })
       const went = Math.hypot(g.x - x0, g.z - z0) / Math.max(dt, .001); g.stuck = g.moving && went < g.speed * .3 ? g.stuck + dt : 0
       if (g.stuck > 2.5 && !g.home) { const p = slot(i, player); put(g, p.x, p.z, player.y + .4, player.heading); continue }
       const floor = floorAt(g.x, g.z, g.y + .5); g.y += clamp(floor - g.y, -6 * dt, 6 * dt)
-      const { object } = g.avatar; object.position.set(g.x, g.y, g.z); object.rotation.set(0, -g.heading, 0)
+      const { object } = g.avatar; object.visible = !eye || Math.hypot(eye.x - g.x, eye.z - g.z) > 1.8 || Math.abs(eye.y - g.y - 1) > 1.6; object.position.set(g.x, g.y, g.z); object.rotation.set(0, -g.heading, 0)
       g.avatar.setMotion(g.moving ? Math.min(went, g.speed) : 0, { turning: turn / Math.max(dt, .001) }); g.avatar.update(dt)
     }
   }
