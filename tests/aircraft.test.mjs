@@ -98,7 +98,7 @@ test('scripted landings at home (both ways) and at the airport', () => {
     assert.ok(Math.abs(plane.z - runway.z) < runway.width / 2)
   }
 })
-test('hands off: level cruise for 60 s at about 230 km/h, top speed about 290', () => {
+test('hands off: level cruise (60 s at half power, 45 s at 75%) at about 230 km/h, top speed about 290', () => {
   const { plane } = world()
   airborne(plane, -1500, 420, -300, Math.PI / 2 + .1, 62)
   const y = plane.y, heading = plane.heading
@@ -139,6 +139,8 @@ test('crashes: hillside, building, water, hard arrival; repair() makes it whole'
   airborne(plane, LAKE.x, LAKE.y + 30, LAKE.z, 0, 40, 0); run(plane, 9, { pitch: -1 }); assert.equal(crashes(), 1, 'water'); assert.ok(events.some(e => e.type === 'splash')); assert.ok(plane.inWater)
   ;({ plane, crashes } = world())
   airborne(plane, 300, 120, 1520, Math.PI / 2, 50); run(plane, 6, { pitch: -1, throttle: -1 }); assert.equal(crashes(), 1, 'dive')
+  ;({ plane, crashes } = world())
+  airborne(plane, -270, 110, -850, 0, 70, 1); run(plane, 9, p => ({ throttle: 1, pitch: clamp(-p.pitch * 3, -1, -.03) })); assert.equal(crashes(), 1, 'hillside')
   ;({ plane, colliders, crashes } = world())
   colliders.addCircle({ x: 460, z: 1376, r: .4, maxY: 200, tag: 'pole' }); plane.place(440, 1376, Math.PI / 2)
   until(plane, 30, p => ({ throttle: p.throttle > .3 ? -1 : 1, brake: p.airspeed > 5 ? .5 : 0 }), p => p.x > 452, 'reach the pole'); run(plane, 4, { throttle: -1, brake: 1 })

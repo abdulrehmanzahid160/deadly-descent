@@ -5,6 +5,7 @@ import { createPaths, onRoad } from './sidewalks.js'
 
 const COUNT = { low: 6, medium: 10, high: 14 }, OUTPOST = { low: 1, medium: 2, high: 2 } // town; airport terminal and viewpoint
 const RADIUS = .34, HIDE = 140, RECYCLE = 155, NEAR = 30, FAR = 132 // Distances from the player at which people come and go.
+const STROLL = 80 // While the player is slow, everybody is kept this close, so the streets around them look busy.
 const KEEP_RIGHT = .45, PERSONAL = .74, RUN = 5.5
 const BUSY = { flee: true, stumble: true }
 
@@ -13,7 +14,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
   const eye = { x: 0, z: 0, fx: 0, fz: -1, cos: -1 }, spot = { x: 0, y: 0, z: 0 }, ground = {}, contact = { nx: 0, nz: 0, depth: 0 }
   const box = { kind: 'box', x: 0, z: 0, hx: 0, hz: 0, cos: 1, sin: 0 }, aim = { x: 0, z: 0, heading: 0 }
   const between = (a, b) => a + (b - a) * random()
-  let level = quality, made = 0, waiting = 0
+  let level = quality, made = 0, waiting = 0, reach = FAR
 
   // ---- who and where
   function recruit() {
@@ -61,7 +62,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
   function populate(zone, player) {
     const loop = zone.loops[Math.floor(random() * zone.loops.length)], i = Math.floor(random() * loop.count), dir = random() < .5 ? 1 : -1
     const far = Math.hypot(loop.xs[i] - player.x, loop.zs[i] - player.z)
-    if (loop.road[i] || far > FAR || (zone.id === 'town' && far < NEAR) || far < 9) return
+    if (loop.road[i] || far > reach || (zone.id === 'town' && far < NEAR) || far < 9) return
     const h = headingAt(loop, i, dir), x = loop.xs[i] + Math.cos(h) * KEEP_RIGHT, z = loop.zs[i] + Math.sin(h) * KEEP_RIGHT
     if (!roomAt(x, z, 4) || inSight(x, z, player.y)) return
     const p = welcome(zone, loop, i, dir, x, z)
@@ -411,10 +412,10 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
   function update(dt, player, camera, vehicles = []) {
     dt = Math.min(dt, .1)
     if (!(dt > 0)) return
-    readCamera(camera); watch(vehicles, player)
+    readCamera(camera); watch(vehicles, player); reach = player.speed > 8 ? FAR : STROLL
     for (let i = people.length - 1; i >= 0; i--) {
       const p = people[i], d = Math.hypot(p.x - player.x, p.z - player.z)
-      if (d > RECYCLE || p.reversed > 3 && !inSight(p.x, p.z, p.y)) dismiss(p)
+      if (d > RECYCLE || (p.reversed > 3 || d > reach + 20) && !inSight(p.x, p.z, p.y)) dismiss(p)
     }
     waiting -= dt
     if (waiting <= 0) {

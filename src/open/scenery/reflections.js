@@ -5,7 +5,7 @@ import { CAPTURE_LAYER } from './shared.js'
 
 const CHANGE = .32 // How far the light has to move (see sky.setHours) before the capture is worth repeating.
 
-export function createReflections({ scene, renderer, shared, beforeCapture, afterCapture }) {
+export function createReflections({ scene, renderer, shared, beforeCapture }) {
   const target = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   const camera = new THREE.CubeCamera(1, 9000, target)
   camera.layers.set(CAPTURE_LAYER)
@@ -23,7 +23,6 @@ export function createReflections({ scene, renderer, shared, beforeCapture, afte
     shared.uniforms.uEye.value.copy(camera.position)
     beforeCapture(camera.position)
     camera.updateMatrixWorld(); camera.update(renderer, scene)
-    afterCapture()
     shared.uniforms.uEye.value.copy(eye)
     const next = pmrem.fromCubemap(target.texture)
     scene.environment = next.texture

@@ -85,7 +85,7 @@ function hexBytes(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16, 
  * body: [mesh, material, castShadow = true][]     wheel: Mesh or Mesh[] centred on its hub
  * steering: { mesh, material, at: [x, y, z], tilt }     track may be a number or [front, rear]
  */
-export function assemble({ dims, body, wheel, wheelMaterial, wheelZ, track = dims.track, rearWheel = wheel, steering, seat, door, lights = {}, paint = null, detailed = true }) {
+export function assemble({ dims, body, wheel, wheelMaterial, wheelZ, track = dims.track, rearWheel = wheel, caliper, steering, seat, door, lights = {}, paint = null, detailed = true }) {
   const group = new THREE.Group()
   const put = (parent, source, material, cast = true) => {
     if (!source) return null
@@ -103,6 +103,8 @@ export function assemble({ dims, body, wheel, wheelMaterial, wheelZ, track = dim
     if (!left) turned.rotation.y = Math.PI
     for (const mesh of [isFront ? wheel : rearWheel].flat()) put(turned, mesh, wheelMaterial)
     spin.add(turned); steer.add(spin); group.add(steer)
+    // Calipers steer but do not spin. The file holds the front left one.
+    if (caliper && isFront) { const grip = put(steer, caliper, wheelMaterial, false); if (!left) grip.rotation.y = Math.PI }
     wheels.push({ spin, steer: isFront ? steer : null, front: isFront, left, radius: dims.wheelRadius })
   }
   let steeringWheel = null

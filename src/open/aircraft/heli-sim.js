@@ -3,7 +3,7 @@ import { clamp, smoothstep } from '../core/noise.js'
 import { createAirframe, axis, approach, G } from './airframe.js'
 
 const STEP = 1 / 60
-const TOP = 62, BACK = 15, SIDE = 15, CLIMB = 10, SINK = 8 // m/s
+const TOP = 62, BACK = 15, SIDE = 15, CLIMB = 10, SINK = 8, HOP = 17 // m/s; HOP = climb when the ground rises ahead
 const CEILING = 700
 const drag = v => v * (.012 + .00062 * Math.abs(v))
 
@@ -21,6 +21,20 @@ export function createHeliSim({ map, colliders, emit }) {
   let tiltF = 0, tiltFv = 0, tiltS = 0, tiltSv = 0, hold = null, time = 0
   body.controls = { forward: 0, side: 0, turn: 0, lift: 0 }
 
+  // What the ground ahead asks for: a climb rate, and a speed at which that climb is enough.
+  const ahead = { climb: 0, speed: TOP }
+  function lookAhead(speed) {
+    ahead.climb = 0; ahead.speed = TOP
+    if (speed < 3) return
+    const dx = body.vx / speed, dz = body.vz / speed
+    for (let d = 14; d < 400; d *= 1.32) {
+      const rise = map.heightAt(clamp(body.x + dx * d, -2040, 2040), clamp(body.z + dz * d, -2040, 2040)) + 9 - body.y
+      if (rise <= 0) continue
+      ahead.climb = Math.max(ahead.climb, Math.min(HOP, rise / d * speed * 1.25))
+      ahead.speed = Math.min(ahead.speed, Math.max(5, HOP * .8 * d / rise))
+    }
+  }
+
   function fly(dt, input, manned) {
     const f = axis(input.forward), s = axis(input.strafe), turn = axis(input.turn), lift = manned ? axis(input.lift) : 0
     const sh = Math.sin(body.heading), ch = Math.cos(body.heading), vf = body.vx * sh - body.vz * ch, vs = body.vx * ch + body.vz * sh
@@ -33,11 +47,14 @@ export function createHeliSim({ map, colliders, emit }) {
     body.yawRate += (rate - body.yawRate) * (1 - Math.exp(-dt * 3.4))
     body.heading += body.yawRate * dt
 
-    const wantF = f > 0 ? f * TOP : f * BACK
-    const askF = clamp((wantF - vf) * .55, -6.8, 5.6) + drag(vf)
+    // Rising ground: fly over it, slower where it is steep. Holding the down key switches this help off.
+    const guard = manned && lift >= 0
+    if (guard) lookAhead(speed)
+    const wantF = f > 0 ? Math.min(f * TOP, guard ? ahead.speed : TOP) : f * BACK
+    const askF = clamp((wantF - vf) * .55, -7.6, 6.4) + drag(vf)
     const askS = (vf * body.yawRate + clamp((s * SIDE - vs) * .95, -6.5, 6.5)) / 1.6 + drag(vs)
     const spring = (value, speedNow, target) => (target - value) * 17 - speedNow * 7.2
-    tiltFv += spring(tiltF, tiltFv, clamp(Math.atan(askF / G), -.56, .54)) * dt; tiltF += tiltFv * dt
+    tiltFv += spring(tiltF, tiltFv, clamp(Math.atan(askF / G), -.6, .6)) * dt; tiltF += tiltFv * dt
     tiltSv += spring(tiltS, tiltSv, clamp(Math.atan(askS / G), -.75, .75)) * dt; tiltS += tiltSv * dt
     const af = (G * Math.tan(tiltF) - drag(vf)) * power, as = (G * Math.tan(tiltS) * 1.6 - drag(vs) * 1.6) * power
     body.vx += (sh * af + ch * as) * dt; body.vz += (-ch * af + sh * as) * dt
@@ -47,13 +64,7 @@ export function createHeliSim({ map, colliders, emit }) {
     if (!manned) { climb = -Math.min(6, .7 + height * .4); hold = null }
     else if (Math.abs(lift) > .02) { climb = lift > 0 ? lift * CLIMB : lift * SINK; hold = null }
     else { hold ??= body.y + body.vy * .8; climb = clamp((hold - body.y) * 1.4, -4, 4) }
-    if (manned && lift >= 0 && speed > 12) {
-      // Rising ground ahead: climb over it rather than fly into it.
-      for (let t = 1; t <= 3; t++) {
-        const rise = map.heightAt(clamp(body.x + body.vx * t, -2040, 2040), clamp(body.z + body.vz * t, -2040, 2040)) + 7 - body.y
-        if (rise > 0) { climb = Math.max(climb, Math.min(CLIMB * 1.5, rise / t * 1.15)); hold = null }
-      }
-    }
+    if (guard && ahead.climb > climb) { climb = ahead.climb; hold = null }
     if (climb > 0) climb *= smoothstep(CEILING + 12, CEILING - 70, body.y)
     if (body.y > CEILING + 12) climb = Math.min(climb, -(body.y - CEILING - 12) * .3)
     if (climb < 0) climb = Math.max(climb, -(1.5 + height * .55))
@@ -100,8 +111,9 @@ export function createHeliSim({ map, colliders, emit }) {
     time += dt
     if (body.crashed) { air.wreck(dt); air.keepInside(); return }
     const manned = !!input
-    // With nobody aboard in the air the rotor keeps turning until it is down.
-    body.engine = manned ? approach(body.engine, 1, dt / 3.6) : approach(body.engine, body.onGround ? 0 : .4, dt / 8)
+    // With nobody aboard in the air the rotor keeps turning until it is down. On the ground it is braked to a stop
+    // within 3 s, because the game stops updating a parked aircraft after that.
+    body.engine = manned ? approach(body.engine, 1, dt / 3.6) : approach(body.engine, body.onGround ? 0 : .4, dt / (body.onGround ? 2.7 : 8))
     const c = body.controls, k = 1 - Math.exp(-dt * 9), from = input || IDLE
     c.forward += (axis(from.forward) - c.forward) * k; c.side += (axis(from.strafe) - c.side) * k; c.turn += (axis(from.turn) - c.turn) * k; c.lift += (axis(from.lift) - c.lift) * k
     if (body.onGround) sit(dt, from, manned); else fly(dt, from, manned)

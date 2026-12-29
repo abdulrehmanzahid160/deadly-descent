@@ -1,0 +1,14 @@
+Helicopter (public/models/aircraft/helicopter.glb)
+
+Based on "EC 135" by GRIP420
+https://sketchfab.com/3d-models/ec-135-ec30f802c6ac43a8843948fbadb674d2
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: scaled to metres and turned to face -Z, simplified from about 106,000 to 46,000 triangles, textures reduced and
+re-encoded as WebP. The original rescue livery, names, registration and flags were painted out and replaced with a pearl
+white and dark red private livery. New cabin colours and instrument screens. Rotors split into separate moving parts;
+blurred rotor discs, navigation lights and landing light added in code.
+
+"DD-H1" on the tail boom is an invented mark, not a real registration. Aircraft type names belong to their owners. This
+project is not affiliated with Airbus Helicopters.

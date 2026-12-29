@@ -117,6 +117,7 @@ export async function createOpenWorld(canvas, callbacks) {
     else if (type === 'escaped') { earn(data.reward || 0); audio.play('escaped'); callbacks.onEvent?.({ ...data, type }) }
     else if (type === 'horn') audio.play('horn', { volume: near * .5 })
     else if (type === 'splash') { if (near > 0) audio.play('splash', { volume: near }) }
+    else if (type === 'crashed' && data.kind === 'car') { if (current?.kind === 'car' && current.body.health <= 0) { rig.shake = 1.6; toast('Your car is wrecked. Press R to recover it') } }
     else if (type === 'crashed') { if (current && !current.wrecked) { current.wrecked = state.elapsed; rig.shake = 1.6; callbacks.onEvent?.({ ...data, type }) } }
     else callbacks.onEvent?.({ ...data, type })
   }
@@ -358,7 +359,7 @@ export async function createOpenWorld(canvas, callbacks) {
       mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
       camera: names[rig.modes[state.mode] % names.length], fps: state.fps, quality: state.quality, prompt, wanted: { level, status, evade, busted },
       car: current?.kind === 'car' ? { name: current.name, speed, limit, over: limit !== null && speed > limit + 3, gear: body.gear, rpm: body.rpm, boost: body.boost, health: body.health, handbrake: !!input.held.space } : null,
-      air: current && current.kind !== 'car' ? { name: current.name, speed: body.airspeed * KMH, altitude: body.altitude, climb: body.verticalSpeed, throttle: body.throttle ?? body.engine, stall: (body.stall || 0) > .5, onGround: body.onGround, health: body.health } : null,
+      air: current && current.kind !== 'car' ? { name: current.name, speed: body.airspeed * KMH, altitude: body.altitude, climb: body.verticalSpeed, throttle: body.throttle ?? body.engine, stall: (body.stall || 0) > .5, onGround: body.onGround, health: body.health * 100 } : null,
     })
   }
 

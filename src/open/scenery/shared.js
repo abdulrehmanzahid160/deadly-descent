@@ -28,7 +28,7 @@ vec3 tilt(vec3 n, vec2 slope) { return normalize(n - vec3(slope.x, 0., slope.y))
 
 export const GRASS = /* glsl */`
 vec3 grassColour(vec4 macro, vec4 mid) {
-  vec3 c = mix(vec3(.066, .108, .020), vec3(.138, .172, .040), smoothstep(.2, .8, macro.r * .65 + mid.r * .35));
+  vec3 c = mix(vec3(.058, .084, .022), vec3(.122, .138, .042), smoothstep(.2, .8, macro.r * .65 + mid.r * .35));
   return mix(c, vec3(.225, .195, .078), smoothstep(.52, .86, macro.g * .55 + mid.g * .5) * .75);
 }
 vec4 macroNoise(vec2 p) { return mix(texture2D(uNoise, p / 613.), texture2D(uNoise, vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8) / 1871.), .4); }
@@ -48,7 +48,7 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
   vec3 grass = grassColour(macro, mid) * (.42 + 1.35 * blade);
   float mown = clamp(-forest, 0., 1.);
   float stripe = smoothstep(-.25, .25, sin(p.x * .5236 + .4)) - .5;
-  grass = mix(grass, vec3(.088, .142, .032) * (.72 + .62 * near2.r) * (1. + .15 * stripe * (1. - smoothstep(300., 900., dist))), mown * .85);
+  grass = mix(grass, vec3(.076, .108, .030) * (.72 + .62 * near2.r) * (1. + .15 * stripe * (1. - smoothstep(300., 900., dist))), mown * .85);
   // Woodland floor and high pasture use the photograph; two scales hide its repeat.
   vec3 photo = mix(texture2D(uGround, p.xz / 7.3).rgb, texture2D(uGround, p.zx / 23.7 + .4).rgb, .42);
   float litter = mix(near1.a, near2.a, .5);
@@ -74,7 +74,7 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
   c = mix(c, rock, steep);
   // Snow gathers on gentler ground, with a ragged lower edge.
   float snow = smoothstep(181., 198., snowLine(p, macro, mid) + (near2.g - .5) * 14.) * smoothstep(.54, .70, n.y + (near2.g - .5) * .22 + clamp((p.y - 260.) / 2600., 0., .14));
-  c = mix(c, vec3(.80, .845, .90) * (.93 + .1 * near2.r), snow); relief = mix(relief, .08, snow);
+  c = mix(c, vec3(.62, .665, .73) * (.86 + .2 * near2.r), snow); relief = mix(relief, .08, snow);
   // Pebble beach round the lake.
   vec2 fromLake = (p.xz - vec2(${LAKE.x.toFixed(1)}, ${LAKE.z.toFixed(1)})) / vec2(${(LAKE.rx * 1.5).toFixed(1)}, ${(LAKE.rz * 1.5).toFixed(1)});
   if (dot(fromLake, fromLake) < 1.) {
@@ -93,6 +93,8 @@ export function createShared(textures) {
   const uniforms = {
     uEye: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color() }, uHazeSun: { value: new THREE.Color() },
     uTime: { value: 0 }, uHazeDensity: { value: 1.58e-4 }, uNight: { value: 0 }, uSunLow: { value: 0 },
+    // For the lake: the captured surroundings, sun or moon colour x strength, and the light of the sky.
+    uAround: { value: null }, uLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() },
     uNoise: { value: textures.noise }, uDetail: { value: textures.detail }, uRelief: { value: textures.relief }, uGround: { value: textures.ground },
   }
   /** Adds world position, haze and custom stages to a built-in material. Every stage is optional GLSL. */
@@ -136,7 +138,7 @@ export function instanceAttribute(size, count) {
 }
 
 /** Uploads only the part of a dynamic buffer that is in use. */
-export function upload(attribute, items) {
-  attribute.clearUpdateRanges()
-  if (items) { attribute.addUpdateRange(0, items * attribute.itemSize); attribute.needsUpdate = true }
+export function upload(buffer, items, size = buffer.itemSize) {
+  buffer.clearUpdateRanges()
+  if (items) { buffer.addUpdateRange(0, items * size); buffer.needsUpdate = true }
 }

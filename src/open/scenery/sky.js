@@ -160,7 +160,8 @@ export function createSky({ scene, renderer, shared }) {
       }
       shadow.bias = -.12 / (cam.far - 1); shadow.normalBias = texel * 1.1
     },
-    shadowBounds: () => ({ centre, right, up, reach, tall: light.shadow.camera.top }),
+    /** What the shadow map covers: a centre, two axes facing the light, and half sizes along them. */
+    shadowBounds: { centre, right, up, get reach() { return reach }, get tall() { return light.shadow.camera.top } },
     destroy() { scene.remove(dome, light, light.target, captureLight); dome.geometry.dispose(); dome.material.dispose(); light.dispose(); scene.fog = null },
   }
 }

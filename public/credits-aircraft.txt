@@ -1,0 +1,17 @@
+Aircraft
+
+Plane: "Robin DR-221 Dauphin" by helijah (Emmanuel Baranger)
+Source: https://sketchfab.com/3d-models/robin-dr-221-dauphin-bd795ee5e0d24cd49db48b722e694f87
+Licence: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes: rescaled and turned, split into moving parts (propeller, wheels, landing gear, rudder, elevator, ailerons, lamps),
+geometry reduced from 117,922 to 39,082 triangles, cockpit textures joined into one 1024 px atlas and retinted, new paint and glass materials.
+
+Helicopter: "EC 135" by GRIP420
+Source: https://sketchfab.com/3d-models/ec-135-ec30f802c6ac43a8843948fbadb674d2
+Licence: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes: rescaled, crew and stretcher removed, rear seats mirrored, rotors separated, geometry reduced to 46,199 triangles,
+repainted in a private red and white livery without the original operator's names and emblems, cabin recoloured, avionics screens drawn, new glass.
+
+Both files were downloaded from the public Objaverse mirror of Sketchfab (https://huggingface.co/datasets/allenai/objaverse).
+The licences were checked against the Sketchfab page of each model. The authors do not endorse this project.
+Aircraft names and marks belong to their respective owners. This project is not affiliated with them.

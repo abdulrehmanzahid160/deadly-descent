@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { createWorldMap } from '../src/open/core/worldMap.js'
 import { createColliders } from '../src/open/core/colliders.js'
 import { seeded } from '../src/open/core/noise.js'
@@ -46,7 +47,7 @@ test('flies forward at about 220 km/h with the nose down and stops when the key 
   const { heli, fly, airborne } = setup()
   airborne(PAD.x, PAD.z, 160)
   let half = 0, t = 0, dip = 0
-  fly(12, { forward: 1 }, () => { t += DT; dip = Math.min(dip, heli.pitch); if (!half && kmh(heli) > 100) half = t })
+  fly(16, { forward: 1 }, () => { t += DT; dip = Math.min(dip, heli.pitch); if (!half && kmh(heli) > 100) half = t })
   const top = kmh(heli), from = heli.z
   assert.ok(top > 200 && top < 240, `top speed ${top}`)
   assert.ok(half > 1.5 && half < 8 && dip < -.12)
@@ -87,6 +88,10 @@ test('lands on a flat roof and stays there', () => {
   assert.ok(heli.onGround && Math.abs(heli.y - roof) < .05 && heli.health === 1 && heli.altitude < .05)
   fly(12, null); assert.ok(Math.abs(heli.y - roof) < .05 && heli.canExit)
   fly(8, { lift: 1 }); assert.ok(heli.y > roof + 5)
+})
+test('the rotor has stopped within 3 s of getting out', () => {
+  const { heli, fly } = setup()
+  fly(5, {}); assert.equal(heli.engine, 1); fly(2.9, null); assert.equal(heli.engine, 0)
 })
 test('getting out in the air lets it settle by itself', () => {
   const { heli, fly, airborne } = setup()
@@ -140,4 +145,12 @@ test('any input and any frame time keep it finite', () => {
 test('same flight at 30 and 144 frames per second', () => {
   const end = [30, 144].map(rate => { const { heli, airborne } = setup(); airborne(PAD.x, PAD.z, 80); for (let i = 0; i < rate * 6; i++) heli.update(1 / rate, { forward: 1, turn: .3 }); return heli })
   assert.ok(Math.hypot(end[0].x - end[1].x, end[0].z - end[1].z) < 8)
+})
+test('model file: the parts the code looks for, a small download, the author credited', () => {
+  const file = fs.readFileSync(new URL('../public/models/aircraft/helicopter.glb', import.meta.url)), gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)))
+  const names = gltf.nodes.map(n => n.name), triangles = gltf.meshes.flatMap(m => m.primitives).reduce((sum, p) => sum + gltf.accessors[p.indices].count / 3, 0)
+  for (const name of ['outer', 'back', 'inner', 'glass', 'seats', 'dash', 'dashboard', 'mainHub', 'mainBlades', 'tailRotor']) assert.ok(names.includes(name), name)
+  console.log(`# ${(file.length / 2 ** 20).toFixed(2)} MB, ${triangles} triangles`)
+  assert.ok(file.length < 1.7 * 2 ** 20 && triangles < 60000)
+  assert.match(fs.readFileSync(new URL('../public/credits-helicopter.txt', import.meta.url), 'utf8'), /GRIP420[\s\S]*CC BY 4\.0/)
 })

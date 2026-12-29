@@ -10,6 +10,10 @@ import { createRoadside } from './roadside.js'
 import { createSky } from './sky.js'
 import { createReflections } from './reflections.js'
 
+// Plants and water are optional, so the rest still works while either file is missing or broken.
+const optional = (file, name) => file.then(module => module[name], error => { console.warn(`Scenery runs without ${name}`, error); return null })
+const [createForest, createLake] = await Promise.all([optional(import('./forest.js'), 'createForest'), optional(import('./lake.js'), 'createLake')])
+
 export function createScenery({ scene, renderer, map, colliders, quality = 'medium' }) {
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   const loads = []
@@ -30,16 +34,24 @@ export function createScenery({ scene, renderer, map, colliders, quality = 'medi
   root.add(terrain.mesh, outer.group, roads.group, roadside.group); scene.add(root)
   for (const object of [terrain.mesh, ...outer.group.children]) object.layers.enable(CAPTURE_LAYER)
 
-  const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), eye = new THREE.Vector3()
-  const look = camera => { camera.updateMatrixWorld(); eye.setFromMatrixPosition(camera.matrixWorld); frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth) }
+  const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), eye = new THREE.Vector3(), direction = new THREE.Vector3()
+  // What plants and water need besides the shared shader pieces.
+  Object.assign(shared, { renderer, anisotropy, terrain: terrain.uniforms, shadow: sky.shadowBounds, view: { eye, look: direction, frustum } })
+  const extras = [createForest, createLake].filter(Boolean).map(create => create({ map, rules, shared, colliders, forest, quality }))
+  for (const extra of extras) root.add(extra.group)
+  const look = camera => { camera.updateMatrixWorld(); camera.getWorldDirection(direction); eye.setFromMatrixPosition(camera.matrixWorld); frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth) }
   const reflections = createReflections({
     scene, renderer, shared,
-    beforeCapture: from => { terrain.select(from, null); sky.surround(from, 8000) },
-    afterCapture: () => {},
+    beforeCapture: from => { terrain.select(from, null); for (const extra of extras) extra.capture?.(from); sky.surround(from, 8000) },
   })
+  shared.uniforms.uAround.value = reflections.cube
   let light = null
-  function setQuality(q) { terrain.setQuality(q); sky.setQuality(q) }
-  function setTimeOfDay(hours) { light = sky.setHours(hours) }
+  function setQuality(q) { for (const part of [terrain, sky, ...extras]) part.setQuality(q) }
+  function setTimeOfDay(hours) {
+    light = sky.setHours(hours)
+    const u = shared.uniforms
+    u.uLight.value.copy(sky.light.color).multiplyScalar(sky.light.intensity); u.uSkyLight.value.copy(sky.uniforms.uZenith.value).lerp(u.uHaze.value, .5)
+  }
   setQuality(quality); setTimeOfDay(13)
   return {
     ready: Promise.all(loads),
@@ -51,10 +63,11 @@ export function createScenery({ scene, renderer, map, colliders, quality = 'medi
       terrain.select(eye, frustum); roadside.update(eye)
       sky.surround(eye, camera.far * .92)
       sky.follow(focus, camera, map.terrainAt(focus.x, focus.z))
+      for (const extra of extras) extra.update(dt, focus, camera)
     },
     setQuality, setTimeOfDay,
     get night() { return sky.night },
     sunDirection: sky.direction,
-    destroy() { scene.remove(root); terrain.destroy(); outer.destroy(); roads.destroy(); roadside.destroy(); asphalt.dispose(); sky.destroy(); reflections.destroy(); for (const name of ['uNoise', 'uDetail', 'uRelief', 'uGround']) shared.uniforms[name].value.dispose() },
+    destroy() { scene.remove(root); terrain.destroy(); outer.destroy(); roads.destroy(); roadside.destroy(); for (const extra of extras) extra.destroy(); asphalt.dispose(); sky.destroy(); reflections.destroy(); for (const name of ['uNoise', 'uDetail', 'uRelief', 'uGround']) shared.uniforms[name].value.dispose() },
   }
 }
