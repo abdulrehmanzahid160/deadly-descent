@@ -17,12 +17,17 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
   let level = quality, made = 0, waiting = 0, reach = FAR
 
   // ---- who and where
-  function recruit() {
-    if (free.length) return free.splice(Math.floor(random() * free.length), 1)[0]
-    const avatar = library.createCivilian(made++), meshes = []
+  const faces = library.civilianCount || 5
+  /** No lookalikes side by side. */
+  const doubleNear = (who, x, z) => people.some(p => p.body.who === who && Math.hypot(p.x - x, p.z - z) < 25)
+  function recruit(x, z) {
+    let k = Math.floor(random() * free.length)
+    for (let n = 1; n < free.length && doubleNear(free[k].who, x, z); n++) k = (k + 1) % free.length
+    if (free.length && (made >= 20 || !doubleNear(free[k].who, x, z))) return free.splice(k, 1)[0]
+    const who = made++ % faces, avatar = library.createCivilian(who), meshes = []
     avatar.object.traverse?.(node => { if (node.isMesh) meshes.push(node) })
     avatar.object.visible = false; scene.add(avatar.object)
-    return { avatar, meshes, shadow: true }
+    return { avatar, meshes, who, shadow: true }
   }
   function dismiss(p) {
     if (p.mate) part(p, .5)
@@ -30,7 +35,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     people.splice(people.indexOf(p), 1); free.push(p.body); p.gone = true
   }
   function welcome(zone, loop, i, dir, x, z) {
-    const body = recruit(), heading = headingAt(loop, i, dir)
+    const body = recruit(x, z), heading = headingAt(loop, i, dir)
     map.groundAt(x, z, ground)
     const p = {
       x, y: ground.y, z, heading, speed: 0, vx: 0, vz: 0, state: 'walk',
@@ -278,7 +283,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     if (atKerb(p, false)) return 0
     if (p.rest <= 0) { p.rest = between(14, 60); stand(p, between(2.5, 7), p.zone.view !== null ? p.zone.view + between(-.4, .4) : p.heading + between(-1.6, 1.6)); if (p.zone.view !== null) p.clock *= 3; else if (random() < .6) p.body.avatar.play?.('look'); return 0 }
     if (p.chat <= 0) for (const q of people) if (q.state === 'walk' && q.chat <= 0 && q !== p && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 5.8 && Math.cos(q.heading - p.heading) < -.4 && !kerbAhead(p, 5) && !kerbAhead(q, 5)) {
-      if (random() < .5) { meet(p, q, between(9, 26)); return 0 }
+      if (random() < .5 && p.body.who !== q.body.who) { meet(p, q, between(9, 26)); return 0 }
       p.chat = q.chat = between(6, 15); break
     }
     return p.pace * slow

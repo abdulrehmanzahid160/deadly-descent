@@ -56,6 +56,11 @@ export async function loadParts() {
     try { parts[name] = await import(/* @vite-ignore */ `/src/open/${path}.js`) } catch (error) { missing.push(name); parts[name] = {}; if (!/fetch dynamically|Failed to load/.test(error.message)) console.warn(name, error.message) }
     parts[name] = { ...stand[name], ...parts[name] }
   }))
+  // A model file that is not there yet must not stop the game.
+  for (const name of ['loadCarModel', 'loadPoliceModel', 'loadTrafficModels']) {
+    const real = parts.models[name], spare = stand.models[name]
+    if (real !== spare) parts.models[name] = async (...args) => { try { return await real(...args) } catch (error) { console.log(`# stand-in for ${name} ${args.join()}: ${error.message}`); return spare(...args) } }
+  }
   console.log(`# stand-ins: ${missing.join(', ') || 'none'}`)
   return parts
 }

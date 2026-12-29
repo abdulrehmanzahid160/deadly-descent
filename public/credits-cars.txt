@@ -1,0 +1,17 @@
+Garage cars (public/models/cars/)
+
+"Mercedes E Class W212" by Peter_D (better_peter) - eclass.glb
+https://sketchfab.com/3d-models/mercedes-e-class-w212-119c5e10733142b197aa53b86f6aeb04
+
+"Land Rover Defender 110" by meeww - defender.glb
+https://sketchfab.com/3d-models/land-rover-defender-110-5773ec04488b46148816b5f7a9f3f44f
+
+"Dodge Challenger 1970" by Artem P (temp0.crazy) - challenger.glb
+https://sketchfab.com/3d-models/dodge-challenger-1970-915d29c2e6af4ef8a48a93337835f3c8
+
+All three are licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changes: scaled and turned, parts merged and simplified, wheels separated, new paint, glass and lamp materials.
+
+Ferrari 458 (ferrari.glb): model by vicent091036, source and adaptations in credits.txt.
+
+Vehicle names and marks belong to their respective owners. This project is not affiliated with them.

@@ -122,7 +122,7 @@ export function createMaterials(quality) {
         if (look.y > 1.5) on *= step(fract(uTime * .7), .08); else if (look.y > .5) on *= step(fract(uTime * .8), .5);
         float d = max(.1, -p.z), size = look.x * uScale / d;
         // Distant lamps keep a minimum size but fade, so runway lights show from the air.
-        vTint = tint * on * clamp(size / 3.2, .12, 1.) * smoothstep(3200., 1500., d);
+        vTint = tint * on * clamp(sqrt(size / 3.2), .3, 1.) * smoothstep(3200., 1500., d);
         p.z += min(.5, d * .2); gl_Position = projectionMatrix * p; gl_PointSize = max(size, 3.2);
         if (dot(vTint, vec3(1.)) < .004) gl_Position = vec4(2., 2., 2., 1.);
       }`,
@@ -148,6 +148,8 @@ export function createPolishedFloor(materials, { ceiling, half, cell }) {
         vec2 a = mod(p, s) - s * .5, b = mod(p - s * .5, s) - s * .5; vec2 g = dot(a, a) < dot(b, b) ? a : b;
         return smoothstep(w, 0., .5 - hexEdge(g));
       }`)
+      // The sky map knows nothing of the roof overhead, so most of its reflection is taken out.
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= .22;')
       .replace('totalEmissiveRadiance = roomLight(diffuseColor.rgb);', `totalEmissiveRadiance = roomLight(diffuseColor.rgb);
         vec3 ray = normalize(vRay); float up = max(.02, -ray.y), dist = ${ceiling.toFixed(2)} / up;
         vec2 hitAt = vSpot.xz + ray.xz * dist; vec2 inside = smoothstep(vec2(.5), vec2(-.3), abs(hitAt) - vec2(${half.map(v => v.toFixed(2)).join(', ')}));

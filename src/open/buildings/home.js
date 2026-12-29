@@ -2,7 +2,7 @@
 import { HOUSE } from '../core/mapData.js'
 import { seeded } from '../core/noise.js'
 import { GLOW } from './mesh.js'
-import { P, DARK, IRON, STEEL, GRANITE, WARM, lit, glassMat, paint, put, reveal, storey, gable, flatRoof, glassRail } from './kit.js'
+import { P, DARK, IRON, GRANITE, WARM, lit, glassMat, put, reveal, storey, gable, flatRoof, glassRail } from './kit.js'
 import { lightPool, wallWash, bollardLight, planter, hedge, gardenTree, tuft, boulder, steps, umbrella, handrail } from './props.js'
 import { inside, glassWall, room, sofa, table, floorLamp, pendants, plantPot, shelves, bed, stair, chandelier, lounger, daySofa, firePit, pergola } from './luxury.js'
 import { drawArea, helipad, line, ringMark } from './slabs.js'
@@ -39,11 +39,11 @@ export function buildHome(plan, w) {
   w.at(rooms, -750, Y, 714, 0, () => furnish(w, random))
   w.at(house, -750, Y, 714, 0, () => { buildHall(w); buildWings(w, random); buildGallery(w); buildTerraces(w, random) })
   // Walkable heights of steps and terraces (world coordinates).
-  slab(-772, 699.7, -756, 705, F); slab(-770.5, 698.62, -757.5, 699.7, .3); slab(-770.5, 698.62, -757.5, 698.98, .15)
+  slab(-772, 699.7, -756, 705, F); slab(-770.5, 699.34, -757.5, 699.7, F); slab(-770.5, 698.98, -757.5, 699.34, .3); slab(-770.5, 698.62, -757.5, 698.98, .15)
   slab(-782, 723, -713, 740, F); slab(-718, 712, -687, 731, F); slab(-713, 694, -687, 712, F); slab(-755, 702.4, -723, 706, F)
   slab(-769, 740, -759, 740.36, .3); slab(-769, 740.36, -759, 740.72, .15); slab(-713.36, 700, -713, 706, .3); slab(-713.72, 700, -713.36, 706, .15)
 
-  w.at(grounds, 0, 0, 0, 0, () => { drawArea(w, area('forecourt'), [], { m: P.setts(0xc9c0b1), kerb: GRANITE }); drawArea(w, area('garage-apron'), [area('forecourt')], { m: P.paving(0xc4bbad) }); drawArea(w, area('estate-lane'), [area('forecourt')], { m: P.setts(0xb9b0a2), kerb: GRANITE }) })
+  w.at(grounds, 0, 0, 0, 0, () => { drawArea(w, area('forecourt'), [], { m: P.setts(0xe6dccb), kerb: GRANITE }); drawArea(w, area('garage-apron'), [area('forecourt')], { m: P.paving(0xc4bbad) }); drawArea(w, area('estate-lane'), [area('forecourt')], { m: P.setts(0xd9cfbf), kerb: GRANITE }) })
   w.at(grounds, 0, Y + .06, 0, 0, () => buildForecourt(plan, w, random))
   w.at(grounds, 0, Y, 0, 0, () => buildGates(w, random, map, Y))
   w.at(garden, 0, 0, 0, 0, () => drawArea(w, area('house-helipad'), [], { m: P.concrete(0xa9aaa7), kerb: GRANITE }))
@@ -54,7 +54,7 @@ export function buildHome(plan, w) {
 function buildGarage(w, zone, floor, Y) {
   const G = HOUSE.garage, X = G.hx, Z = G.hz, H = G.height, always = GLOW.always
   w.at(floor, G.x, Y + .06, G.z, 0, () => w.noCast(() => {
-    w.flat(P.flat(0xa9adaf, { glow: .22, mode: always, rough: .3 }), -X, -Z, X, Z, 0)
+    w.flat(P.flat(0x7d8285, { glow: .2, mode: always, rough: .22 }), -X, -Z, X, Z, 0)
   }))
   w.at(zone, G.x, Y + .06, G.z, 0, () => {
     const shown = (surface, color, glow = .3) => surface(color, { glow, mode: always })
@@ -63,7 +63,7 @@ function buildGarage(w, zone, floor, Y) {
       for (const x of [-4.675, 0, 4.675]) w.flat(P.flat(0xf4f8ff, { set: 'marks', glow: 1.8, mode: always }), x - .03, -Z + .5, x + .03, 2.2, .006)
       w.flat(P.flat(0x4b4e50, { set: 'marks' }), -X, -Z, X, -Z + .22, .005)
       // Ceiling with a honeycomb of light.
-      w.quad(shown(P.flat, 0x34383b, .3), [-X, H, -Z], [X, H, -Z], [X, H, Z], [-X, H, Z])
+      w.quad(shown(P.boards, 0x5a4334, .3), [-X, H - .012, -Z], [X, H - .012, -Z], [X, H - .012, Z], [-X, H - .012, Z])
       const c = 1.75, R = c / Math.sqrt(3), done = new Set(), tube = P.flat(0xf3f8ff, { glow: 4.6, mode: always })
       for (let i = -7; i < 7; i++) for (let j = -3; j < 3; j++) for (const o of [0, .5]) {
         const x = (i + o) * c, z = (j + o) * c * Math.sqrt(3); if (Math.abs(x) > 8.1 || Math.abs(z) > 3.3) continue
@@ -75,10 +75,8 @@ function buildGarage(w, zone, floor, Y) {
         }
       }
       // West wall: stone with a light wash from above; east side: glass to the gallery.
-      west(w, X, -Z, Z, () => {}); w.quad(shown(P.rubble, 0xf4ede2, .42), [-X, 0, Z], [-X, 0, -Z], [-X, H, -Z], [-X, H, Z], { shade: [.6, .6, 1.15, 1.15] })
+      w.quad(shown(P.rubble, 0xf4ede2, .6), [-X, 0, Z], [-X, 0, -Z], [-X, H, -Z], [-X, H, Z], { shade: [.6, .6, 1.15, 1.15] })
       w.box(P.flat(0xfff0d4, { glow: 4, mode: always }), -X, H - .05, -Z + .3, -X + .05, H - .01, Z - .3, 'wt')
-      w.wall(X, -Z, X, Z, () => {}); east(w, X, -Z, Z, () => {})
-      w.wall(X, -Z, X, Z, () => {})
       w.frame([0, 0, 1], [0, 1, 0], [-1, 0, 0], X, 0, -Z, 0, () => glassWall(w, 0, Z * 2, 0, H, { n: 4, z: .08 }))
     })
     north(w, -X, X, Z, len => backWall(w, len, H, shown))
@@ -125,15 +123,15 @@ function backWall(w, len, H, shown) {
 // ---- entrance hall: glazed gable behind a tall portico ----
 function buildHall(w) {
   const x0 = -22, x1 = -6, c = -14, front = -9, back = 11, k = RISE / 8, y = x => E + RISE - Math.abs(x - c) * k
-  const gableGlass = (wall, l) => {
-    // wall: frame of the gable end, 16 m wide with its middle at 8.
+  const gableGlass = () => {
+    // Wall frame of the gable end, 16 m wide with its middle at 8.
     storey(w, 16, F, E, LIME, [{ x: 1, w: 14, y: 0, h: E - F, fill: (q, h) => { reveal(q, LIME, 0, 0, h.w, h.h, .4); glassWall(q, 0, h.w, 0, h.h, { n: 7, rails: [3.1, 5.9], z: -.2, t: .1 }) } }])
     w.noCast(() => {
       const g = glassMat(0x6f8a92, .1); w.quad(g, [1, E, -.25], [15, E, -.25], [8, E + 7 * k, -.25], [8, E + 7 * k, -.25], { n: [0, 0, 1] })
       for (const x of [-6, -4, -2, 0, 2, 4, 6]) w.box(DARK, 8 + x - .05, E, -.34, 8 + x + .05, E + (7 - Math.abs(x)) * k, -.17, 'nbt')
       for (const s of [-1, 1]) { const q = (a, b, z) => [8 + s * a, b, z]; const p = [q(8, E, 0), q(7, E, 0), q(0, E + 7 * k, 0), q(0, E + 8 * k, 0)]; w.quad(LIME, ...(s < 0 ? p : [p[1], p[0], p[3], p[2]]), { n: [0, 0, 1] }) }
     })
-    w.box(BEAM, .3, E - .22, -.1, 15.7, E + .1, .12, 'n'); void l; void wall
+    w.box(BEAM, .3, E - .22, -.1, 15.7, E + .1, .12, 'n')
   }
   north(w, x0, x1, front, gableGlass); south(w, x0, x1, back, gableGlass)
   for (const [side, x] of [[west, x0], [east, x1]]) side(w, x, front, back, len => { w.both(() => w.pane(LIME, 0, 0, len, E, 0)) })
@@ -217,6 +215,7 @@ function buildGallery(w) {
   const x0 = -48.2, x1 = -32, z0 = -4, z1 = 6.4, top = 3.66
   w.both(() => w.box(LIME, x0, -.2, z0 - .5, x1, F, z0, 'bs')); north(w, x0, x1, z0, len => { glassWall(w, 0, len, F, top, { n: 7 }) }); w.farOnly(() => north(w, x0, x1, z0, len => w.pane(P.farModern(0xb9ad9a), 0, 0, len, top, 0, { uv: [0, 0, 5, 1] })))
   room(w, x0, z0 + .1, x1 - .05, z1, F, top, { open: 'nw', back: inside(P.boards, 0x8b5f3e, .75) })
+  w.box(LIME, x0, -.2, z0, x0 + .1, F, z1, 'nsbt') // Closes the floor edge seen through the garage glass.
   w.solid(x0, z0 - .1, x1, z1 + .4, 0, 4.2)
 }
 
@@ -266,7 +265,7 @@ function buildTerraces(w, random) {
   w.in(0, F, 0, 0, () => { daySofa(w, 6, -9, 0, 3); daySofa(w, 12.4, -9, 0, 3); w.block(P.concrete(0x8c8880), 9.2, 0, -9.6, 1, .4, .8) })
   // Rear terrace over the private runway.
   const z1 = 26; plateau(-32, 9, 37, z1)
-  steps(w, -19, -9, z1, 0); w.in(-14, 0, z1 + .72, Math.PI, () => steps(w, -5, 5, 0, 2, { m: LIME }))
+  w.in(-14, 0, z1 + .72, Math.PI, () => steps(w, -5, 5, 0, 2, { m: LIME }))
   south(w, -32, -19.4, z1 - .12, len => glassRail(w, 0, len, F, 0)); south(w, -8.6, 37, z1 - .12, len => glassRail(w, 0, len, F, 0)); west(w, -31.88, 9.2, z1, len => glassRail(w, 0, len, F, 0))
   for (const [a, b] of [[-32, -19.2], [-8.8, 37]]) w.solid(a, z1 - .2, b, z1, 0, 1.5, 'rail'); w.solid(-32, 9.2, -31.8, z1, 0, 1.5, 'rail')
   handrail(w, [-19.2, F, z1 - .1], [-19.2, 0, z1 + .8]); handrail(w, [-8.8, F, z1 - .1], [-8.8, 0, z1 + .8])
@@ -296,14 +295,18 @@ function buildForecourt(plan, w, random) {
     w.noCast(() => w.cap(P.water(0x4fa3a8, { glow: .55 }), w.ring(0, .46, 0, 4.22, 4.22, 32)))
     w.lathe(stone, 0, 0, [[1.1, .3], [1.05, .7], [.6, .9], [.42, 1.3], [.5, 1.62], [1.3, 1.86], [1.85, 2.1], [1.9, 2.2], [1.7, 2.2], [1.6, 2.12]], 24); w.lathe(stone, 0, 0, [[.4, 2.1], [.26, 2.4], [.24, 2.8], [.4, 3], [.95, 3.22], [1, 3.3], [.86, 3.3], [.8, 3.24]], 20); w.lathe(stone, 0, 0, [[.2, 3.2], [.14, 3.5], [.2, 3.62], [.001, 3.8]], 12)
     w.noCast(() => { w.cap(P.water(0x5fb1b4, { glow: .4 }), w.ring(0, 2.15, 0, 1.68, 1.68, 24)); w.cap(P.water(0x5fb1b4, { glow: .4 }), w.ring(0, 3.27, 0, .84, .84, 18)); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; w.glow(Math.cos(a) * 3, .55, Math.sin(a) * 3, 1.5, 0xffd9a8) } })
-    lightPool(w, 0, 0, 11, WARM, .02); w.post(0, 0, 5.9, 3.6, 'prop')
+    lightPool(w, 0, 0, 15, WARM, .02); w.post(0, 0, 5.9, 3.6, 'prop')
+    // Lights set into the paving on the outer ring.
+    for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * Math.PI * 2, x = Math.cos(a) * 13.4, z = Math.sin(a) * 13.4; w.noCast(() => w.cyl(lit(0xffdfae, 5), x, 0, .02, z, .12, .12, 8)); w.glow(x, .06, z, .9, WARM); lightPool(w, x, z, 4.6, WARM, .02) }
     const c = w.world(0, 0, 0); plan.fountains.push({ x: c.x, y: c.y, z: c.z, jets: [{ dx: 0, dy: 3.75, dz: 0, r: .5, h: 1.3, n: 110 }, ...Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return { dx: Math.cos(a) * 3.9, dy: .5, dz: Math.sin(a) * 3.9, a: a + Math.PI, r: 2, h: 1.5, n: 34 } })] })
   })
   // Lamps along the edges, clear of the driving line.
-  const lamp = (x, z) => w.in(x, 0, z, 0, () => bollardLight(w, { h: .8, pool: 4 }))
+  const lamp = (x, z) => w.in(x, 0, z, 0, () => bollardLight(w, { h: .8, pool: 6 }))
   for (let x = -820; x < -747; x += 8.2) if (Math.abs(x + 784.5) > 7) lamp(x, 658.7)
   for (let z = 664; z < 700; z += 7) { lamp(-744.7, z); if (z < 683) lamp(-823.3, z) }
   for (const x of [-776, -752.6]) lamp(x, 700.6)
+  // Glow of the house front and the garage on the paving.
+  for (const x of [-774, -764, -754]) lightPool(w, x, 696, 11, WARM, .022, 7); lightPool(w, -808, 703.5, 15, 0xffe6c4, .022, 8); lightPool(w, -790, 700, 9, WARM, .022, 6); for (const x of [-814, -802, -790]) lightPool(w, x, 684, 12, 0xd9a868, .022, 9)
 }
 
 // ---- walls, gates and the end of the driveway ----
@@ -315,9 +318,9 @@ function buildGates(w, random, map, Y) {
   wall(-824, g0 - .6); wall(g1 + .6, -744); for (const x of [-824, -807, -762, -744]) pillar(x, z, 1.6, .8)
   for (const x of [g0, g1]) pillar(x, z, 3, 1.2)
   // Iron leaves, standing open into the forecourt.
-  for (const [x, s] of [[g0 + .35, 1], [g1 - .35, -1]]) {
+  for (const x of [g0 + .35, g1 - .35]) {
     const bars = () => { w.box(IRON, 0, .15, -.03, 3.9, .22, .03, ''); w.box(IRON, 0, 1.2, -.03, 3.9, 1.26, .03, ''); w.box(IRON, 0, .15, -.035, .07, 2.3, .035, 'b'); w.box(IRON, 3.83, .15, -.035, 3.9, 2.05, .035, 'b'); for (let i = 1; i < 22; i++) { const a = i * .177, h = 2.3 - .3 * Math.sin(a / 3.9 * Math.PI * .5) + .1 * Math.sin(a * 1.6); w.box(IRON, a - .012, .2, -.012, a + .012, h, .012, 'b') } w.bar(IRON, [0, 2.28, 0], [3.9, 2.03, 0], .03, 5); w.frame([1, 0, 0], [0, 0, 1], [0, -1, 0], 1.95, .72, 0, 0, () => w.lathe(P.metal(0xc9a564), 0, 0, [[.3, -.02], [.34, 0], [.3, .02], [.26, 0], [.3, -.02]], 20)) }
-    w.in(x, .06, z + .7, 0, () => w.frame([0, 0, 1], [0, 1, 0], [-1, 0, 0], 0, 0, 0, 0, bars)); w.solid(x - .06, z + .7, x + .06, z + 4.6, 0, 2.3, 'rail'); void s
+    w.in(x, .06, z + .7, 0, () => w.frame([0, 0, 1], [0, 1, 0], [-1, 0, 0], 0, 0, 0, 0, bars)); w.solid(x - .06, z + .7, x + .06, z + 4.6, 0, 2.3, 'rail')
   }
   w.noCast(() => north(w, g0 - 3.4, g0 - .9, z - .32, () => { w.box(P.metal(0xc9a564), .5, .3, 0, 2.1, .78, .03, 'n'); w.pane(P.flat(0x2a2320), .55, .34, 2.05, .74, .035); put(w, 'gateNo', 1.05, .36, 1.5, .72, .04, { glow: 1.5 }) }))
   // Lights, stones and shrubs up the last bend of the driveway.
@@ -339,12 +342,12 @@ function buildPool(w, random) {
   const rim = P.ashlar(0xe6dece); w.box(rim, wx0 - .35, F - .2, wz0 - .35, wx0, F + .03, wz1 + .35, ''); w.box(rim, wx0, F - .2, wz0 - .35, wx1, F + .03, wz0, ''); w.box(rim, wx0, F - .2, wz1, wx1, F + .03, wz1 + .35, '')
   w.noCast(() => {
     // Water: pale over the steps, deep blue toward the edge, lit from below at night.
-    const cols = [0, .14, .4, 1], sh = [1.15, .95, .72, .62], m = P.water(0x45c0cc, { glow: .9 })
+    const cols = [0, .14, .4, 1], sh = [1.15, .95, .72, .62], m = P.water(0x1f9fb4, { glow: 1.3 })
     for (let i = 0; i < 3; i++) { const a = wx0 + (wx1 - wx0) * cols[i], b = wx0 + (wx1 - wx0) * cols[i + 1]; w.flat(m, a, wz0, b, wz1, F - .03, { shade: [sh[i], sh[i + 1], sh[i + 1], sh[i]] }) }
-    w.quad(m, [wx1, F - .5, wz1], [wx1, F - .5, wz0], [wx1, F - .03, wz0], [wx1, F - .03, wz1], { shade: .7 }); w.box(P.water(0x45c0cc, { glow: .5 }), wx1 + .05, F - .5, wz0, wx1 + .6, F - .4, wz1, 'b')
+    w.quad(m, [wx1, F - .5, wz1], [wx1, F - .5, wz0], [wx1, F - .03, wz0], [wx1, F - .03, wz1], { shade: .7 }); w.box(P.water(0x1f9fb4, { glow: .8 }), wx1 + .05, F - .5, wz0, wx1 + .6, F - .4, wz1, 'b')
     for (let i = 0; i < 6; i++) for (const x of [wx0 + .4, wx1 - .5]) w.glow(x, F - .02, wz0 + 2 + i * 4.2, 2.2, 0x6be4ee); for (let i = 0; i < 3; i++) lightPool(w, wx0 - 1, wz0 + 4 + i * 8, 6, 0x54c8d4, F + .03)
   })
-  w.farOnly(() => w.flat(P.water(0x45c0cc, { glow: .9 }), wx0, wz0, wx1, wz1, F, { shade: .75 }))
+  w.farOnly(() => w.flat(P.water(0x1f9fb4, { glow: 1.3 }), wx0, wz0, wx1, wz1, F, { shade: .75 }))
   w.solid(wx0 - .1, wz0 - .1, wx1 + .1, wz1 + .1, -1, F + .5, 'water')
   east(w, x1 - .12, z0, wz0 - .5, len => glassRail(w, 0, len, F, 0)); east(w, x1 - .12, wz1 + .5, z1, len => glassRail(w, 0, len, F, 0)); north(w, x0, x1, z0 + .12, len => glassRail(w, 0, len, F, 0)); w.solid(x0, z0, x1, z0 + .2, 0, 1.5, 'rail'); w.solid(x1 - .2, z0, x1, z1, 0, 1.5, 'rail')
   w.in(0, F, 0, 0, () => {
@@ -354,7 +357,7 @@ function buildPool(w, random) {
     for (const z of [702, 710, 718, 726]) w.in(-712.3, 0, z, 0, () => bollardLight(w, { h: .5, pool: 3 })); for (const [x, z] of [[-711.8, 695.2], [-688.6, 695.2], [-688.6, 730]]) w.in(x, 0, z, 0, () => planter(w, random, { s: 1, tall: 2.4, tub: P.concrete(0x55575a) }))
   })
   // Steps down to the garden.
-  w.in(-713.72, 0, 703, Math.PI / 2, () => {}); for (let i = 0; i < 2; i++) w.box(LIME, x0 - .72 + i * .36, -.1, 700, x0, .15 + i * .15, 706, 'be')
+  for (let i = 0; i < 2; i++) w.box(LIME, x0 - .72 + i * .36, -.1, 700, x0, .15 + i * .15, 706, 'be')
 }
 
 // ---- lawns, hedges, beds, trees ----
@@ -377,5 +380,5 @@ function buildGardens(w, random) {
   box(-834.6, 686, -833.6, 757, 1.5); box(-822.2, 722.4, -821.2, 756, 1.1); box(-821.2, 755, -776, 756, 1.1); box(-757, 742, -684, 743, 1); box(-684.4, 732, -683.4, 742, 1)
   for (const z of [690, 702, 714, 726, 738, 750]) w.in(-822.6, .04, z, 0, () => bollardLight(w, { pool: 3.4 }))
   for (const [x, z, h] of [[-812, 730, 6.4], [-801, 742, 7], [-790, 731, 6], [-812, 747, 5.4]]) w.in(x, 0, z, random() * 6, () => { gardenTree(w, random, { h, r: h * .34 }); lightPool(w, 0, 0, 3, WARM, .06) })
-  w.noCast(() => { w.flat(P.paving(0xcfc6b6), -769, 740.7, -759, 758, .05) }); void STEEL; void paint
+  w.noCast(() => { w.flat(P.paving(0xcfc6b6), -769, 740.7, -759, 758, .05) })
 }

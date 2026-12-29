@@ -57,7 +57,7 @@ export default async ({ THREE, scene, camera, renderer, studio, params }) => {
   const side = p => Math.sign(p.x - town.x)
   let frozen = false
   const shots = {
-    street: () => { start(); until(20); look(town.x + 4.4, 1.75, town.z + 62, town.x + 6.4, 1.3, town.z + 20, 50); report('street', true) },
+    street: () => { start(); const busy = until(150, () => crowd.people.filter(p => p.x > town.x && p.x < town.x + 10 && p.z < town.z + 56 && p.z > town.z + 22).length > 3); look(town.x + 4.4, 1.75, town.z + 62, town.x + 6.4, 1.3, town.z + 20, 50); report('street', busy) },
     corner: () => { start(); until(6); look(town.x - 3.4, 2.6, town.z + 17, town.x + 12, .9, town.z - 9, 58); report('corner', true) },
     pair: () => { start(); const p = until(200, find(q => q.state === 'talk' && q.mate && q.clock < 22 && Math.hypot(q.x - q.mate.x, q.z - q.mate.z) < 1.5 && q.speed < .1)); if (p) { until(1.5); beside(p, 4.2, 1.6, 40, .95) } report('pair', p) },
     kerb: () => { start(); addCar(town.x + 2.3, town.z + 24, 0, 0); const p = until(200, find(q => q.state === 'wait')); if (p) { until(.7); beside(p, 7, 1.7, 45) }; report('wait', p) },

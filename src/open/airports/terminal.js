@@ -44,7 +44,7 @@ function curtain(w, ax, az, bx, bz, { bays, y0 = 0, rails = [3.6, 7.2], doors = 
 }
 
 function hall(w, random) {
-  w.noCast(() => w.flat(P.paving(0xe0dcd2, { rough: .5, glow: .3, mode: GLOW.interior }), -HALL, FRONT, HALL, MID, .03, { shade: .82 }))
+  w.noCast(() => w.flat(P.concrete(0xe8e4da, { scale: 1.8, rough: .42, glow: .3, mode: GLOW.interior }), -HALL, FRONT, HALL, MID, .03, { shade: .82 }))
   curtain(w, HALL, FRONT, -HALL, FRONT, { bays: 44, doors: DOORS }); curtain(w, -HALL, FRONT, -HALL, MID, { bays: 5 }); curtain(w, HALL, MID, HALL, FRONT, { bays: 5 })
   // Solid glass: three doors stay open.
   const stops = [-HALL, -33 - 1.6, -33 + 1.6, -2.1, 2.1, 33 - 1.6, 33 + 1.6, HALL]
@@ -58,6 +58,9 @@ function hall(w, random) {
     show(w, 'mural', 51, 5.5, 81, 10.4, .12, { glow: 2.2, mode: GLOW.interior }); w.box(WHITE, 50.8, 5.3, 0, 81.2, 5.5, .2, 'n')
     show(w, 'board', 60.5, 2.75, 66, 4.95, .14, { glow: 3.2, mode: GLOW.interior }); show(w, 'board', 66.3, 2.75, 71.8, 4.95, .14, { glow: 3.2, mode: GLOW.interior })
     show(w, 'gates', 52, 3, 59.6, 4.2, .12, { glow: 2.6, mode: GLOW.interior }); show(w, 'coffee', 72.4, 3, 80, 4.2, .12, { glow: 2.2, mode: GLOW.interior })
+    // Gates below the panorama on one side, the café counter on the other.
+    w.pane(inside(P.flat, 0x25323b, .5), 52, 0, 59.6, 2.9, .06); for (let i = 0; i <= 5; i++) { const s = 52.2 + i * 1.44; w.box(STEEL, s - .09, 0, .06, s + .09, 1.05, 1.5, 'nb'); w.box(LINEAR, s - .02, 1.05, .2, s + .02, 1.07, 1.4, 'nsewb'); if (i < 5) w.pane(glassMat(0x9fd0c4, .3), s + .12, .15, s + 1.32, 1.25, .8) }
+    put(w, 'bakery', 72.4, 1.1, 80, 2.95, .06, { glow: 2.2, mode: GLOW.interior }); w.box(inside(P.beam, 0x8d6240, .5), 72.4, 0, .9, 80, 1.05, 1.6, 'nb'); w.box(WHITE, 72.3, 1.05, .8, 80.1, 1.12, 1.7, 'n')
     for (const s0 of [4, 85]) {
       show(w, 'lounge', s0, FLOOR, s0 + 43, 8.5, .05, { glow: 2.4, mode: GLOW.interior })
       // Below the gallery: service desks and shops set back in the shade.
@@ -113,7 +116,7 @@ function arrival(w, random) {
   w.noCast(() => { for (let x = -12; x <= 12; x += 3) { w.box(LINEAR, x - .06, 4.42, -14.2, x + .06, 4.44, -9.6, 'nsewt') } })
   for (const x of [-13.6, 13.6]) { w.cyl(STEEL, x, 0, 4.5, -13.9, .11, .11, 10, false); w.post(x, -13.9, .14, 4.5) }
   w.solid(-15, -14.7, 15, FRONT, 4.4, 4.85, 'building', true)
-  w.wall(15, -14.45, -15, -14.45, len => { w.box(DARK, 1.6, 4.78, .02, len - 1.6, 4.9, .18, 'b'); letters(w, 'VALLEY INTERNATIONAL', len / 2, 4.9, 1.55, { front: lit(0xf6f8f8, 3.4), side: P.flat(0xc9ced1), depth: .2 }) })
+  w.wall(15, -14.45, -15, -14.45, len => w.noCast(() => { w.box(DARK, 1.6, 4.78, .02, len - 1.6, 4.9, .18, 'b'); letters(w, 'VALLEY INTERNATIONAL', len / 2, 4.9, 1.55, { front: lit(0xf6f8f8, 3.4), side: P.flat(0xc9ced1), depth: .2 }) }))
   // Leaning columns carry the lip of the roof.
   for (const x of [-58, -40, -22, 22, 40, 58]) { for (const s of [-1, 1]) { const tx = x + s * 4.2; w.bar(WHITE, [x + s * .12, 0, -12.6], [tx, under(tx, -12.6) + .1, -12.6], .15, 9) } w.cyl(DARK, x, 0, .3, -12.6, .42, .36, 10); w.post(x, -12.6, .4, 3) }
   // Drop-off road, pavement and planting.
@@ -148,7 +151,7 @@ function airside(w) {
   // Gate lounge behind the upper glass: floor, warm back wall and rows of seats.
   curtain(w, -HALL, BACK, HALL, BACK, { bays: 44, y0: FLOOR + .35, rails: [], z: -.1 })
   w.noCast(() => {
-    w.flat(inside(P.fabric, 0x5d6a72, .4), -HALL, MID, HALL, BACK, FLOOR); w.wall(-HALL, 8, HALL, 8, len => { for (let i = 0; i < 6; i++) show(w, i % 2 ? 'lounge' : 'mural', i * 22, FLOOR, i * 22 + 22, 8.6, 0, { glow: 2, mode: GLOW.interior }); w.pane(TIMBER, 0, 8.6, len, 11.6, 0) })
+    w.flat(inside(P.fabric, 0x5d6a72, .4), -HALL, MID, HALL, BACK, FLOOR); w.wall(-HALL, 8, HALL, 8, len => { for (let i = 0; i < 6; i++) show(w, i % 2 ? 'lounge' : 'mural', i * 22, FLOOR, i * 22 + 22, 8.6, 0, { glow: 2, mode: GLOW.interior }); for (let i = 0; i < 22; i++) { const a = i * 6, h = s => under(s - HALL, 8) + .05; w.quad(TIMBER, [a, 8.4, -.02], [a + 6, 8.4, -.02], [a + 6, h(a + 6), -.02], [a, h(a), -.02]) } return len })
     for (let x = -60; x < 60; x += 4.2) { const m = inside(P.fabric, 0x24303a, .3); w.box(m, x, FLOOR + .35, 11.6, x + 3, FLOOR + .5, 12.2, ''); w.box(m, x, FLOOR + .5, 12.15, x + 3, FLOOR + 1, 12.25, '') }
   })
   // Solid ends beside the lounge.
@@ -164,7 +167,7 @@ export function jetBridge(w, root, door, stand) {
     w.noCast(() => {
       w.box(LINEAR, -.1, y + h - .03, -l + .2, .1, y + h, -.2, 'nsewt'); w.flat(inside(P.fabric, 0x4b565d, .5), -half, -l, half, 0, y + .01); w.quad(inside(P.flat, 0xe8e6e0, .5), [-half, y + h, -l], [half, y + h, -l], [half, y + h, 0], [-half, y + h, 0])
       const n = Math.round(l / 1.6)
-      for (const s of [-1, 1]) { const x = s * half; w.box(white, x - .05, y, -l, x + .05, y + .75, 0, 'ew'.replace(s > 0 ? 'e' : 'w', '').replace(s > 0 ? 'w' : 'e', '')); w.quad(glassMat(0x7f9ba5, .22), [x, y + .75, s > 0 ? 0 : -l], [x, y + .75, s > 0 ? -l : 0], [x, y + h, s > 0 ? -l : 0], [x, y + h, s > 0 ? 0 : -l]); for (let i = 0; i <= n; i++) { const z = -l * i / n; w.box(white, x - .06, y, z - .06, x + .06, y + h, z + .06, 'bt') } }
+      for (const s of [-1, 1]) { const x = s * half; w.box(white, x - .05, y, -l, x + .05, y + .75, 0, 'ns'); w.quad(glassMat(0x7f9ba5, .22), [x, y + .75, s > 0 ? 0 : -l], [x, y + .75, s > 0 ? -l : 0], [x, y + h, s > 0 ? -l : 0], [x, y + h, s > 0 ? 0 : -l]); for (let i = 0; i <= n; i++) { const z = -l * i / n; w.box(white, x - .06, y, z - .06, x + .06, y + h, z + .06, 'bt') } }
     })
   }
   // Fixed part, rotunda on its column.
@@ -177,9 +180,10 @@ export function jetBridge(w, root, door, stand) {
   const dx = door[0] - 1.75 - root[0], dz = door[2] - knee, flat = Math.hypot(dx, dz), drop = door[1] - FLOOR, yaw = Math.atan2(dx, -dz), pitch = Math.atan2(drop, flat), l = Math.hypot(flat, drop)
   w.in(root[0], FLOOR, knee, yaw, () => {
     w.in(0, 0, -1.6, 0, () => tunnel(l * .55, 1.5, 2.62)); w.in(0, .06, -l * .5, 0, () => tunnel(l * .5 - 1, 1.32, 2.4))
+    const a = -2.2, b = -1.8 - l * .5
+    w.noCast(() => { for (const s of [-1, 1]) w.wall(s * 1.56, s > 0 ? a : b, s * 1.56, s > 0 ? b : a, k => show(w, 'bridge', .2, .02, k - .2, .72, .02, { glow: 1.6 })) })
   }, pitch)
   w.in(root[0], 0, knee, yaw, () => {
-    w.noCast(() => { for (const s of [-1, 1]) { w.wall(s * 1.56, s > 0 ? -2.2 : -2.2 - l * .42, s * 1.56, s > 0 ? -2.2 - l * .42 : -2.2, k => w.in(0, FLOOR + drop * .28, 0, 0, () => w.in(k / 2, 0, 0, 0, () => show(w, 'bridge', -k / 2 + .2, -.02, k / 2 - .2, .72, .06, { glow: 1.6 }), 0, 0))) } })
     // Wheeled support.
     const z = -l * .78, y = FLOOR + drop * .78 - .3
     for (const s of [-1, 1]) { w.box(white, s * 1.62 - .14, .9, z - .16, s * 1.62 + .14, y + 1.4, z + .16, 'b'); wheel(w, s * 1.15, z - .1, .48, .42); w.box(beam, s * 1.62 - .2, .35, z - .5, s * 1.62 + .2, .95, z + .5, '') }
@@ -187,7 +191,7 @@ export function jetBridge(w, root, door, stand) {
     w.solid(-1.55, -l + .8, 1.55, 0, Math.min(door[1], FLOOR) - .35, FLOOR + 2.9, 'building')
   })
   w.in(door[0] - .1, door[1], door[2], Math.PI / 2, () => {
-    const roofM = white; w.box(beam, -1.55, -.32, 0, 1.55, 0, 3, ''); w.box(roofM, -1.6, 2.42, -.1, 1.6, 2.6, 3.05, ''); for (const s of [-1, 1]) w.box(white, s * 1.55 - .05, 0, 1.1, s * 1.55 + .05, 2.42, 3, 'b')
+    w.box(beam, -1.55, -.32, 0, 1.55, 0, 3, ''); w.box(white, -1.6, 2.42, -.1, 1.6, 2.6, 3.05, ''); for (const s of [-1, 1]) w.box(white, s * 1.55 - .05, 0, 1.1, s * 1.55 + .05, 2.42, 3, 'b')
     // Folding hood against the fuselage.
     w.noCast(() => { for (let i = 0; i < 4; i++) for (const s of [-1, 1]) w.box(P.fabric(0x23292d), s * (1.5 - i * .03) - .06, 0, i * .27, s * (1.5 - i * .03) + .06, 2.42, i * .27 + .2, ''); w.flat(inside(P.fabric, 0x4b565d, .5), -1.5, 0, 1.5, 3, .01); w.quad(glassMat(0x7f9ba5, .25), [1.55, 1, 3.02], [-1.55, 1, 3.02], [-1.55, 2.4, 3.02], [1.55, 2.4, 3.02]) })
     w.wall(1.5, -.1, -1.5, -.1, k => show(w, `stand${stand}`, k / 2 - .4, 2.6, k / 2 + .4, 3.4, 0, { glow: 2.4 })); w.box(beam, -.45, 2.6, -.08, .45, 3.42, .02, 'n')

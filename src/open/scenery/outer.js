@@ -1,7 +1,7 @@
 // Land beyond the map: wooded hills running into high snowy ranges, so that no edge shows, even from the air.
 import * as THREE from 'three'
 import { clamp } from '../core/noise.js'
-import { LAND_REACH, forestDensity, outerHeight } from './placement.js'
+import { LAND_REACH, forestDensity, outerHeight, rangeLift } from './placement.js'
 import { GROUND } from './shared.js'
 import { dataTexture } from './textures.js'
 
@@ -18,7 +18,7 @@ export function createOuterLand({ map, shared }) {
     if (Math.abs(x) < inner + cell && Math.abs(z) < inner + cell) continue
     const at = (a, b) => field[clamp(b, 0, SHAPE - 1) * SHAPE + clamp(a, 0, SHAPE - 1)]
     const nx = at(i - 1, j) - at(i + 1, j), nz = at(i, j - 1) - at(i, j + 1), l = Math.hypot(nx, nz, cell * 2)
-    data[k * 4] = half(nx / l); data[k * 4 + 1] = half(nz / l); data[k * 4 + 2] = half(forestDensity(x, z, field[k])); data[k * 4 + 3] = half(1)
+    data[k * 4] = half(nx / l); data[k * 4 + 1] = half(nz / l); data[k * 4 + 2] = half(forestDensity(x, z, field[k] - rangeLift(x, z))); data[k * 4 + 3] = half(1)
   }
   const shape = dataTexture(data, SHAPE, SHAPE, { type: THREE.HalfFloatType, wrap: THREE.ClampToEdgeWrapping })
   const material = shared.patch(new THREE.MeshLambertMaterial(), 'outer', {
@@ -38,7 +38,7 @@ export function createOuterLand({ map, shared }) {
       for (let row = 0; row <= ROWS; row++) {
         // The first two rows lie just under the map's own ground and hide the seam.
         const r = row === 0 ? border - 70 : border + (LAND_REACH - border) * ((row - 1) / (ROWS - 1)) ** 1.55, x = dx * r, z = dz * r
-        position.push(x, row === 0 ? map.terrainAt(x, z) - 14 : outerHeight(x, z) - (row === 1 ? 1.2 : 0), z)
+        position.push(x, row === 0 ? map.terrainAt(x, z) - 14 : row === 1 ? map.terrainAt(x, z) - .5 : outerHeight(x, z), z)
         if (a && row) { const k = a * (ROWS + 1) + row; index.push(k, k - ROWS - 1, k - 1, k - 1, k - ROWS - 1, k - ROWS - 2) }
       }
     }

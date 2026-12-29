@@ -105,7 +105,7 @@ put('mural', 1, 0, 256, 1024, 200, (g, w, h, pass) => {
   const range = (y0, amp, c, snow, k) => {
     const at = x => y0 - (Math.abs(Math.sin(x * .0071 * k + k * 2)) * .62 + Math.abs(Math.sin(x * .0193 * k + 1)) * .28 + Math.abs(Math.sin(x * .047 * k)) * .1) * amp
     g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 4) g.lineTo(x, at(x)); g.lineTo(w, h); g.fill()
-    if (snow) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); for (let x = 0; x <= w; x += 4) g.lineTo(x, at(x)); for (let x = w; x >= 0; x -= 4) g.lineTo(x, at(x) + Math.max(0, y0 - amp * .45 - at(x)) * (.55 + .3 * Math.sin(x * .16))); g.fill() }
+    if (snow) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); for (let x = 0; x <= w; x += 4) g.lineTo(x, at(x)); for (let x = w; x >= 0; x -= 4) g.lineTo(x, at(x) + Math.max(0, y0 - amp * .42 - at(x)) * (.45 + .28 * Math.abs((x * .043) % 2 - 1) + .22 * Math.abs((x * .117) % 2 - 1))); g.fill() }
   }
   range(150, 130, '#7d95a8', true, 1); range(170, 84, '#50718a', false, 1.6); range(190, 52, '#2f5563', false, 2.3); range(204, 34, '#1f3f44', false, 3.7)
   if (pass === 'night') fill(g, 'rgba(0,0,0,.35)', 0, 0, w, h)

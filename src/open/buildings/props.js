@@ -47,7 +47,8 @@ export function hedge(w, x0, z0, x1, z1, h, color = 0x4f6f37) {
 /** Small tree with a full crown (gardens and squares; the forest is scenery). */
 export function gardenTree(w, random, { h = 5, r = 1.7, color = 0x587a38 } = {}) {
   w.cyl(P.beam(0x5d4a39), 0, -.2, h * .5, 0, .13, .08, 7, false)
-  for (let i = 0; i < 4; i++) { const a = i * 1.57 + random(), d = i ? r * .42 : 0, k = i ? .68 : 1; w.blob(P.leaf(color), Math.cos(a) * d, h * .68 + (i ? (random() - .3) * r * .7 : 0), Math.sin(a) * d, [r * k, r * .95 * k, r * k], { seg: 9, rows: 6, jitter: .24, random, shade: .8 + random() * .3 }) }
+  // Several leaf clumps round a taller middle one, lower ones darker.
+  for (let i = 0; i < 7; i++) { const a = i * 1.05 + random() * .6, d = i ? r * (.5 + random() * .16) : 0, up = i ? (i % 2 ? -.24 : .2) + random() * .16 : .42, k = i ? .56 + random() * .1 : .66; w.blob(P.leaf(color), Math.cos(a) * d, h * .68 + up * r, Math.sin(a) * d, [r * k, r * k * .86, r * k], { seg: 7, rows: 5, jitter: .34, random, shade: .8 + up * .4 }) }
   w.post(0, 0, .2, h, 'tree')
 }
 export function cafeSet(w, random, { parasol } = {}) {

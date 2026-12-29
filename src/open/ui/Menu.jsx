@@ -80,7 +80,7 @@ const Controls = () => (
   </div>
 )
 
-const FILES = ['/credits.txt', '/credits-cars.txt', '/credits-people.txt', '/credits-aircraft.txt']
+const FILES = ['/credits.txt', '/credits-cars.txt', '/credits-people.txt', '/credits-aircraft.txt', '/credits-helicopter.txt', '/credits-police.txt', '/credits-traffic.txt']
 function Credits() {
   const [files, setFiles] = useState(null)
   useEffect(() => {

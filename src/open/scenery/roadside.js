@@ -146,11 +146,19 @@ export function createRoadside({ map, rules, shared, colliders }) {
     pars: 'varying vec2 vFinish, vAlong;',
     colour: `#include <color_fragment>
       bool rubble = vFinish.x < -.5;
-      if (rubble) diffuseColor.rgb *= (.25 + 1.5 * texture2D(uDetail, vAlong / vec2(7.4, 6.2)).b) * mix(vec3(1.), vec3(.72, .86, .55), smoothstep(.5, .75, texture2D(uNoise, vAlong / 9.).g) * .7);
+      vec2 stoneSlope = vec2(0.);
+      if (rubble) { // Courses of flat stones of uneven length, with dark gaps.
+        float course = floor(vAlong.y / .155 + .08 * sin(vAlong.x * 2.1)), run = vAlong.x / (.30 + .22 * hash1(vec2(course, 3.))) + hash1(vec2(course, 7.)) * 9.;
+        vec2 inside = vec2(fract(run), fract(vAlong.y / .155 + .08 * sin(vAlong.x * 2.1))) - .5, rim = smoothstep(.36, .5, abs(inside));
+        float luck = hash1(vec2(floor(run), course)), rough = texture2D(uDetail, vAlong / 2.3 + luck).g, gap = max(rim.x * .8, rim.y);
+        stoneSlope = sign(inside) * rim * .6;
+        diffuseColor.rgb *= mix(vec3(.62, .60, .58), vec3(1.25, 1.18, 1.05), luck) * (.55 + .8 * rough) * (1. - .8 * gap);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .088, .026), smoothstep(.52, .78, texture2D(uNoise, vAlong / 7.).g + rough * .12) * .6);
+      }
       else diffuseColor.rgb *= .82 + .3 * texture2D(uNoise, vAt.xz * .7 + vAt.y).b;`,
     roughness: 'float roughnessFactor = vFinish.x > .1 ? .46 : .85;',
     metalness: 'float metalnessFactor = max(vFinish.x, 0.);',
-    surface: 'if (rubble) { vec2 g = slopesAt(vAlong / vec2(7.4, 6.2)).ba; vec3 up = toWorld(normal); normal = toView(up - .7 * (g.y * vec3(0., 1., 0.) + g.x * cross(vec3(0., 1., 0.), up))); }',
+    surface: 'if (rubble) { vec3 out3 = toWorld(normal); normal = toView(out3 + stoneSlope.y * vec3(0., 1., 0.) + stoneSlope.x * cross(vec3(0., 1., 0.), out3)); }',
     light: 'reflectedLight.directDiffuse += diffuseColor.rgb * vFinish.y * (.10 + uNight * .9 * exp(-distance(vAt, cameraPosition) / 110.));',
   })
   const print = shared.patch(new THREE.MeshStandardMaterial({ map: texture, side: THREE.DoubleSide, alphaTest: .5, roughness: .55, metalness: 0 }), 'signs', {

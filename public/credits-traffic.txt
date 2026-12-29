@@ -1,0 +1,13 @@
+Traffic vehicles (public/models/cars/traffic-cars.glb)
+
+"Generic passenger car pack" by Comrade1280
+https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5
+Used for: sedan, hatchback, estate, SUV, pickup, van.
+
+"Generic civil service vehicles pack" by Comrade1280
+https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465
+Used for: taxi, city bus.
+
+Both are licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Changes: vehicles separated, scaled and turned; paint made recolourable; windows darkened; lettering removed;
+bus wheels and some triangles simplified; pictures made smaller; everything compressed.

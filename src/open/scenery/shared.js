@@ -33,7 +33,8 @@ vec3 grassColour(vec4 macro, vec4 mid) {
 }
 vec4 macroNoise(vec2 p) { return mix(texture2D(uNoise, p / 613.), texture2D(uNoise, vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8) / 1871.), .4); }
 vec4 midNoise(vec2 p) { return texture2D(uNoise, p.yx / 57. + .37); }
-float snowLine(vec3 p, vec4 macro, vec4 mid) { return p.y + (mid.r - .5) * 40. + (macro.b - .5) * 34.; }`
+float rangeLift(vec2 p) { return smoothstep(2060., 3500., max(abs(p.x), abs(p.y))) * 330.; } // As in placement.js.
+float snowLine(vec3 p, vec4 macro, vec4 mid) { return p.y - rangeLift(p.xz) + (mid.r - .5) * 40. + (macro.b - .5) * 34.; }`
 
 /** Ground colours shared by the map terrain and the land beyond it. */
 export const GROUND = /* glsl */`
@@ -45,20 +46,21 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
   vec2 turned = vec2(p.x * .8 - p.z * .6, p.x * .6 + p.z * .8);
   vec4 near1 = texture2D(uDetail, p.xz / 3.7), near2 = texture2D(uDetail, turned / 13.3 + .21);
   float blade = mix(near1.r, near2.r, .45);
-  vec3 grass = grassColour(macro, mid) * (.42 + 1.35 * blade);
+  vec4 broad = mix(mid, midNoise(turned * .29), smoothstep(250., 1100., dist) * .85); // From the air the finer pattern would repeat.
+  vec3 grass = grassColour(macro, broad) * (.42 + 1.35 * blade);
   float mown = clamp(-forest, 0., 1.);
   float stripe = smoothstep(-.25, .25, sin(p.x * .5236 + .4)) - .5;
   grass = mix(grass, vec3(.076, .108, .030) * (.72 + .62 * near2.r) * (1. + .15 * stripe * (1. - smoothstep(300., 900., dist))), mown * .85);
   // Woodland floor and high pasture use the photograph; two scales hide its repeat.
   vec3 photo = mix(texture2D(uGround, p.xz / 7.3).rgb, texture2D(uGround, p.zx / 23.7 + .4).rgb, .42);
   float litter = mix(near1.a, near2.a, .5);
-  vec3 floorColour = mix(photo * vec3(.78, .74, .58), vec3(.105, .072, .038) * (.5 + 1.2 * litter), .45);
+  vec3 floorColour = mix(photo * vec3(.62, .70, .46), mix(vec3(.082, .060, .034), vec3(.050, .064, .020), smoothstep(.35, .65, mid.g)) * (.5 + 1.2 * litter), .5);
   vec3 canopy = vec3(.026, .043, .019) * (.55 + .9 * near2.g + .5 * mid.b); // What trees too far away to draw look like.
   floorColour = mix(floorColour, canopy, smoothstep(500., 1700., dist) * .85);
   float woods = smoothstep(.12, .6, forest + (mid.b - .5) * .35);
   vec3 c = mix(grass, floorColour, woods);
   vec2 slope = slopesAt(p.xz / 3.7).ba; float relief = mix(.16 * (1. - .6 * mown), .34, woods);
-  float pasture = smoothstep(105., 172., p.y + (mid.r - .5) * 46.) * (1. - woods) * (1. - mown);
+  float pasture = smoothstep(105., 172., p.y - rangeLift(p.xz) + (mid.r - .5) * 46.) * (1. - woods) * (1. - mown);
   c = mix(c, photo * 1.12, pasture * .8);
   // Gravel spills a little way out from the road.
   float stones = smoothstep(3.6, 1.2, edge + (mid.b - .5) * 3.2 + (near1.b - .5) * 1.6);
@@ -70,11 +72,18 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
   float steep = smoothstep(.83, .69, n.y + (mid.g - .5) * .16 + (macro.a - .5) * .1);
   float rock1 = texture2D(uDetail, face / 9.7).g, rock2 = texture2D(uDetail, face.yx / 47. + .13).g;
   float strata = texture2D(uNoise, vec2(p.y / 38. + mid.r * .3, (p.x + p.z) / 900.)).r;
-  vec3 rock = mix(vec3(.105, .098, .088), vec3(.27, .25, .222), rock2 * .7 + strata * .45) * (.45 + 1.05 * rock1);
+  float broken = texture2D(uDetail, face / 131. + .3).g; // Buttresses and gullies that still read from kilometres away.
+  // Far away the small tiles would show as brickwork: long vertical gullies and broad stains take over.
+  float remote = smoothstep(250., 1000., dist);
+  float gully = texture2D(uNoise, vec2(face.x / 260. + mid.r * .12, face.y / 1500. + .2)).g, stain = texture2D(uNoise, vec2(face.x + face.y * .4, face.y - face.x * .3) / 1130.).r;
+  rock1 = mix(rock1, .5, remote * .9); rock2 = mix(rock2, gully, remote); broken = mix(broken, stain * .5 + gully * .5, .4 + .6 * remote);
+  vec3 rock = mix(vec3(.060, .058, .056), vec3(.225, .208, .186), smoothstep(.15, .8, rock2 * .5 + strata * .3 + broken * .35)) * (.35 + 1.15 * rock1) * (.55 + .85 * broken);
   c = mix(c, rock, steep);
   // Snow gathers on gentler ground, with a ragged lower edge.
   float snow = smoothstep(181., 198., snowLine(p, macro, mid) + (near2.g - .5) * 14.) * smoothstep(.54, .70, n.y + (near2.g - .5) * .22 + clamp((p.y - 260.) / 2600., 0., .14));
-  c = mix(c, vec3(.62, .665, .73) * (.86 + .2 * near2.r), snow); relief = mix(relief, .08, snow);
+  snow *= 1. - .85 * smoothstep(.60, .74, mid.g * .75 + near2.a * .3) * (1. - smoothstep(215., 290., p.y)); // Wind-bared patches on the pass.
+  float ripples = texture2D(uNoise, vec2(turned.x / 9., turned.y / 2.6) + mid.r * .4).g;
+  c = mix(c, vec3(.43, .475, .54) * (.66 + .34 * ripples + .20 * near2.g + .26 * macro.r), snow); relief = mix(relief, .20, snow);
   // Pebble beach round the lake.
   vec2 fromLake = (p.xz - vec2(${LAKE.x.toFixed(1)}, ${LAKE.z.toFixed(1)})) / vec2(${(LAKE.rx * 1.5).toFixed(1)}, ${(LAKE.rz * 1.5).toFixed(1)});
   if (dot(fromLake, fromLake) < 1.) {
@@ -82,9 +91,9 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
     float beach = smoothstep(1.5, .75, level), wet = smoothstep(.5, .12, level);
     c = mix(c, gravel * vec3(1.12, 1.06, .96), beach) * (1. - .52 * wet); relief = mix(relief, .5, beach);
   }
-  vec2 cliff = (slopesAt(face / 9.7).rg * .55 + slopesAt(face.yx / 47. + .13).gr * .75 + slopesAt(face / 173. + .4).rg * .6) * steep * (1. - snow * .5);
+  vec2 cliff = (slopesAt(face / 9.7).rg * .55 + slopesAt(face.yx / 47. + .13).gr * .75 + slopesAt(face / 173. + .4).rg * .6) * (1. - .8 * remote) * steep * (1. - snow * .5);
   bool eastWest = abs(n.x) > abs(n.z);
-  n = tilt(n, slope * relief * (1. - steep));
+  n = tilt(n, slope * relief * (1. - steep) + slopesAt(turned / 71.).ba * .45 * snow * (1. - remote)); // Drifts.
   n = normalize(n - (eastWest ? vec3(0., cliff.y, cliff.x) : vec3(cliff.x, cliff.y, 0.)));
   return c;
 }`
@@ -92,7 +101,7 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
 export function createShared(textures) {
   const uniforms = {
     uEye: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color() }, uHazeSun: { value: new THREE.Color() },
-    uTime: { value: 0 }, uHazeDensity: { value: 1.58e-4 }, uNight: { value: 0 }, uSunLow: { value: 0 },
+    uTime: { value: 0 }, uHazeDensity: { value: 1.36e-4 }, uNight: { value: 0 }, uSunLow: { value: 0 },
     // For the lake: the captured surroundings, sun or moon colour x strength, and the light of the sky.
     uAround: { value: null }, uLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() },
     uNoise: { value: textures.noise }, uDetail: { value: textures.detail }, uRelief: { value: textures.relief }, uGround: { value: textures.ground },

@@ -51,8 +51,6 @@ export default async context => {
     gate: at(-790, 641, 1.8, -780, 672, 2.5), pool: at(-711, 727, 1.7, -690, 700, .2), poolNight: at(-709, 729, 1.7, -716, 700, 2, dark), terrace: at(-752, 727, 1.7, -770, 872, -2), rear: at(-748, 752, 1.7, -756, 720, 5), air: at(-850, 610, 62, -762, 712, 0), airNight: at(-860, 620, 55, -755, 716, 0, dark),
     street: at(494, 176, 1.7, 500, 90, 4), square: at(505, 262, 1.7, 548, 322, 6), ring: at(400, 74, 1.7, 326, 86, 5), junction: at(508, 238, 1.7, 470, 270, 5), park: at(516, 236, 1.7, 580, 180, 5), streetNight: at(494, 176, 1.7, 500, 90, 4, dark), townAir: at(330, 560, 130, 500, 250, 0), townNight: at(640, 480, 90, 500, 250, 0, dark), houses: at(318, 340, 1.7, 270, 300, 3),
     runway: at(28, 1520, 9, 420, 1520, 0), homeRunway: at(-1088, 872, 7, -800, 872, 0), apron: at(500, 1318, 3, 560, 1440, 0), runwayNight: at(0, 1520, 26, 420, 1520, 0, dark),
-    fuel: () => {}, summit: () => {}, jetty: () => {}, farm: () => {},
   }
-  Object.assign(shots, buildings.views?.(at) || {})
   return { shots, update(dt) { land.update(dt, focus, camera); buildings.update(dt, focus, camera); buildings.airports?.update(dt, focus, camera) } }
 }

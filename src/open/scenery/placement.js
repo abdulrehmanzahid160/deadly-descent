@@ -21,6 +21,8 @@ export function outerHeight(x, z) {
   const sides = smoothstep(1580, 2060, ax) * lerp(230, 60, south), north = smoothstep(-1640, -2060, z) * 300, bottom = smoothstep(1700, 2060, z) * 60
   h += Math.max(sides, north, bottom) * (.5 + ridged(x / 420 + 9, z / 420, 4) * .85)
   const out = Math.hypot(Math.max(0, ax - 2048), Math.max(0, az - 2048))
+  // The ridge under the pass runs off the north edge of the map and sinks into the ranges behind it.
+  h += smoothstep(-930, -1500, z) * Math.exp(-(((x + 270) / 760) ** 4)) * (188 + ridged(x / 330, z / 330, 4) * 34) * (1 - smoothstep(150, 1500, out))
   if (out <= 0) return h
   const r = Math.hypot(x, z), low = smoothstep(.1, .8, z / r) // The ranges are lower in the south, under the approach path.
   const wx = x + fbm(x / 900 + 5, z / 900, 2) * 420, wz = z + fbm(x / 900 - 8, z / 900 + 3, 2) * 420
@@ -63,6 +65,9 @@ export function createRules(map) {
   }
   return { slopeAt, pavedEdge, padEdge, onApproach, sightLine, junctionNear, inLake, isFree }
 }
+
+/** Out in the ranges woods and snow begin higher than on the map: metres to take off a height there. Same formula in shared.js. */
+export const rangeLift = (x, z) => smoothstep(2060, 3500, Math.max(Math.abs(x), Math.abs(z))) * 330
 
 /** Forest density 0..1 from position and ground height. */
 export function forestDensity(x, z, y, extra = 0) {

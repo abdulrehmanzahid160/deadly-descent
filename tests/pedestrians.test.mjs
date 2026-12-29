@@ -84,6 +84,7 @@ test('ten minutes of town life: both directions, varied pace, pauses, chats, cro
       Object.assign(spot, { x: p.x, y: p.y, z: p.z })
       assert.ok(!t.colliders.pushCircle(spot, .28), `in a wall, ${p.state}`)
       assert.ok(Math.hypot(p.x - t.player.x, p.z - t.player.z) > .6, 'walked into the player')
+      if (p.mate) assert.notEqual(p.mate.body.who, p.body.who, 'talking to their double')
       for (const q of t.people) if (q !== p) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > .5, `${p.state} and ${q.state} overlap`)
     }
   })
@@ -161,6 +162,6 @@ test('quality, reset, destroy and cost', () => {
   t.setQuality('low'); assert.equal(t.inTown().length, 6)
   t.setQuality('medium'); t.run(6); assert.equal(t.inTown().length, 10)
   t.reset(); assert.equal(t.people.length, 0)
-  t.run(6); assert.ok(t.log.made <= 16, 'bodies are reused')
+  t.run(6); assert.ok(t.log.made <= 20, 'bodies are reused')
   t.destroy(); assert.equal(t.people.length, 0); assert.equal(t.log.disposed, t.log.made)
 })

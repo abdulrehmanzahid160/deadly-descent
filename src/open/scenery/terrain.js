@@ -72,9 +72,9 @@ uniform highp sampler2D uHeights;
 float groundHeight(vec2 at) {
   vec2 g = clamp((at + 2048.) / 8., vec2(0.), vec2(511.999)), f = fract(g); ivec2 i = ivec2(g);
   float b = texelFetch(uHeights, i + ivec2(1, 0), 0).r, c = texelFetch(uHeights, i + ivec2(0, 1), 0).r;
-  if (f.x + f.y <= 1.) { float a = texelFetch(uHeights, i, 0).r; return a + (b - a) * f.x + (c - a) * f.y; }
-  float d = texelFetch(uHeights, i + ivec2(1), 0).r;
-  return d + (c - d) * (1. - f.x) + (b - d) * (1. - f.y);
+  bool first = f.x + f.y <= 1.; float a = texelFetch(uHeights, first ? i : i + ivec2(1), 0).r;
+  vec2 t = first ? f : 1. - f.yx;
+  return a + (b - a) * t.x + (c - a) * t.y;
 }`
 
 export function createTerrain({ map, rules, shared, forest }) {

@@ -4,7 +4,7 @@ import { P, DARK, STEEL, WARM, lit, glassMat, put } from './kit.js'
 
 /** Surface inside a lit room: dim by day, warm at night. */
 export const inside = (surface, color, glow = .6) => surface(color, { glow, mode: GLOW.interior })
-const CREAM = 0xe6dccb, OAK = 0xb98a5c, WALNUT = 0x6d4a30
+const OAK = 0xb98a5c, WALNUT = 0x6d4a30
 
 /** Floor-to-ceiling glazing in a wall frame. n: panes, rails: heights of cross bars. */
 export function glassWall(w, x0, x1, y0, y1, { n = Math.max(1, Math.round((x1 - x0) / 2.2)), rails = [], frame = DARK, t = .07, d = .14, z = 0, cover = .1, color = 0x6f8a92 } = {}) {
@@ -16,7 +16,7 @@ export function glassWall(w, x0, x1, y0, y1, { n = Math.max(1, Math.round((x1 - 
   })
 }
 /** Inside faces of a room; open: letters of the glazed sides to leave out (n s e w). */
-export function room(w, x0, z0, x1, z1, y0, y1, { open = 'n', floor = inside(P.deck, OAK, .6), wall = inside(P.plaster, CREAM, .7), back = wall, ceiling = inside(P.plaster, 0xf0e8da, .85), spots = true } = {}) {
+export function room(w, x0, z0, x1, z1, y0, y1, { open = 'n', floor = inside(P.deck, OAK, .6), wall = inside(P.plaster, 0xd8c8ae, .42), back = wall, ceiling = inside(P.plaster, 0xf0e8da, .85), spots = true } = {}) {
   w.noCast(() => {
     w.flat(floor, x0, z0, x1, z1, y0 + .01, { shade: .9 })
     if (ceiling) w.quad(ceiling, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1])

@@ -40,10 +40,10 @@ export function ringMark(w, x, z, r, width, y, m = paint(), seg = 40) {
 }
 /** Stroked runway digits in a 1 x 1 cell (y up). */
 const DIGITS = {
-  0: [[[.15, 1], [.85, 1]], [[.92, .93], [.92, .07]], [[.85, 0], [.15, 0]], [[.08, .07], [.08, .93]]],
-  2: [[[.08, .82], [.08, .93]], [[.08, 1], [.92, 1]], [[.92, .93], [.92, .6]], [[.92, .58], [.08, .1]], [[.0, 0], [1, 0]]],
-  7: [[[0, 1], [1, 1]], [[.95, .95], [.4, 0]]],
-  9: [[[.92, .9], [.92, .07]], [[.85, 1], [.15, 1]], [[.08, .93], [.08, .55]], [[.15, .47], [.85, .47]], [[.85, 0], [.12, 0]]],
+  0: [[[0, 1], [1, 1]], [[.875, 1], [.875, 0]], [[1, 0], [0, 0]], [[.125, 0], [.125, 1]]],
+  2: [[[.125, .78], [.125, 1]], [[0, 1], [1, 1]], [[.875, 1], [.875, .56]], [[.86, .6], [.14, .06]], [[0, 0], [1, 0]]],
+  7: [[[0, 1], [1, 1]], [[.87, 1], [.42, 0]]],
+  9: [[[.875, 1], [.875, 0]], [[1, 1], [0, 1]], [[.125, 1], [.125, .5]], [[0, .5], [.9, .5]], [[.9, 0], [.05, 0]]],
 }
 /** Digits flat on the ground, read when looking along -z of the current frame. x, z: their centre. */
 export function groundDigits(w, text, x, z, dw, dh, y, m = paint()) {
@@ -81,11 +81,11 @@ export function runway(w, { x, z, length, width, y, numbers = ['09', '27'], ligh
     // Rubber left by landing wheels.
     const rubber = P.flat(0x232426, { set: 'marks', rough: 1.5 })
     w.noCast(() => { for (const s of [-1, 1]) for (let k = 0; k < 7; k++) { const a = end + dir * (length * .11 + k * length * .028), b = a + dir * length * .09, zz = z + s * (2.4 + (k % 3) * .45); w.flat(rubber, Math.min(a, b), zz - .2, Math.max(a, b), zz + .2, up - .006) } })
-    for (let i = -5; i <= 5; i++) { const zz = z + i * (W - 1) / 5; w.noCast(() => w.block(P.flat(0x4c5256), end - dir * .8, y, zz, .22, .1, .22)); w.glow(end - dir * .8, y + .2, zz, 1.7, i % 2 ? 0x46ff7c : 0xff3b2e) }
+    for (let i = -5; i <= 5; i++) { const zz = z + i * (W - 1) / 5; w.noCast(() => w.block(P.flat(0x4c5256), end - dir * .8, y, zz, .22, .1, .22)); w.glow(end - dir * .8, y + .2, zz, 3, i % 2 ? 0x46ff7c : 0xff3b2e) }
   }
   for (let a = x0; a <= x1 + 1; a += lights) for (const s of [-1, 1]) {
     const zz = z + s * (W + .4), late = Math.min(a - x0, x1 - a) < length * .12
-    w.noCast(() => { w.block(P.flat(0xc9c4a8), a, y, zz, .16, .16, .16); w.block(lit(0xfff2d0, 6), a, y + .16, zz, .11, .09, .11) }); w.glow(a, y + .26, zz, 1.9, late ? 0xffc25a : 0xfff0cf)
+    w.noCast(() => { w.block(P.flat(0xc9c4a8), a, y, zz, .16, .16, .16); w.block(lit(0xfff2d0, 6), a, y + .16, zz, .11, .09, .11) }); w.glow(a, y + .26, zz, 3.2, late ? 0xffc25a : 0xfff0cf)
   }
 }
 /** Yellow taxi line through points [[x, z], ...] with rounded corners. */
@@ -99,4 +99,4 @@ export function taxiLine(w, points, y, r = 14, m = paint(0xe5b526)) {
   out.push(points.at(-1))
   for (let i = 1; i < out.length; i++) line(w, ...out[i - 1], ...out[i], .28, y + .013, m)
 }
-export function edgeLights(w, points, y, color = 0x4d7dff) { w.noCast(() => { for (const [x, z] of points) { w.block(IRON, x, y, z, .12, .22, .12); w.block(lit(color, 6), x, y + .22, z, .09, .08, .09); w.glow(x, y + .3, z, 1.1, color) } }) }
+export function edgeLights(w, points, y, color = 0x4d7dff) { w.noCast(() => { for (const [x, z] of points) { w.block(IRON, x, y, z, .12, .22, .12); w.block(lit(color, 6), x, y + .22, z, .09, .08, .09); w.glow(x, y + .3, z, 1.6, color) } }) }

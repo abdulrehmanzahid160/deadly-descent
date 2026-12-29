@@ -92,10 +92,10 @@ export function makeSurfaces() {
     concrete: (x, y) => { const s = slab(x, y), j = st(.8, 2.4, s.edge), k = 206 + (a(x, y) - .5) * 60 + (b(x, y) - .5) * 26 + (d(x, y) - .5) * 14; o.h = j * 5 + d(x, y) * .8 + b(x, y); grey(k * (.62 + .38 * j)); o.rough = .84 },
     paving: (x, y) => { const p = pave(x, y), e = st(.6, 3, p.edge), k = 196 + p.seed[0] * 32 + (b(x, y) - .5) * 28 + (d(x, y) - .5) * 20 + (a(x, y) - .5) * 26; o.h = e * 7 + d(x, y) * 1.4; grey(k * (.6 + .4 * e)); o.rough = .86 },
     asphalt: (x, y) => { const g = d(x, y), k = 196 + (g - .5) * 88 + (c(x, y) - .5) * 40 + (a(x, y) - .5) * 40; o.h = g * 5 + c(x, y) * 3; grey(k); o.rough = .9 - g * .08 },
-    setts: (x, y) => { const p = setts(x + (c(x, y) - .5) * 5, y + (c(x + 77, y) - .5) * 5), e = st(.6, 6, p.edge), k = 168 + p.seed[0] * 72 + (d(x, y) - .5) * 22 + (a(x, y) - .5) * 24; o.h = e * 11 + d(x, y); rgb(k * (.42 + .58 * e), k * (.42 + .57 * e), k * (.42 + .54 * e)); o.rough = .78 },
+    setts: (x, y) => { const p = setts(x + (c(x, y) - .5) * 5, y + (c(x + 77, y) - .5) * 5), e = st(.4, 4.5, p.edge), k = 186 + p.seed[0] * 46 + (d(x, y) - .5) * 20 + (a(x, y) - .5) * 26; o.h = e * 8 + d(x, y); rgb(k * (.62 + .38 * e), k * (.61 + .37 * e), k * (.59 + .36 * e)); o.rough = .78 },
     deck: (x, y) => { const p = deck(x, y), e = st(.8, 2.6, Math.min(p.v, p.h - p.v)), j = st(.3, 1.5, Math.min(p.u, p.w - p.u)), g = grain(x, y + p.seed[0] * 200), k = (.78 + p.seed[1] * .26 + (g - .5) * .45) * (.25 + .75 * e) * (.5 + .5 * j); o.h = e * 9 + g * 2.5; rgb(226, 206, 180, k); o.rough = .72 },
     grass: (x, y) => { const f = d(x, y) * .5 + c(x, y >> 1) * .5, k = .5 + f * .72 + (a(x, y) - .5) * .5; o.h = f * 12; rgb(98 + a(x, y) * 34, 122, 52, k); o.rough = 1 },
-    leaf: (x, y) => { const f = c(x, y) * .55 + b(x, y) * .45, k = .28 + st(.3, .74, f) * .95 + (d(x, y) - .5) * .3; o.h = f * 34 + d(x, y) * 4; rgb(214 + a(x, y) * 40, 236, 160, k); o.rough = .92 },
+    leaf: (x, y) => { const f = c(x, y) * .55 + b(x, y) * .45, k = .28 + st(.3, .74, f) * .95 + (d(x, y) - .5) * .3; o.h = f * 34 + d(x, y) * 4; rgb(214 + a(x, y) * 40, 226, 168, k); o.rough = .92 },
     corrugated: (x, y) => { const s = Math.sin(x / N * Math.PI * 2 * 12); o.h = s * 7; grey((214 + (a(x, y) - .5) * 34) * (.86 + s * .14) * (y % 256 < 3 ? .8 : 1)); o.rough = .52; o.metal = .25 },
     louvre: (x, y) => {
       // One shutter leaf: frame with sloping slats and a middle rail.
@@ -108,7 +108,7 @@ export function makeSurfaces() {
     gravel: (x, y) => { const f = c(x, y) * .6 + d(x, y) * .4; o.h = f * 16; rgb(206, 196, 180, .55 + f * .75); o.rough = .97 },
     flowers: (x, y) => { const f = c(x + 40, y), k = .3 + b(x, y) * .9; if (f > .56) { o.mask = 0; grey(250 * (.6 + f * .5)) } else { o.mask = 1; rgb(74, 104, 44, k) } o.h = f * 40; o.rough = .9 },
     metal: (x, y) => { grey(236 + (b(x >> 4, y) - .5) * 20); o.h = 0; o.rough = .32 + b(x >> 4, y) * .1; o.metal = .85 },
-    water: (x, y) => { const f = a(x, y) * .5 + b(x, y) * .5, w = 1 - Math.abs(b(x + a(x, y) * 90, y) - .5) * 9; o.h = f * 12; grey(196 + Math.max(0, w) * 58); o.rough = .1 },
+    water: (x, y) => { const f = a(x, y) * .5 + b(x, y) * .5, w = 1 - Math.abs(b(x + a(x, y) * 90, y) - .5) * 9; o.h = f * 12; grey(176 + Math.max(0, w) * 62); o.rough = .12 },
     fabric: (x, y) => { const w = ((x >> 1) + (y >> 1)) & 1; o.h = w * 2 + b(x, y) * 3; grey(214 + w * 16 + (b(x, y) - .5) * 30); o.rough = .97 },
   }
   const byte = v => v < 0 ? 0 : v > 255 ? 255 : v

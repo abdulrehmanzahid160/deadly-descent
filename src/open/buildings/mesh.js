@@ -50,7 +50,7 @@ const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
 
 /** Writes shapes through a transform stack. Local axes: x right, y up, z back (a building's front faces -z), like the car models. */
 export class Writer {
-  constructor(plan) { this.plan = plan; this.m = IDENTITY; this.yaw = 0; this.stack = []; this.zone = null; this.far = false; this.casts = true; this.flip = false }
+  constructor(plan) { this.plan = plan; this.m = IDENTITY; this.yaw = 0; this.stack = []; this.zone = null; this.far = false; this.casts = true }
   /** Start an object in the world. */
   at(zone, x, y, z, heading, fn) { const old = this.zone; this.zone = zone; this.in(x, y, z, heading, fn); this.zone = old }
   /** Nested frame. yaw turns clockwise seen from above (a heading), pitch lifts the front, roll drops the right side. */

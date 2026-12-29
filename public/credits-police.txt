@@ -1,0 +1,15 @@
+Deadly Descent - police car
+
+  Title:    2001 Crown Victoria Police Interceptor Game Prop
+  Author:   8sianDude (https://sketchfab.com/haoliu95)
+  Source:   https://sketchfab.com/3d-models/2001-crown-victoria-police-interceptor-game-prop-9f30d360cee343efb5a441978ddb57bd
+  Licence:  Creative Commons Attribution 4.0 International (CC BY 4.0) - http://creativecommons.org/licenses/by/4.0/
+            (as stated in the model's Sketchfab metadata and inside the file; checked on 29 December 2026)
+  File:     public/models/cars/police.glb
+
+  Changes: scaled to metres and turned to face -Z; parts merged into body, fittings, lenses and one shared wheel; triangle
+  count reduced; paint textures cleaned and redrawn; the original lettering, badge, number plates, maker's emblems and
+  model-name plate removed and replaced by a fictional livery ("POLICE", unit 27, a generic star, plate P-027); smaller
+  textures repacked into atlases, all as WebP; new materials, lamps, siren lights and glow; Draco compression.
+
+The livery is fictional. No real police department is shown, and the author of the model does not endorse this game.
