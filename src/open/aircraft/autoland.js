@@ -47,8 +47,7 @@ export function createAutoland({ map, occupied = () => false }) {
   const heliInput = { forward: 0, strafe: 0, turn: 0, lift: 0 }
   const candidates = RUNWAYS.flatMap(({ name, runway }) => [0, Math.PI].map(reverse => {
     const heading = wrapAngle(runway.heading + reverse), fx = Math.sin(heading), fz = -Math.cos(heading)
-    const x = runway.x - fx * (runway.length / 2 - 125), z = runway.z - fz * (runway.length / 2 - 125)
-    return { name, runway, heading, fx, fz, x, z, y: map.heightAt(x, z) }
+    return { name, runway, heading, fx, fz, x: 0, z: 0, y: 0 }
   }))
   let target, pad, path, index, retry, spec, only = null
   /** Where this aircraft can be put down: runways long enough for it, or every helipad. */
@@ -65,7 +64,11 @@ export function createAutoland({ map, occupied = () => false }) {
     target = null
     for (const runway of candidates) {
       if (only && runway.name !== only) continue
-      if (runway.runway.length < spec.minRunway) continue
+      const { length } = runway.runway
+      if (length < spec.minRunway) continue
+      // The aiming point: early on a runway that is only just long enough.
+      const back = length / 2 - (length < spec.minRunway * 1.1 ? 35 : 125)
+      runway.x = runway.runway.x - runway.fx * back; runway.z = runway.runway.z - runway.fz * back; runway.y = map.heightAt(runway.x, runway.z)
       const { x, y, z, fx, fz, heading } = runway
       for (const distance of [850, 1100, 650]) {
         const gate = { x: x - fx * distance, z: z - fz * distance, heading }
