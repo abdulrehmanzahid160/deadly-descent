@@ -61,7 +61,7 @@ export function ServiceActions({ onDesk, open }) {
     <div className="dd-services">
       {auto && <div className="dd-auto">
         <p>Driving you to {name}{distance && `, ${distance}`}</p>
-        {typeof game.autoDrive === 'function' && <button type="button" className={button} aria-keyshortcuts="T" onClick={() => game.autoDrive(null)}>Drive myself {cap('T')}</button>}
+        {typeof game.autoDrive === 'function' && <button type="button" className={button} aria-keyshortcuts="T" onClick={() => game.autoDrive(null)}>{escorted ? 'Stop here' : <>Drive myself {cap('T')}</>}</button>}
       </div>}
       {landing && <div className="dd-auto"><p>Landing at {landingName}{landingDistance && `, ${landingDistance}`}</p></div>}
       <div className="dd-service-buttons">
@@ -72,8 +72,8 @@ export function ServiceActions({ onDesk, open }) {
         {(canLand || landing) && <button type="button" className={button} aria-keyshortcuts="L" onClick={() => landing ? game.setAutoland(false) : onDesk()}>
           {landing ? 'Fly myself' : 'Land for me'} {cap('L')}
         </button>}
-        {!auto && canOpen && !canLand && <button type="button" className={button} aria-keyshortcuts="T" aria-haspopup="dialog" aria-expanded={open} onClick={onDesk}>
-            {canRide ? 'Take me there' : 'Your security'} {cap('T')}
+        {(!auto || escorted) && canOpen && !canLand && <button type="button" className={button} aria-keyshortcuts="T" aria-haspopup="dialog" aria-expanded={open} onClick={onDesk}>
+            {canRide ? auto ? 'Somewhere else' : 'Take me there' : 'Your security'} {cap('T')}
           </button>}
       </div>
     </div>

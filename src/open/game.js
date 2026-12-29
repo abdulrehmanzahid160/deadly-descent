@@ -29,6 +29,7 @@ import { createAudio } from './audio/index.js'
 import { createInput } from './input.js'
 import { createCameraRig, CAMERA_MODES } from './camera.js'
 import { createWalker } from './walker.js'
+import { createStaff } from './staff.js'
 
 const SAVE = 'deadly-descent-open-1'
 const TRAFFIC = { low: 14, medium: 22, high: 30 }
@@ -124,6 +125,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const wingmen = createWingmen({ scene, map, makeHeli: () => createHelicopter(quiet), makeJet: () => createJet('fighter', quiet) })
   const crowd = createPedestrians({ scene, map, colliders, library: people, sidewalks: [...(buildings.sidewalks || []), ...(airports.sidewalks || [])], quality: state.quality })
   const avatar = people.createPlayer(); scene.add(avatar.object)
+  const staff = createStaff({ scene, people })
   const walker = createWalker({ map, colliders })
   const rig = createCameraRig(camera, { map, colliders })
   // One beam that follows whichever vehicle is driven. It always exists, so materials never recompile when it turns on.
@@ -163,11 +165,15 @@ export async function createOpenWorld(canvas, callbacks) {
     avatar.update(action ? dt * 1.5 : dt) // Getting in and out is played a little faster than it was captured.
   }
   /** The driver stays visible at the wheel, except from inside the car. */
+  // With the motorcade on, the player is driven: a driver at the wheel, the secretary in front, the player in the back.
+  let limousine = null, hinted = -9
+  const riding = () => current?.kind === 'car' && escort.state.on
   function seatDriver(dt) {
     const camera_ = CAMERA_MODES.car[rig.modes.car % CAMERA_MODES.car.length]
     avatar.object.visible = current.kind === 'car' && camera_ !== 'cockpit' && camera_ !== 'hood'
     if (!avatar.object.visible) return
-    avatar.placeAtCar(current.model, 'drive', chair(current)); avatar.setMotion(0, { turning: (current.body.steerAngle || 0) * 2 }); avatar.update(dt)
+    avatar.passenger = riding()
+    avatar.placeAtCar(current.model, 'drive', avatar.passenger ? staff.seat(current) : chair(current)); avatar.setMotion(0, { turning: avatar.passenger ? 0 : (current.body.steerAngle || 0) * 2 }); avatar.update(dt)
   }
   const local = (body, x, z) => ({ x: body.x + Math.cos(body.heading) * x - Math.sin(body.heading) * z, z: body.z + Math.sin(body.heading) * x + Math.cos(body.heading) * z })
   function closest() {
@@ -190,12 +196,12 @@ export async function createOpenWorld(canvas, callbacks) {
     prompt = null; audio.unlock(); audio.play('door')
     const finish = once(() => {
       action = null; current = vehicle; state.mode = vehicle.kind; vehicle.awake = 2
-      if (vehicle.kind === 'car') { vehicle.body.engineOn = true; avatar.play('drive') } else avatar.stop()
+      if (vehicle.kind === 'car') { vehicle.body.engineOn = true; avatar.placeAtCar(vehicle.model, 'drive', chair(vehicle)); avatar.play('drive') } else avatar.stop()
       fitCamera(); rig.snap(vehicle.body.heading); input.clear(); audio.play('engineStart')
     })
     // The timer is a safety net: a clip that never finishes must not trap the player.
     action = { name: 'enter', left: 2.6, finish }
-    if (vehicle.kind !== 'car') { action.left = .45; syncAvatar(0); return }
+    if (vehicle.kind !== 'car' || escort.state.on) { action.left = .45; syncAvatar(0); return }
     pose(vehicle); avatar.placeAtCar(vehicle.model, 'enterCar', chair(vehicle)); avatar.play('enterCar', { onDone: finish })
   }
   function leave() {
@@ -204,7 +210,8 @@ export async function createOpenWorld(canvas, callbacks) {
     if (vehicle.kind === 'car' ? Math.abs(body.speed) > 2.5 : !(body.canExit || vehicle.wrecked)) { toast(vehicle.kind === 'car' ? 'Slow down to get out' : 'Land and stop to get out'); return }
     autoland.stop()
     const side = vehicle.door?.x ?? -1.4, along = vehicle.door?.z ?? 0
-    const spots = [[side, along], [-side, along], [side, body.hl + .8], [0, body.hl + 1], [0, -body.hl - 1]]
+    const rear = riding() ? staff.eye(vehicle).z : 0 // From the back seat one gets out at the back door.
+    const spots = rear ? [[-side, rear], [side, rear], [0, -body.hl - 1]] : [[side, along], [-side, along], [side, body.hl + .8], [0, body.hl + 1], [0, -body.hl - 1]]
     const free = spots.find(([x, z]) => {
       const p = local(body, x, z), probe = { x: p.x, y: body.y + .1, z: p.z }
       return !colliders.pushCircle(probe, .36) && Math.abs(map.heightAt(p.x, p.z) - body.y) < 2.5
@@ -214,7 +221,8 @@ export async function createOpenWorld(canvas, callbacks) {
     audio.play('door'); vehicle.awake = 3
     standAt(p.x, p.z, body.heading, body.y + .3); rig.snap(body.heading)
     current = null; state.mode = 'foot'; input.clear()
-    if (vehicle.kind !== 'car' || free !== spots[0]) { avatar.stop(); return }
+    avatar.passenger = false
+    if (vehicle.kind !== 'car' || rear || free !== spots[0]) { avatar.stop(); return }
     const finish = once(() => { action = null; walker.place(avatar.object.position.x, avatar.object.position.z, body.heading - Math.PI / 2, body.y + .3) })
     action = { name: 'leave', left: 2.4, finish }
     pose(vehicle); avatar.placeAtCar(vehicle.model, 'exitCar', chair(vehicle)); avatar.play('exitCar', { onDone: finish })
@@ -230,25 +238,49 @@ export async function createOpenWorld(canvas, callbacks) {
   const escorted = () => current && current.kind !== 'car' ? wingmen.state.on : escort.state.on
   /** The motorcade on the road, two helicopters or four jets in the air. Always the player's choice. */
   function setEscort(on) {
-    if (!on) { if (escorted()) toast('Escort dismissed'); escort.stop(); wingmen.stop(); return }
+    if (!on) {
+      const drove = riding(); if (escorted()) toast(drove ? 'Motorcade dismissed. You have the wheel' : 'Escort dismissed')
+      if (drove && autopilot.state.on) { autopilot.stop('player'); escort.setRoute(null) }
+      escort.stop(); wingmen.stop(); return
+    }
     if (state.phase !== 'playing' || !current || action || state.busy || escorted()) return
     if (current.kind !== 'car') { wingmen.start(current.kind, player); toast(current.kind === 'heli' ? 'Two helicopters are joining you' : 'Four fighter jets are joining you'); return }
     if (police.state.status !== 'clear') { toast('Lose the police first'); return }
     if (!desk.suvs && !desk.police) { toast('Choose at least one escort car first'); return }
-    toast(escort.start(player, desk) === false ? 'No road close enough for the escort' : 'Your motorcade is ready')
+    if (escort.start(player, desk) === false) { toast('No road close enough for the escort'); return }
+    if (autopilot.state.on) { toast('Your driver takes over'); return }
+    toast('Your driver is ready. Where to?'); callbacks.onEvent?.({ type: 'desk' })
   }
   /** The chauffeur: a place id or a point to be driven to, null to take the wheel again. */
   function autoDrive(target) {
-    if (!target) { if (autopilot.state.on) toast('You have the wheel'); autopilot.stop('player'); escort.setRoute(null); return }
+    if (!target) { if (autopilot.state.on) toast(escort.state.on ? 'Your driver is stopping' : 'You have the wheel'); autopilot.stop('player'); escort.setRoute(null); return }
     if (current?.kind !== 'car' || action || state.busy) { toast('Get in one of your cars first'); return }
     if (autopilot.start(current.body, target) === false) { toast('There is no road to that place'); return }
     escort.setRoute(autopilot.route); toast(`Driving you to ${autopilot.state.name}`)
   }
   const STEERING = ['forward', 'back', 'left', 'right', 'arrowUp', 'arrowDown', 'arrowLeft', 'arrowRight', 'space']
+  const road = []
+  /** The escort in front keeps its distance by itself. The driver only brakes for one that gets really close, or the convoy crawls. */
+  function clearOfEscort(body) {
+    road.length = 0
+    const fx = Math.sin(body.heading), fz = -Math.cos(body.heading)
+    for (const o of traffic.bodies) {
+      if (o.kind === 'escort') {
+        const closing = Math.max(0, body.speed - (o.vx * fx + o.vz * fz))
+        if (Math.hypot(o.x - body.x, o.z - body.z) > body.hl + o.hl + 2 + closing * .4 + closing * closing / 11) continue
+      }
+      road.push(o)
+    }
+    return road
+  }
   function drive(dt, body) {
-    if (autopilot.state.on && STEERING.some(name => input.held[name])) autoDrive(null)
+    const steering = STEERING.some(name => input.held[name])
+    if (riding()) {
+      if (steering && state.elapsed - hinted > 7) { hinted = state.elapsed; toast('Your driver has the wheel. T: choose a place, G: drive yourself') }
+      if (!autopilot.state.on) return { throttle: 0, brake: Math.abs(body.speed) > .4 ? .55 : 0, steer: 0, handbrake: Math.abs(body.speed) < 1, boost: false }
+    } else if (autopilot.state.on && steering) autoDrive(null)
     if (!autopilot.state.on) return input.car()
-    const controls = autopilot.controls(dt, body, traffic.bodies, { escorted: escort.state.on })
+    const controls = autopilot.controls(dt, body, clearOfEscort(body), { escorted: escort.state.on })
     if (autopilot.state.arrived) { toast(`You have arrived: ${autopilot.state.name}`); autopilot.stop('arrived'); escort.setRoute(null) }
     return controls
   }
@@ -360,6 +392,8 @@ export async function createOpenWorld(canvas, callbacks) {
     refreshPlayer()
     traffic.update(dt, player, scenery.night)
     if (!frozen) police.update(dt, player, scenery.night)
+    if (current?.kind === 'car') limousine = current
+    staff.update(dt, escort.state.on ? limousine : null, CAMERA_MODES.car[rig.modes.car % CAMERA_MODES.car.length] === 'cockpit' && riding())
     escort.update(dt, player, scenery.night); wingmen.update(dt, player, scenery.night); guards.update(dt, player, scenery.night)
     around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const list of [police.units, escort.units]) for (const unit of list) around.push(unit)
     crowd.update(dt, player, camera, around)
@@ -405,7 +439,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (state.phase === 'ready') rig.title(dt, { x: HOUSE.garage.x, y: map.pads.house.y, z: HOUSE.garage.z - 3 })
     else if (playing) {
       const body = current ? current.body : walker
-      Object.assign(view, { mode: state.mode, x: body.x, y: body.y, z: body.z, heading: body.heading, pitch: body.pitch || 0, roll: body.roll || 0, vx: body.vx, vz: body.vz, speed: body.speed ?? player.speed, model: current?.model, seat: current?.seat, cabin: current?.body.cabin || null, hint: current?.body.camera || null, length: current ? body.hl * 2 : 0, boost: current?.kind === 'car' && input.held.shift && body.boost > .02 })
+      Object.assign(view, { mode: state.mode, x: body.x, y: body.y, z: body.z, heading: body.heading, pitch: body.pitch || 0, roll: body.roll || 0, vx: body.vx, vz: body.vz, speed: body.speed ?? player.speed, model: current?.model, seat: riding() ? staff.eye(current) : current?.seat, cabin: current?.body.cabin || null, hint: current?.body.camera || null, length: current ? body.hl * 2 : 0, boost: current?.kind === 'car' && input.held.shift && body.boost > .02 })
       rig.update(dt, view, input.look)
     }
     const night = scenery.night, focus = state.phase === 'ready' ? HOUSE.spawn : player
@@ -505,7 +539,7 @@ export async function createOpenWorld(canvas, callbacks) {
     destroy() {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
-      crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
       composer.dispose(); target.dispose(); renderer.dispose()
     },
   }

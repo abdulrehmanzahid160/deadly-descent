@@ -27,6 +27,8 @@ const CLIP_HIP = { m: .895, f: .923 } // hip height of the captured man / woman,
 export const CAR_STANCE = 1.2
 export const DEFAULT_SEAT = { x: -.37, z: -.04, hip: .355 }
 
+// Arms at rest, for people who sit in a car without driving it. Set this.passenger to use them during 'drive'.
+const REST = new Map()
 let cache = null
 export function loadPeople() {
   cache ??= build().catch(error => { cache = null; throw error })
@@ -40,6 +42,7 @@ async function build() {
     load('clips'), load('player'), load('officer').catch(() => null), ...CIVILIANS.map(load),
   ])
   const shared = { clips: new Map(clipFile.animations.map(clip => [clip.name, clip])), meta: clipFile.scene.userData.clips }
+  for (const track of shared.clips.get('idle')?.tracks || []) if (/_[LR]_(UpperArm|Forearm|Hand|Finger\d*)\.quaternion$/.test(track.name)) REST.set(track.name.split('.')[0], new THREE.Quaternion().fromArray(track.values))
   const types = [player, officer, ...civilians].filter(Boolean)
   types.forEach(prepare)
   const live = new Set()
@@ -207,7 +210,12 @@ class Avatar {
     this.#locomotion(dt, free)
     // The mixer only writes values that changed, so take last frame's head turn off first.
     this.neck.quaternion.copy(this.neckPose); this.head.quaternion.copy(this.headPose)
+    if (this.arms) for (const arm of this.arms) arm.bone.quaternion.copy(arm.pose)
     this.mixer.update(dt)
+    if (this.passenger && this.current?.name === 'drive') {
+      this.arms ??= [...REST].map(([name, rest]) => ({ bone: this.object.getObjectByName(name), rest, pose: new THREE.Quaternion() })).filter(arm => arm.bone)
+      for (const arm of this.arms) { arm.pose.copy(arm.bone.quaternion); arm.bone.quaternion.copy(arm.rest) }
+    } else this.arms = null
     this.neckPose.copy(this.neck.quaternion); this.headPose.copy(this.head.quaternion)
     this.#details(dt, free)
   }

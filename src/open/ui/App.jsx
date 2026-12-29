@@ -127,7 +127,7 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
   const openDesk = () => {
     if (phase !== 'playing' || deskOpen) return
     const { mode, escort, desk, auto, landing } = hud.get()
-    if (mode === 'car' && auto?.on) { game.autoDrive?.(null); return }
+    if (mode === 'car' && auto?.on && !escort?.on) { game.autoDrive?.(null); return }
     const canRide = mode === 'car' && (escort || desk || auto) && game.getPlaces && game.autoDrive
     const canAdjust = (mode === 'car' || mode === 'foot') && desk && game.setDesk
     if (!landing?.can && !canRide && !canAdjust) return
