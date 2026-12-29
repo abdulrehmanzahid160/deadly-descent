@@ -18,7 +18,6 @@ function wildHeight(x, z) {
   const along = Math.exp(-(((x + 270) / 760) ** 4))
   const climb = smoothstep(-930, -1500, z) * along
   h += climb * (205 + ridged(x / 330, z / 330, 4) * 34 - 17)
-  h += 2 * Math.exp(-(((x + 760) ** 2 + (z - 590) ** 2) / 150 ** 2))
   // Mountains close the valley in. They stay low in the south for the runway approaches.
   const south = smoothstep(700, 1200, z)
   const sides = smoothstep(1580, 2060, Math.abs(x)) * lerp(230, 60, south)
@@ -85,7 +84,7 @@ function sampleRoad(def) {
 
 export function createWorldMap() {
   const n = MAP_SIZE / MAP_CELL, side = n + 1
-  const pads = Object.fromEntries(PADS.map(pad => [pad.id, { ...pad, y: wildHeight(pad.x, pad.z) }]))
+  const pads = Object.fromEntries(PADS.map(pad => [pad.id, { ...pad, y: pad.y ?? wildHeight(pad.x, pad.z) }]))
   const padList = Object.values(pads)
   const areas = AREAS.map(area => ({ ...area, y: pads[area.pad].y + AREA_LIFT }))
   const natural = (x, z) => {
@@ -203,7 +202,7 @@ export function createWorldMap() {
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v)
   }
   const areaAt = (x, z) => {
-    if (z < 540 || (z > 620 && z < 1280)) return null
+    if (z < 640 || (z > 890 && z < 1280)) return null
     for (const area of areas) if (Math.abs(x - area.x) <= area.hx && Math.abs(z - area.z) <= area.hz) return area
     return null
   }
@@ -259,8 +258,9 @@ export function createWorldMap() {
   const speedLimitAt = (x, z) => { const r = quickRoad(x, z); return r && r.dist < r.road.halfWidth + 1 ? r.road.limit : null }
   function placeName(x, z) {
     if (padDistance(pads.house, x, z) < 30) return 'Home'
+    if (padDistance(pads.strip, x, z) < 30) return 'Home Airfield'
     if (padDistance(pads.town, x, z) < 40) return 'Marlow Town'
-    if (padDistance(pads.airport, x, z) < 30) return 'Valley Airfield'
+    if (padDistance(pads.airport, x, z) < 30) return 'Valley International'
     const r = nearestRoad(x, z, 24)
     if (r) return r.road.name
     if (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.25) return 'Mirror Lake'

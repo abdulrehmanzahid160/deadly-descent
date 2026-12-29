@@ -17,5 +17,5 @@ export default async ({ THREE, scene, camera }) => {
   for (const a of map.areas) { const m = new THREE.Mesh(new THREE.BoxGeometry(a.hx * 2, .4, a.hz * 2), new THREE.MeshBasicMaterial({ color: 0xcccccc })); m.position.set(a.x, a.y, a.z); scene.add(m) }
   const water = new THREE.Mesh(new THREE.PlaneGeometry(1000, 640).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2f6f8f })); water.position.set(map.lake.x, map.lake.y, map.lake.z); scene.add(water)
   const view = (p, t) => () => { camera.position.set(...p); camera.lookAt(...t) }
-  return { shots: { top: view([0, 5000, 1], [0, 0, 0]), pass: view([-200, 420, -500], [-250, 100, -1350]), home: view([-760, 130, 800], [-600, 20, 200]) } }
+  return { shots: { top: view([0, 5000, 1], [0, 0, 0]), pass: view([-200, 420, -500], [-250, 100, -1350]), home: view([-1000, 200, 380], [-770, 90, 720]), homeback: view([-300, 220, 1150], [-760, 90, 780]) } }
 }

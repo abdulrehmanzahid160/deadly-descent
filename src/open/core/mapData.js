@@ -8,9 +8,12 @@ export const DRIVE_SIDE = 'right'
 
 export const LAKE = { x: -400, z: 30, rx: 330, rz: 185, y: 16 }
 
-// Flattened ground. y is filled in from the natural terrain when the map is built.
+// Flattened ground. Without a y, the height comes from the natural terrain when the map is built.
+// The estate (mansion in front, private airfield behind it) is a hilltop above the lake.
+const HILL = 106
 export const PADS = [
-  { id: 'house', x: -760, z: 590, hx: 46, hz: 36, blend: 42 },
+  { id: 'house', x: -760, z: 700, hx: 78, hz: 44, blend: 190, y: HILL },
+  { id: 'strip', x: -730, z: 828, hx: 370, hz: 84, blend: 190, y: HILL },
   { id: 'town', x: 500, z: 250, hx: 265, hz: 265, blend: 95 },
   { id: 'airport', x: 600, z: 1440, hx: 660, hz: 150, blend: 80 },
 ]
@@ -18,9 +21,14 @@ export const PADS = [
 // Paved areas that are not roads. Drivable, drawn as slabs AREA_LIFT above their pad.
 export const AREA_LIFT = .06
 export const AREAS = [
-  { id: 'forecourt', pad: 'house', x: -778, z: 574, hx: 22, hz: 20, surface: 'paving' },
-  { id: 'garage-floor', pad: 'house', x: -784, z: 598, hx: 9.6, hz: 4.4, surface: 'concrete' },
-  { id: 'house-helipad', pad: 'house', x: -732, z: 572, hx: 10, hz: 10, surface: 'concrete' },
+  { id: 'forecourt', pad: 'house', x: -784, z: 680, hx: 40, hz: 22, surface: 'paving' },
+  { id: 'garage-apron', pad: 'house', x: -808, z: 706.8, hx: 10.5, hz: 5, surface: 'paving' },
+  { id: 'garage-floor', pad: 'house', x: -808, z: 716, hx: 9.6, hz: 4.4, surface: 'concrete' },
+  { id: 'house-helipad', pad: 'house', x: -704, z: 676, hx: 10, hz: 10, surface: 'concrete' },
+  { id: 'estate-lane', pad: 'house', x: -828, z: 722, hx: 5, hz: 37, surface: 'paving' },
+  { id: 'home-apron', pad: 'strip', x: -790, z: 786, hx: 60, hz: 28, surface: 'concrete' },
+  { id: 'home-taxiway', pad: 'strip', x: -790, z: 836.5, hx: 8, hz: 23, surface: 'asphalt' },
+  { id: 'home-runway', pad: 'strip', x: -730, z: 872, hx: 345, hz: 13, surface: 'asphalt' },
   { id: 'runway', pad: 'airport', x: 600, z: 1520, hx: 560, hz: 22, surface: 'asphalt' },
   { id: 'taxiway', pad: 'airport', x: 600, z: 1452, hx: 380, hz: 9, surface: 'asphalt' },
   { id: 'taxi-west', pad: 'airport', x: 240, z: 1479, hx: 10, hz: 20, surface: 'asphalt' },
@@ -30,18 +38,28 @@ export const AREAS = [
   { id: 'airport-gate', pad: 'airport', x: 500, z: 1310, hx: 28, hz: 21, surface: 'asphalt' },
 ]
 
-// The start of the game. The house faces north, over the lake.
+// The start of the game. The mansion faces north over the lake; the private airfield is behind it, to the south.
 export const HOUSE = {
   name: 'Home',
-  spawn: { x: -784, z: 583, heading: Math.PI },
-  garage: { x: -784, z: 598, hx: 9.6, hz: 4.4, height: 3.6, opensToward: 0 },
-  building: { x: -751, z: 603, hx: 13, hz: 7.5 },
-  carSlots: [-791, -786.35, -781.65, -777].map(x => ({ x, z: 597.6, heading: 0 })),
-  helipad: { x: -732, z: 572, r: 9, heading: 0 },
+  spawn: { x: -808, z: 700.5, heading: Math.PI },
+  garage: { x: -808, z: 716, hx: 9.6, hz: 4.4, height: 3.6, opensToward: 0 },
+  building: { x: -750, z: 714, hx: 32, hz: 11 },
+  pool: { x: -700, z: 712, hx: 13, hz: 18 }, // Terrace with the pool, east of the mansion.
+  carSlots: [-815, -810.35, -805.65, -801].map(x => ({ x, z: 715.6, heading: 0 })),
+  helipad: { x: -704, z: 676, r: 9, heading: 0 },
 }
 
+export const HOME_AIRFIELD = {
+  name: 'Home Airfield',
+  runway: { x: -730, z: 872, length: 690, width: 26, heading: Math.PI / 2 },
+  hangar: { x: -712, z: 784, hx: 17, hz: 15, opensToward: -Math.PI / 2 },
+  planeSlot: { x: -775, z: 784, heading: Math.PI },
+  // The estate lane (x = -833..-823) leads from the forecourt past the garage to the apron.
+}
+
+// The commercial airport.
 export const AIRPORT = {
-  name: 'Valley Airfield',
+  name: 'Valley International',
   runway: { x: 600, z: 1520, length: 1120, width: 44, heading: Math.PI / 2 },
   terminal: { x: 612, z: 1311, hx: 72, hz: 15 },
   tower: { x: 730, z: 1316, r: 7, height: 34 },
@@ -52,9 +70,10 @@ export const AIRPORT = {
 }
 
 export const PLACES = [
-  { id: 'home', name: 'Home', x: -778, z: 574, icon: 'home' },
+  { id: 'home', name: 'Home', x: -784, z: 690, icon: 'home' },
+  { id: 'home-airfield', name: 'Home Airfield', x: -730, z: 850, icon: 'airport' },
   { id: 'town', name: 'Marlow Town', x: 500, z: 250, icon: 'town' },
-  { id: 'airport', name: 'Valley Airfield', x: 540, z: 1370, icon: 'airport' },
+  { id: 'airport', name: 'Valley International', x: 540, z: 1370, icon: 'airport' },
   { id: 'summit', name: 'Col de la Mort', x: -180, z: -1520, icon: 'summit' },
   { id: 'lake', name: 'Mirror Lake', x: -400, z: 30, icon: 'lake' },
 ]
@@ -79,7 +98,7 @@ export const ROADS = [
     points: [[320, 70], [680, 70], [680, 430], [320, 430]],
   },
   {
-    id: 'airport-road', name: 'Airfield Road', type: 'street', lanes: 1, laneWidth: 3.8, median: 0, shoulder: 1, limit: 50, grade: .08, startOn: 'highway', follow: .004,
+    id: 'airport-road', name: 'Airport Road', type: 'street', lanes: 1, laneWidth: 3.8, median: 0, shoulder: 1, limit: 50, grade: .08, startOn: 'highway', follow: .004,
     points: [[500, 1130], [500, 1200], [500, 1250], [500, 1292]],
   },
   {
@@ -87,7 +106,7 @@ export const ROADS = [
     points: [[-600, -880], [-640, -960], [-780, -1010], [-900, -1055], [-935, -1115], [-870, -1160], [-650, -1165], [-480, -1185], [-430, -1240], [-495, -1292], [-700, -1295], [-850, -1312], [-892, -1370], [-825, -1422], [-600, -1435], [-380, -1462], [-180, -1520], [60, -1530], [255, -1475], [325, -1395], [250, -1325], [60, -1300], [-55, -1240], [-20, -1172], [160, -1150], [375, -1140], [490, -1065], [470, -960], [380, -880], [355, -768]],
   },
   {
-    id: 'driveway', name: 'Home Drive', type: 'drive', lanes: 1, laneWidth: 2.8, median: 0, shoulder: .2, limit: 30, grade: .13, startOn: 'valley-road', follow: .006, traffic: false,
-    points: [[-764, 424], [-768, 470], [-778, 515], [-778, 557]],
+    id: 'driveway', name: 'Home Drive', type: 'drive', lanes: 1, laneWidth: 2.8, median: 0, shoulder: .2, limit: 30, grade: .115, startOn: 'valley-road', follow: .004, traffic: false,
+    points: [[-560, 428], [-600, 474], [-700, 500], [-840, 512], [-935, 535], [-968, 575], [-930, 612], [-850, 612], [-800, 622], [-784, 660]],
   },
 ]

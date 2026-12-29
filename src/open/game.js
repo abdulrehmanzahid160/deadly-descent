@@ -7,7 +7,7 @@ import { createWorldMap } from './core/worldMap.js'
 import { createColliders } from './core/colliders.js'
 import { bodyOverlap, resolveContact } from './core/dynamics.js'
 import { clamp, wrapAngle } from './core/noise.js'
-import { HOUSE, AIRPORT } from './core/mapData.js'
+import { HOUSE, HOME_AIRFIELD, AIRPORT } from './core/mapData.js'
 import { createScenery } from './scenery/index.js'
 import { createBuildings } from './buildings/index.js'
 import { createCar, TUNINGS } from './cars/drive.js'
@@ -61,11 +61,11 @@ export async function createOpenWorld(canvas, callbacks) {
   report(.4, 'Rolling out the cars'); await breathe()
   let done = 0
   const step = (promise, label) => promise.then(value => { report(.4 + .5 * ++done / 9, label); return value })
-  const [carGroups, policeModel, trafficModels, people, helicopters, plane] = await Promise.all([
+  const [carGroups, policeModel, trafficModels, people, helicopters, planes] = await Promise.all([
     Promise.all(CAR_MODELS.map(item => step(loadCarModel(item.id), item.name))),
     step(loadPoliceModel(), 'Briefing the police'), step(loadTrafficModels(), 'Filling the roads'), step(loadPeople(), 'Waking the town'),
     step(Promise.all([createHelicopter({ map, colliders, emit }), createHelicopter({ map, colliders, emit })]), 'Fuelling the helicopters'),
-    step(createPlane({ map, colliders, emit }), 'Preparing the runway'),
+    step(Promise.all([createPlane({ map, colliders, emit }), createPlane({ map, colliders, emit })]), 'Preparing the runway'),
   ])
   report(.93, 'Opening the garage'); await breathe()
 
@@ -80,8 +80,9 @@ export async function createOpenWorld(canvas, callbacks) {
   })
   const addAircraft = (id, name, body, slot) => { scene.add(body.model); vehicles.push({ id, name, kind: body.kind, type: body.kind, body, model: body.model, slot, door: body.door, seat: body.seat }) }
   addAircraft('heli-home', 'Helicopter', helicopters[0], HOUSE.helipad)
-  addAircraft('heli-airport', 'Airfield helicopter', helicopters[1], AIRPORT.helicopterSlot)
-  addAircraft('plane', 'Light aircraft', plane, AIRPORT.planeSlot)
+  addAircraft('plane-home', 'Private plane', planes[0], HOME_AIRFIELD.planeSlot)
+  addAircraft('heli-airport', 'Airport helicopter', helicopters[1], AIRPORT.helicopterSlot)
+  addAircraft('plane-airport', 'Airport plane', planes[1], AIRPORT.planeSlot)
   const pose = vehicle => vehicle.kind === 'car' ? vehicle.body.applyTo(vehicle.model) : vehicle.body.applyToModel()
   function park(vehicle) { vehicle.body.place(vehicle.slot.x, vehicle.slot.z, vehicle.slot.heading); vehicle.body.repair(); vehicle.awake = 1.5; vehicle.wrecked = 0; pose(vehicle) }
 
