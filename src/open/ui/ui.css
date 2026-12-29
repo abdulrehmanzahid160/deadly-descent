@@ -460,3 +460,10 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-attack { position: absolute; z-index: 2; top: calc(var(--edge) + 8.5em); left: 50%; translate: -50% 0; display: flex; gap: .8em; align-items: baseline; max-width: 94%; padding: .5em 1em; background: rgba(150, 24, 16, .88); } .dd-attack b { white-space: nowrap; } .dd-attack.is-small { padding: .35em .9em; } .dd-attack strong { font-size: 1.9em; line-height: 1; } .dd-attack span { font-variant-numeric: tabular-nums; }
 @media (max-width: 640px), (max-aspect-ratio: 4/5) { .dd-command { left: var(--edge); width: auto; top: 34%; } }
 @media (prefers-reduced-motion: reduce) { .dd-cover, .dd-keys i { transition: none; } }
+/* Air battle */
+.dd-battle, .dd-battle-start { position: absolute; left: 50%; bottom: 9vh; translate: -50% 0; } .dd-battle { display: grid; justify-items: center; gap: .5em; font-weight: 600; }
+.dd-battle p { display: flex; align-items: center; gap: .5em; padding: .35em .8em; background: var(--glass); } .dd-battle > p:first-child b { color: #ff8a80; font-size: 1.25em; }
+.dd-ammo { display: inline-flex; gap: .22em; margin-left: .7em; } .dd-ammo i { width: .34em; height: 1.05em; background: rgba(243, 245, 238, .22); } .dd-ammo i.is-on { background: var(--acid); }
+.dd-battle .dd-battle-note { order: -1; font-size: 1.35em; } .dd-battle .is-hot { color: var(--ink); background: var(--acid); } .dd-battle .is-hot kbd { color: var(--ink); border-color: var(--ink); } .dd-battle .is-red { color: #fff; background: #c9281e; }
+.dd .dd-battle-start { padding: .5em .8em; background: var(--glass); } .dd-battle-keys { display: flex; gap: .8em; pointer-events: auto; } .dd .dd-battle-start { pointer-events: auto; }
+.is-touch .dd-battle, .is-touch .dd-battle-start { bottom: auto; top: 6.5em; }

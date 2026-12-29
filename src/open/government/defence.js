@@ -50,12 +50,12 @@ export function createDefence({ country, tell = () => {}, random = Math.random, 
     state.result = lines; state.phase = 'over'; end = 0; tell(state.drill ? 'drill over' : 'over', { down, hits: hits.length, cost, mood })
   }
   /** manual: the player sits at the defence desk and fires alone. free: nothing else is going on that an attack would cut into. */
-  function update(dt, { manual = false, free = true } = {}) {
+  function update(dt, { manual = false, free = true, threat = 1 } = {}) {
     calm = Math.max(0, calm - dt); if (revenge > 0) revenge -= dt
     if (!active()) {
       if (state.phase === 'over' && (end += dt) > 30) clear()
-      if (free && revenge < 0) { revenge = 0; begin(); return }
-      if ((look -= dt) <= 0) { look = 20; const { tension } = country.state; if (free && !calm && tension >= 25 && random() < .004 + Math.max(0, tension - 30) * .0022) begin() }
+      if (free && revenge < 0 && threat) { revenge = 0; begin(); return }
+      if ((look -= dt) <= 0) { look = 20; const { tension } = country.state; if (free && threat && !calm && (tension >= 25 || threat > 1) && random() < (.004 + Math.max(0, tension - 30) * .0022) * threat) begin() }
       return
     }
     state.t += dt
@@ -91,6 +91,8 @@ export function createDefence({ country, tell = () => {}, random = Math.random, 
  * Now and then a single missile comes out of nowhere, at any city. Its sirens ring, and its own battery destroys the missile.
  * places: BATTERIES. tell(kind, detail): 'siren', 'launched', 'fired', 'down', 'clear'.
  */
+/** How often Korvath does something, for the setting Peace, Normal or War: 0 is never. */
+export const THREAT = { peace: 0, normal: 1, war: 3 }
 export function createSurprise({ places, tell = () => {}, random = Math.random }) {
   const state = { phase: 'quiet', place: null, t: 0, tracks: [] }, SIREN = 9, FLIGHT = 15
   let wait = 70 + random() * 80, serial = 0
@@ -102,8 +104,8 @@ export function createSurprise({ places, tell = () => {}, random = Math.random }
     state.tracks = Array.from({ length: random() < .35 ? 2 : 1 }, (_, i) => ({ id: ++serial, worth: 1, start: i * 2.2, flight: FLIGHT, u: 0, status: 'waiting', shot: 0, ended: 0 })); state.phase = 'siren'; state.t = 0; tell('siren', state.place)
     return true
   }
-  function update(dt, { near = null, free = true } = {}) {
-    if (state.phase === 'quiet') { if (free && (wait -= dt) <= 0) { wait = 170 + random() * 260; begin(near) } return }
+  function update(dt, { near = null, free = true, threat = 1 } = {}) {
+    if (state.phase === 'quiet') { if (free && threat && (wait -= dt * threat) <= 0) { wait = 170 + random() * 260; begin(near) } return }
     state.t += dt
     if (state.phase === 'siren') { if (state.t < SIREN) return; state.phase = 'flying'; state.t = 0; tell('launched', state.place) }
     for (const track of state.tracks) {

@@ -36,9 +36,10 @@ function Garage({ settings, onPaint }) {
   )
 }
 
+const THREATS = [['peace', 'Peace', 'Nobody attacks'], ['normal', 'Normal', 'A surprise now and then'], ['war', 'War', 'Constant attacks']]
 function Settings({ settings, onChange }) {
   const { game } = useGame()
-  const quality = useHud(hud => hud.quality) || settings.quality || 'medium', fps = useHud(hud => Math.round((hud.fps || 0) / 5) * 5), live = useHud(hud => hud.time)
+  const quality = useHud(hud => hud.quality) || settings.quality || 'medium', fps = useHud(hud => Math.round((hud.fps || 0) / 5) * 5), live = useHud(hud => hud.time), threat = useHud(hud => hud.threat || '')
   const [hours, setHours] = useState(() => parseClock(live) ?? 12), [full, setFull] = useState(() => !!document.fullscreenElement)
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement)
@@ -56,6 +57,12 @@ function Settings({ settings, onChange }) {
           {QUALITY.map(([id, name, note]) => <button key={id} aria-pressed={quality === id} onClick={() => onChange({ quality: id })}><b>{name}</b><small>{note}</small></button>)}
         </div>
       </section>
+      {threat && <section>
+        <h3>Korvath</h3>
+        <div className="dd-choices" role="group" aria-label="Korvath">
+          {THREATS.map(([id, name, note]) => <button key={id} aria-pressed={threat === id} onClick={() => onChange({ threat: id })}><b>{name}</b><small>{note}</small></button>)}
+        </div>
+      </section>}
       <section>
         <h3><label htmlFor="dd-time">Time of day</label><small>{formatClock(hours)}, {dayPart(hours).toLowerCase()}</small></h3>
         <input id="dd-time" className="dd-range is-sky" type="range" min="0" max="23.75" step=".25" value={hours} aria-valuetext={formatClock(hours)} onChange={event => time(+event.target.value)} style={{ '--v': hours / 23.75 * 100 }} />

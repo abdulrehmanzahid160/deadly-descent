@@ -5,7 +5,7 @@ import { BATTERIES, CAPITAL, TOWERS } from '../core/mapData.js'
 import { clamp } from '../core/noise.js'
 import { ALERTS, BUDGETS, COUNTRY, createCountry, DECISIONS, estimate, EVENTS, INTERCEPTORS_MAX, MISSILE_COST, SPEECHES, STEPS, TARGETS, TAXES, YIELDS } from './country.js'
 import { createBodyguards, createPosts, outsidePosts } from './crew.js'
-import { createDefence, createSurprise, REACH } from './defence.js'
+import { createDefence, createSurprise, REACH, THREAT } from './defence.js'
 import { createEvents, createSkyFight } from './events.js'
 import { createRooms, origin, ROOMS, SEATS, SPOTS } from './rooms.js'
 import { createScreens } from './screens.js'
@@ -144,9 +144,9 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     country.indoors = !!state.where && !strike.outside
     strike.update(dt, host.night())
     const attacked = defence.active() && defence.state.field
-    defence.update(dt, { manual: commanding(), free: !move && !strike.busy() && !events.state.id && strike.state.phase !== 'result' })
+    defence.update(dt, { manual: commanding(), free: !move && !strike.busy() && !events.state.id && strike.state.phase !== 'result', threat: THREAT[host.threat()] })
     if (!state.where && defence.state.phase === 'attack') skyFight.update(dt, defence.state.tracks, REACH, true)
-    surprise.update(dt, { near: host.at(), free: !defence.active() && !events.state.id && !state.where && !state.tower && !strike.busy() })
+    surprise.update(dt, { near: host.at(), free: !defence.active() && !events.state.id && !state.where && !state.tower && !strike.busy(), threat: THREAT[host.threat()] })
     if (surprise.state.phase !== 'quiet' && !state.where) {
       surpriseSky.update(dt, surprise.state.tracks, REACH, true)
       if ((howl -= dt) <= 0) { howl = 4.6; const { x, z } = surprise.state.place.guards; audio.play('airraid', { volume: clamp(500 / (Math.hypot(x - ear.x, z - ear.z) + 100), .06, 1) }) }

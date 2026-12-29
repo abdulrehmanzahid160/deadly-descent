@@ -6,6 +6,7 @@ import { GLOW } from './mesh.js'
 import { DARK, GRANITE, P, STEEL, WARM, flatRoof, hip, lit, paint, spread, storey, windowFill, doorFill } from './kit.js'
 import { bench, bin, bollard, bollardLight, lightPool, mast, planter, steps, streetLamp, wallWash } from './props.js'
 import { drawArea, edgeLights, helipad, line, runway, taxiLine } from './slabs.js'
+import { stateHangar } from '../airports/state-hangar.js'
 import { tower } from '../airports/tower.js'
 import { launcher } from './battery.js'
 import { townBuilding } from './town-house.js'
@@ -174,12 +175,16 @@ export function buildCapital(plan, w) {
   const strip = plan.zone('capital-strip', { x: -260, z: -1625, near: 800, far: 5200, shadow: false }), hy = area('capital-runway').y, { runway: rw, helipad: pad, planeSlot } = CAPITAL
   w.at(strip, 0, 0, 0, 0, () => {
     drawArea(w, area('capital-runway'), [], { m: P.asphalt(0x5b5e63), step: 10, vary: .34 })
-    for (const id of ['capital-taxiway', 'capital-apron', 'capital-apron-lane', 'capital-helipad', 'capital-helipad-lane', 'capital-tower-apron']) drawArea(w, area(id), id === 'capital-taxiway' || id === 'capital-tower-apron' ? [area('capital-runway')] : id.endsWith('lane') ? [area(id.replace('-lane', ''))] : [])
+    for (const id of ['capital-taxiway', 'capital-apron', 'capital-apron-lane', 'capital-helipad', 'capital-helipad-lane', 'capital-tower-apron', 'capital-halls', 'capital-heliport']) drawArea(w, area(id), id === 'capital-taxiway' || id === 'capital-tower-apron' ? [area('capital-runway')] : id.endsWith('lane') ? [area(id.replace('-lane', ''))] : [])
     runway(w, { x: rw.x, z: rw.z, length: rw.length, width: rw.width, y: hy, lights: 46, bars: 3 })
     taxiLine(w, [[-432, -1610], [-432, -1648], [planeSlot.x, -1652], [planeSlot.x, planeSlot.z - 6]], hy, 9)
     helipad(w, pad.x, pad.z, pad.r, area('capital-helipad').y, { square: true })
+    for (const { type, x, z } of CAPITAL.aircraft) if (type === 'heli') helipad(w, x, z, 9, area('capital-heliport').y, { square: true }); else taxiLine(w, [[x, -1612], [x, -1643]], hy, 0)
     const blue = []; for (const s of [-1, 1]) for (const z of [-1621, -1629, -1636]) blue.push([-432 + s * 9.5, z]); edgeLights(w, blue, hy)
   })
+  for (const hall of CAPITAL.halls) w.at(plan.zone(`capital-hall-${hall.x}`, { x: hall.x, z: hall.z, near: 380, far: 6000 }), hall.x, area('capital-halls').y, hall.z, SOUTH, () => stateHangar(w, hall))
+  for (const x of [-113, -68.5, -13.5, 34]) place(x, -1641, SOUTH, () => mast(w, { h: 12, pool: 15 }), .06)
+  for (const x of [-105, 40, 76]) w.at(strip, x, area('capital-halls').y, x < 0 ? -1621.5 : -1662, 0, () => flagpole(plan, w, 9))
   { const { x, z, drop } = TOWERS[2]; place(x, z, WEST, () => tower(w, drop), .02) }
   for (const x of [-484, -380]) place(x, -1667, SOUTH, () => mast(w, { h: 10, pool: 16 }), .06)
 
@@ -237,7 +242,7 @@ export function buildCapital(plan, w) {
 
   // ---- houses ----
   const taken = [], overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
-  for (const id of ['capital-apron', 'capital-apron-lane', 'capital-helipad', 'capital-helipad-lane', 'capital-plaza', 'capital-garage']) { const a = area(id); taken.push([a.x - a.hx - 1.5, a.z - a.hz - .5, a.x + a.hx + 1.5, a.z + a.hz + .5]) }
+  for (const id of ['capital-apron', 'capital-apron-lane', 'capital-helipad', 'capital-helipad-lane', 'capital-plaza', 'capital-garage', 'capital-halls', 'capital-heliport']) { const a = area(id); taken.push([a.x - a.hx - 1.5, a.z - a.hz - .5, a.x + a.hx + 1.5, a.z + a.hz + .5]) }
   taken.push([house.x - 46, house.z - 20, house.x + 46, -1690])
   const styles = ['stone', 'stone', 'town', 'stone', 'modern', 'stone', 'town']
   let count = 0

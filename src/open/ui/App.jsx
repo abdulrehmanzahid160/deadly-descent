@@ -94,6 +94,7 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
       if (disposed) { instance.destroy(); return }
       instance.setVolume(saved.volume ?? .8); instance.setMuted(!!saved.muted)
       if (saved.quality) instance.setQuality(saved.quality)
+      if (saved.threat) instance.setThreat?.(saved.threat)
       for (const [id, color] of Object.entries(saved.paints || {})) if (instance.cars.some(car => car.id === id)) instance.setPaint(id, color)
       setGame(instance)
       setPhase(value => value === 'loading' ? 'ready' : value)
@@ -111,6 +112,7 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
   function change(patch) {
     setSettings(previous => ({ ...previous, ...patch })); writeSettings(patch)
     if ('quality' in patch) game.setQuality(patch.quality)
+    if ('threat' in patch) game.setThreat(patch.threat)
     if ('volume' in patch) game.setVolume(patch.volume)
     if ('muted' in patch) game.setMuted(patch.muted)
   }

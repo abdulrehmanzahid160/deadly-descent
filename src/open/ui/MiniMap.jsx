@@ -74,6 +74,10 @@ export default function MiniMap() {
         project(view, unit.x, unit.z, p); clampToCircle(p, r, r, rim + 3)
         painter.police(ctx, p.x, p.y, 5, now / 1000, reducedMotion)
       }
+      for (const jet of state.enemies || []) {
+        project(view, jet.x, jet.z, p); clampToCircle(p, r, r, rim); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(jet.heading - state.heading)
+        ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(0, 3); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fillStyle = '#ff5a4f'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#1a0806'; ctx.stroke(); ctx.restore()
+      }
       if (target) { project(view, target.x, target.z, p); clampToCircle(p, r, r, rim); painter.waypoint(ctx, p.x, p.y, 7.5) }
       painter.arrow(ctx, view.px, view.py, clamp(r * .1, 9, 13), 0)
       ctx.restore()

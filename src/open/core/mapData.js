@@ -53,6 +53,8 @@ export const AREAS = [
   { id: 'capital-tower-apron', pad: 'capital', x: -338, z: -1632, hx: 17, hz: 13.2, surface: 'concrete' },
   { id: 'capital-helipad', pad: 'capital', x: -132, z: -1650, hx: 11, hz: 11, surface: 'concrete' },
   { id: 'capital-helipad-lane', pad: 'capital', x: -132, z: -1673.5, hx: 3.5, hz: 12.5, surface: 'asphalt' },
+  { id: 'capital-halls', pad: 'capital', x: -38, z: -1649.5, hx: 74, hz: 30.6, surface: 'concrete' },
+  { id: 'capital-heliport', pad: 'capital', x: 58, z: -1641.5, hx: 22, hz: 22.6, surface: 'concrete' },
   { id: 'capital-plaza', pad: 'capital', x: -220, z: -1722, hx: 66, hz: 27.5, surface: 'paving' },
   { id: 'capital-garage', pad: 'capital', x: -290.9, z: -1722, hx: 4.9, hz: 9, surface: 'concrete' },
   { id: 'battery-home', pad: 'house', x: -672, z: 702, hx: 7, hz: 7.6, surface: 'concrete' },
@@ -117,6 +119,10 @@ export const CAPITAL = {
   runway: { x: -260, z: -1606, length: 690, width: 26, heading: Math.PI / 2 },
   planeSlot: { x: -462, z: -1653, heading: Math.PI },
   helipad: { x: -132, z: -1650, r: 9, heading: 0 },
+  // The state's aircraft: three halls that open towards the runway, and two helicopters beside them. bays: metres from the middle.
+  halls: [{ name: 'State One', x: -90, z: -1662, half: 20, deep: 18, high: 12.6, bays: [0] }, { name: 'State Flight', x: -41, z: -1662, half: 26, deep: 18, high: 9.4, bays: [14.5, -4, -18] }, { name: 'Air Force', x: 10, z: -1662, half: 22, deep: 18, high: 9.4, bays: [-10, 10] }],
+  aircraft: [['airliner', 'State airliner', -90, -1662], ['bizjet', 'State business jet', -55.5, -1661], ['turboprop', 'State turboprop', -37, -1661], ['plane', 'State light plane', -23, -1660], ['fighter', 'Air force jet', 0, -1661], ['fighter', 'Second air force jet', 20, -1661], ['heli', 'State helicopter', 47, -1640], ['heli', 'Second state helicopter', 69, -1640]]
+    .map(([type, name, x, z], i) => ({ id: `state-${type}-${i}`, type, name, x, z, heading: Math.PI })),
   house: { x: -220, z: -1774, hx: 38, hz: 12 }, // Its front wall is at z + hz.
   door: { x: -220, z: -1759.4, heading: Math.PI }, // Where one stands after coming out.
   square: { x: -220, z: -1716 },

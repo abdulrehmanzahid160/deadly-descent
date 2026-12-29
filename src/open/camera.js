@@ -52,8 +52,8 @@ export function createCameraRig(camera, { map, colliders }) {
     rig.shake *= Math.exp(-5 * dt)
     if (foot) {
       if (idle && view.speed > .6) rig.yaw = wrapAngle(rig.yaw + wrapAngle(view.heading - rig.yaw) * ease(view.speed > 3 ? 1.6 : .9, dt))
-      orbit(dt, view.x, view.y + 1.5, view.z, rig.yaw, rig.pitch, name === 'far' ? 5.4 : 3.1, .38)
-      camera.position.copy(position); camera.lookAt(target); applyFov(58, dt, .12)
+      orbit(dt, view.x, view.y + (view.wide ? 1.9 : 1.5), view.z, rig.yaw, rig.pitch, view.wide || (name === 'far' ? 5.4 : 3.1), view.wide ? 0 : .38)
+      camera.position.copy(position); camera.lookAt(target); applyFov(view.wide ? 64 : 58, dt, .12)
       return name
     }
     if (name === 'cockpit' || name === 'hood' || name === 'cabin') {
