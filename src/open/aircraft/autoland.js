@@ -6,7 +6,7 @@ import { approachSpeed, RUNWAYS } from './flight-assist.js'
 const GLIDE = Math.tan(4 * Math.PI / 180)
 const TAU = Math.PI * 2
 const bearing = (x, z) => Math.atan2(x, -z)
-const pads = [
+export const PADS = [
   { ...HOUSE.helipad, name: 'Home Helipad' },
   ...CITY_GARAGES.map(garage => ({ ...garage.helipad, name: garage.name })),
   { ...AIRPORT.helicopterSlot, r: 9, name: AIRPORT.name },
@@ -53,7 +53,7 @@ export function createAutoland({ map, occupied = () => false }) {
   let target, pad, path, index, retry, spec, only = null
   /** Where this aircraft can be put down: runways long enough for it, or every helipad. */
   function sites(body) {
-    if (body?.kind === 'heli') return pads.map(({ name, x, z }) => ({ id: name, name, x, z }))
+    if (body?.kind === 'heli') return PADS.map(({ name, x, z }) => ({ id: name, name, x, z }))
     const need = (JET_TYPES[body?.type] || LIGHT_PLANE).minRunway
     return RUNWAYS.filter(({ runway }) => runway.length >= need).map(({ name, runway }) => ({ id: name, name, x: runway.x, z: runway.z }))
   }
@@ -111,7 +111,7 @@ export function createAutoland({ map, occupied = () => false }) {
     retry = false
     if (body.kind === 'heli') {
       let best = Infinity
-      for (const candidate of pads) {
+      for (const candidate of PADS) {
         if (only && candidate.name !== only) continue
         const d = Math.hypot(candidate.x - body.x, candidate.z - body.z)
         if (d >= best || occupied(candidate, body)) continue

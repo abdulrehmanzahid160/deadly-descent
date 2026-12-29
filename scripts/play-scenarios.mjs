@@ -195,7 +195,7 @@ export const scenarios = {
     await page.evaluate(() => { const d = window.__open.debug; d.government.go(null); window.__t.skip(3) })
   }),
   landing: timed('landing', async ({ page, photo }) => {
-    for (const [id, x, z, height, heading, speed] of [['heli', -100, -1200, 160, 0, 30], ['jet', -1500, -900, 300, Math.PI / 2, 95]]) {
+    for (const [id, x, z, height, heading, speed] of [['heli', -100, -1200, 160, 0, 30], ['jet', -1500, -900, 300, Math.PI / 2, 95], ['fighter', -1500, -900, 300, Math.PI / 2, 130], ['airliner', -1700, -1300, 420, Math.PI / 2, 110]]) {
       const result = await page.evaluate(([id, x, z, height, heading, speed]) => {
         const d = window.__open.debug, t = window.__t, v = d.vehicles.find(q => q.id === id) || d.vehicles.find(q => q.kind === (id === 'heli' ? 'heli' : 'plane')); t.sit(v.id)
         const b = v.body; b.place(x, z, heading); Object.assign(b, { y: d.map.heightAt(x, z) + height, altitude: height, onGround: false, engine: 1, vx: Math.sin(heading) * speed, vz: -Math.cos(heading) * speed, airspeed: speed }); d.setEscort(true); t.skip(.5)
@@ -203,7 +203,13 @@ export const scenarios = {
         const on = d.autoland.state.on, seconds = t.skip(240, () => !b.crashed && d.autoland.state.on)
         return { id: v.id, sites, on, seconds: Math.round(seconds), x: Math.round(b.x), y: +b.y.toFixed(1), z: Math.round(b.z), ground: b.onGround, crashed: b.crashed, kmh: Math.round(b.speed * 3.6) }
       }, [id, x, z, height, heading, speed])
-      log('landing', result); check(result.ground && !result.crashed, id + ' did not land at Whitecrown'); await photo('landing-' + id, () => window.__t.photo(0))
+      log('landing', result); check(result.ground && !result.crashed, id + ' did not land at Whitecrown')
+      const met = await page.evaluate(() => {
+        const d = window.__open.debug, t = window.__t, r = d.reception.state, p = d.player.body, at = () => r.car ? Math.round(Math.hypot(r.car.body.x - p.x, r.car.body.z - p.z)) : null, before = [r.phase, at()], seconds = t.skip(30, () => r.phase !== 'there')
+        const out = { before, after: [r.phase, at()], seconds: +seconds.toFixed(1), car: r.car?.id, hp: r.car?.body.health, plane: p.health }; d.interact(); t.skip(3); return { ...out, mode: d.state.mode, guards: d.government.guards.team.filter(g => g.out).length }
+      })
+      log('met by the limousine', met); check(met.after[0] === 'there' && met.after[1] < 22, id + ' was not met by the limousine')
+      await photo('landing-' + id, () => { const d = window.__open.debug, w = d.walker, c = d.reception.state.car?.body || w; window.__t.photo(() => { const mx = (w.x + c.x) / 2, mz = (w.z + c.z) / 2, a = Math.atan2(c.x - w.x, -(c.z - w.z)) + 1.9; d.camera.position.set(mx + Math.sin(a) * 15, w.y + 5, mz - Math.cos(a) * 15); d.camera.lookAt(mx, w.y + .8, mz); d.camera.fov = 52; d.camera.updateProjectionMatrix() }) })
     }
   }),
   dismiss: timed('dismiss', async ({ page }) => {
