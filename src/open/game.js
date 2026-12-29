@@ -1,0 +1,407 @@
+import * as THREE from 'three'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { createWorldMap } from './core/worldMap.js'
+import { createColliders } from './core/colliders.js'
+import { bodyOverlap, resolveContact } from './core/dynamics.js'
+import { clamp, wrapAngle } from './core/noise.js'
+import { HOUSE, AIRPORT } from './core/mapData.js'
+import { createScenery } from './scenery/index.js'
+import { createBuildings } from './buildings/index.js'
+import { createCar, TUNINGS } from './cars/drive.js'
+import { createEffects } from './cars/effects.js'
+import { CAR_MODELS, loadCarModel, loadPoliceModel, loadTrafficModels, disposeCarModels } from './cars/models.js'
+import { loadPeople } from './person/index.js'
+import { createTraffic } from './traffic/traffic.js'
+import { createPolice } from './traffic/police.js'
+import { createHelicopter, createPlane } from './aircraft/index.js'
+import { createAudio } from './audio/index.js'
+import { createInput } from './input.js'
+import { createCameraRig, CAMERA_MODES } from './camera.js'
+import { createWalker } from './walker.js'
+
+const SAVE = 'deadly-descent-open-1'
+const TRAFFIC = { low: 14, medium: 22, high: 30 }
+const HOUR = 150 // Real seconds per hour of game time.
+const STATS = {
+  super: { speed: 1, acceleration: 1, grip: .95, offroad: .2 }, muscle: { speed: .82, acceleration: .8, grip: .6, offroad: .35 },
+  suv: { speed: .62, acceleration: .6, grip: .65, offroad: .95 }, classic: { speed: .6, acceleration: .55, grip: .75, offroad: .4 },
+}
+const KMH = 3.6
+
+function readSave() { try { return JSON.parse(localStorage.getItem(SAVE)) || {} } catch { return {} } }
+
+export async function createOpenWorld(canvas, callbacks) {
+  const report = (fraction, label) => callbacks.onProgress?.(fraction, label)
+  // Lets the browser paint the loading screen between heavy steps.
+  const breathe = () => new Promise(resolve => setTimeout(resolve, 0))
+  const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 800
+  const saved = readSave()
+  const state = {
+    phase: 'loading', mode: 'foot', quality: mobile ? 'low' : 'medium', cash: saved.cash ?? 2500, paints: saved.paints || {},
+    hours: 9.2, fps: 60, scale: 1, busy: false, muted: false, place: '', waypoint: null, combo: 0, comboUntil: 0, elapsed: 0, over: false,
+  }
+  let disposed = false
+  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ cash: Math.round(state.cash), paints: state.paints })) } catch { /* Private browsing. */ } }
+
+  report(.03, 'Surveying the valley'); await breathe()
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .2, 14000)
+  scene.add(camera)
+  const map = createWorldMap(), colliders = createColliders()
+  const audio = createAudio()
+  report(.1, 'Raising the mountains'); await breathe()
+  const scenery = createScenery({ scene, renderer, map, colliders, quality: state.quality })
+  report(.28, 'Building Marlow Town'); await breathe()
+  const buildings = createBuildings({ scene, map, colliders, quality: state.quality })
+  report(.4, 'Rolling out the cars'); await breathe()
+  let done = 0
+  const step = (promise, label) => promise.then(value => { report(.4 + .5 * ++done / 9, label); return value })
+  const [carGroups, policeModel, trafficModels, people, helicopters, plane] = await Promise.all([
+    Promise.all(CAR_MODELS.map(item => step(loadCarModel(item.id), item.name))),
+    step(loadPoliceModel(), 'Briefing the police'), step(loadTrafficModels(), 'Filling the roads'), step(loadPeople(), 'Waking the town'),
+    step(Promise.all([createHelicopter({ map, colliders, emit }), createHelicopter({ map, colliders, emit })]), 'Fuelling the helicopters'),
+    step(createPlane({ map, colliders, emit }), 'Preparing the runway'),
+  ])
+  report(.93, 'Opening the garage'); await breathe()
+
+  const effects = createEffects({ scene, map })
+  const vehicles = []
+  CAR_MODELS.forEach((item, i) => {
+    const type = item.tuning || Object.keys(TUNINGS)[i], group = carGroups[i], slot = HOUSE.carSlots[i]
+    const body = createCar({ map, colliders, emit, dims: group.userData.dims || item.dims, tuning: TUNINGS[type] })
+    const color = state.paints[item.id] || item.finishes[0].color
+    group.userData.paint?.color.set(color); scene.add(group)
+    vehicles.push({ id: item.id, name: item.name, kind: 'car', type, item, body, model: group, slot, color, door: group.userData.door, seat: group.userData.seat })
+  })
+  const addAircraft = (id, name, body, slot) => { scene.add(body.model); vehicles.push({ id, name, kind: body.kind, type: body.kind, body, model: body.model, slot, door: body.door, seat: body.seat }) }
+  addAircraft('heli-home', 'Helicopter', helicopters[0], HOUSE.helipad)
+  addAircraft('heli-airport', 'Airfield helicopter', helicopters[1], AIRPORT.helicopterSlot)
+  addAircraft('plane', 'Light aircraft', plane, AIRPORT.planeSlot)
+  const pose = vehicle => vehicle.kind === 'car' ? vehicle.body.applyTo(vehicle.model) : vehicle.body.applyToModel()
+  function park(vehicle) { vehicle.body.place(vehicle.slot.x, vehicle.slot.z, vehicle.slot.heading); vehicle.body.repair(); vehicle.awake = 1.5; vehicle.wrecked = 0; pose(vehicle) }
+
+  const traffic = createTraffic({ scene, map, colliders, emit, models: trafficModels, count: TRAFFIC[state.quality] })
+  let policeUsed = false
+  const police = createPolice({ scene, map, colliders, emit, traffic, makeModel: () => { if (!policeUsed) { policeUsed = true; return policeModel } return policeModel.userData.make?.() || policeModel.clone(true) } })
+  const avatar = people.createPlayer(); scene.add(avatar.object)
+  const walker = createWalker({ map, colliders })
+  const rig = createCameraRig(camera, { map, colliders })
+  // One beam that follows whichever vehicle is driven. It always exists, so materials never recompile when it turns on.
+  const beam = new THREE.SpotLight(0xfff0d6, 0, 95, .5, .65, 1.1); scene.add(beam, beam.target)
+
+  let current = null, action = null, prompt = null
+  const player = { mode: 'foot', body: null, x: 0, y: 0, z: 0, vx: 0, vz: 0, speed: 0, parked: [] }
+  const playerView = { mode: 'foot', x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, vx: 0, vz: 0, speed: 0, boost: false, model: null, seat: null, hint: null, length: 0 }
+
+  function toast(text, extra) { callbacks.onEvent?.({ type: 'toast', text, ...extra }) }
+  function earn(amount) { state.cash = Math.max(0, state.cash + amount); save() }
+  function emit(type, data = {}) {
+    if (disposed) return
+    const near = data.x === undefined ? 1 : clamp(1 - Math.hypot(data.x - player.x, data.z - player.z) / 160, 0, 1)
+    if (type === 'impact') {
+      if (near <= 0) return
+      effects.sparks(data.x, data.y, data.z, data.nx || 0, data.nz || 0, clamp(data.speed / 22, .1, 1))
+      audio.play(data.speed > 5 ? 'crash' : 'scrape', { volume: clamp(data.speed / 24, .12, 1) * near })
+      if (current && (data.body === current.body || data.other === current.body)) { rig.shake = Math.max(rig.shake, clamp(data.speed / 16, 0, 1.4)); state.combo = 0 }
+    } else if (type === 'nearMiss') {
+      state.combo = state.elapsed < state.comboUntil ? state.combo + 1 : 1; state.comboUntil = state.elapsed + 6
+      const cash = Math.round(20 * Math.min(8, state.combo) * (data.headOn ? 2 : 1)); earn(cash)
+      callbacks.onEvent?.({ ...data, type, cash, combo: state.combo }); audio.play('whoosh', { volume: .6 })
+    } else if (type === 'busted') { if (!state.busy) bust(data.fine || 500) }
+    else if (type === 'escaped') { earn(data.reward || 0); audio.play('escaped'); callbacks.onEvent?.({ ...data, type }) }
+    else if (type === 'horn') audio.play('horn', { volume: near * .5 })
+    else if (type === 'splash') { if (near > 0) audio.play('splash', { volume: near }) }
+    else if (type === 'crashed') { if (current && !current.wrecked) { current.wrecked = state.elapsed; rig.shake = 1.6; callbacks.onEvent?.({ ...data, type }) } }
+    else callbacks.onEvent?.({ ...data, type })
+  }
+
+  function standAt(x, z, heading, y = null) { walker.place(x, z, heading, y); avatar.object.visible = true; syncAvatar(0) }
+  function syncAvatar(dt) {
+    avatar.object.position.set(walker.x, walker.y, walker.z); avatar.object.rotation.y = -walker.heading
+    if (!action) avatar.setMotion(walker.speed, { grounded: walker.grounded, turning: walker.turning })
+    avatar.update(dt)
+  }
+  const local = (body, x, z) => ({ x: body.x + Math.cos(body.heading) * x - Math.sin(body.heading) * z, z: body.z + Math.sin(body.heading) * x + Math.cos(body.heading) * z })
+  function closest() {
+    let best = null, distance = 2.1
+    for (const vehicle of vehicles) {
+      const { body } = vehicle
+      if (Math.abs(body.y - walker.y) > 2.2) continue
+      const p = local(body, 0, 0), dx = walker.x - p.x, dz = walker.z - p.z, c = Math.cos(body.heading), s = Math.sin(body.heading)
+      const lx = Math.max(0, Math.abs(dx * c + dz * s) - body.hw), lz = Math.max(0, Math.abs(-dx * s + dz * c) - body.hl), d = Math.hypot(lx, lz)
+      if (d < distance) { distance = d; best = vehicle }
+    }
+    return best
+  }
+  function enter(vehicle) {
+    const door = local(vehicle.body, vehicle.door?.x ?? -1.4, vehicle.door?.z ?? 0)
+    walker.place(door.x, door.z, vehicle.body.heading + Math.PI / 2, vehicle.body.y + .2)
+    prompt = null; audio.unlock(); audio.play('door')
+    // A clip that never finishes must not trap the player.
+    const finish = once(() => {
+      action = null; current = vehicle; state.mode = vehicle.kind; avatar.object.visible = false; vehicle.awake = 2
+      if (vehicle.kind === 'car') vehicle.body.engineOn = true
+      rig.snap(vehicle.body.heading); input.clear(); audio.play('engineStart')
+    })
+    action = { name: 'enter', left: 2.4, finish }
+    avatar.play('enterCar', { onDone: finish })
+  }
+  const once = fn => { let called = false; return () => { if (!called && !disposed) { called = true; fn() } } }
+  function leave() {
+    const { body } = current
+    if (current.kind === 'car' ? Math.abs(body.speed) > 2.5 : !(body.canExit || current.wrecked)) { toast(current.kind === 'car' ? 'Slow down to get out' : 'Land and stop to get out'); return }
+    const side = current.door?.x ?? -1.4, along = current.door?.z ?? 0
+    const free = [[side, along], [-side, along], [side, body.hl + .8], [0, body.hl + 1], [0, -body.hl - 1]].find(([x, z]) => {
+      const p = local(body, x, z), probe = { x: p.x, y: body.y + .1, z: p.z }
+      return !colliders.pushCircle(probe, .36) && Math.abs(map.heightAt(p.x, p.z) - body.y) < 2.5
+    }) || [side, along]
+    const p = local(body, free[0], free[1])
+    if (current.kind === 'car') body.stop()
+    audio.play('door'); current.awake = 3
+    standAt(p.x, p.z, body.heading, body.y + .3); rig.snap(body.heading)
+    current = null; state.mode = 'foot'; input.clear()
+    const finish = once(() => { action = null })
+    action = { name: 'leave', left: 2, finish }
+    avatar.play('exitCar', { onDone: finish })
+  }
+  function interact() {
+    if (action || state.busy) return
+    if (current) { leave(); return }
+    const vehicle = closest()
+    if (vehicle) { if (vehicle.wrecked) { park(vehicle); toast(`${vehicle.name} was towed home`) } else enter(vehicle); return }
+    const other = traffic.cars.find(car => Math.hypot(car.x - walker.x, car.z - walker.z) < car.hl + 1.6)
+    if (other) toast('Not your car. You can only drive your own.')
+  }
+  function toHome() {
+    current = null; action = null; state.mode = 'foot'; state.combo = 0
+    police.reset(); vehicles.forEach(park)
+    standAt(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.heading); rig.snap(HOUSE.spawn.heading); input.clear(); refreshPlayer()
+  }
+  function later(seconds, fn) { setTimeout(() => { if (!disposed) fn() }, seconds * 1000) }
+  function bust(fine) {
+    state.busy = true; const paid = Math.min(state.cash, fine); earn(-paid)
+    audio.play('busted'); callbacks.onEvent?.({ type: 'busted', fine: paid })
+    later(3.4, () => { toHome(); traffic.reset(); state.busy = false })
+  }
+  /** Back on its wheels on the nearest road, for a fee. */
+  function recover() {
+    if (action || state.busy || current?.kind !== 'car') return
+    if (police.state.status === 'pursuit') { toast('No recovery during a chase'); return }
+    const near = map.nearestRoad(current.body.x, current.body.z, 600); if (!near) return
+    const dir = Math.abs(wrapAngle(current.body.heading - near.heading)) < Math.PI / 2 ? 1 : -1
+    const p = map.roadPose(near.road, near.s, map.laneOffset(near.road, near.road.lanes - 1, dir))
+    const cost = Math.min(state.cash, Math.round((100 - current.body.health) * 6)); earn(-cost)
+    current.body.place(p.x, p.z, dir > 0 ? p.heading : p.heading + Math.PI); current.body.repair(); current.body.engineOn = true
+    rig.snap(current.body.heading); toast(cost ? `Recovered and repaired for $${cost}` : 'Back on the road')
+  }
+
+  const input = createInput(canvas, {
+    isPlaying: () => state.phase === 'playing',
+    onPress(name) {
+      if (name === 'pause') { if (state.phase === 'playing') pause(); else if (state.phase === 'paused') resume(); return }
+      if (state.phase !== 'playing') return
+      if (name === 'use') interact()
+      else if (name === 'camera') rig.cycle(state.mode)
+      else if (name === 'reset') recover()
+    },
+  })
+  function setPhase(phase) { state.phase = phase; input.clear(); callbacks.onPhase?.(phase) }
+  function start() { if (state.phase !== 'ready') return; toHome(); audio.unlock(); setPhase('playing') }
+  function pause() { if (state.phase !== 'playing') return; if (document.pointerLockElement === canvas) document.exitPointerLock(); setPhase('paused') }
+  function resume() { if (state.phase !== 'paused') return; audio.unlock(); setPhase('playing') }
+
+  // ---- Simulation -------------------------------------------------------------------------------------------------
+  const idleCar = { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false }
+  function refreshPlayer() {
+    const body = current ? current.body : walker
+    player.mode = state.mode; player.body = current?.body || null
+    player.x = body.x; player.y = body.y; player.z = body.z; player.vx = body.vx; player.vz = body.vz; player.speed = Math.hypot(body.vx, body.vz)
+    player.parked.length = 0
+    for (const vehicle of vehicles) if (vehicle !== current && Math.hypot(vehicle.body.x - player.x, vehicle.body.z - player.z) < 500) player.parked.push(vehicle.body)
+  }
+  function touching(a, b) {
+    const contact = bodyOverlap(a, b)
+    if (!contact) return
+    const speed = resolveContact(a, b, contact)
+    if (speed > 1.5) emit('impact', { x: contact.px, y: a.y + .5, z: contact.pz, speed, nx: contact.nx, nz: contact.nz, kind: 'vehicle', body: a, other: b })
+  }
+  const nearBodies = []
+  function simulate(dt) {
+    state.elapsed += dt; state.hours = (state.hours + dt / HOUR) % 24
+    if (action) { action.left -= dt; if (action.left <= 0) action.finish() }
+    const frozen = state.busy
+    for (const vehicle of vehicles) {
+      const { body } = vehicle, driven = vehicle === current
+      if (!driven && (vehicle.awake || 0) <= 0 && Math.hypot(body.vx, body.vz) < .05) continue
+      vehicle.awake = driven ? 2 : (vehicle.awake || 0) - dt
+      if (vehicle.kind === 'car') body.update(dt, driven && !frozen ? input.car() : idleCar)
+      else body.update(dt, driven && !frozen && !vehicle.wrecked ? (vehicle.kind === 'heli' ? input.heli() : input.plane()) : null)
+      pose(vehicle)
+    }
+    if (current) {
+      for (const vehicle of vehicles) if (vehicle !== current && Math.hypot(vehicle.body.x - current.body.x, vehicle.body.z - current.body.z) < 20) { touching(current.body, vehicle.body); if (Math.hypot(vehicle.body.vx, vehicle.body.vz) > .05) vehicle.awake = 2 }
+      if (current.wrecked && state.elapsed - current.wrecked > 3 && !state.busy) {
+        const lost = current.kind; earn(-Math.min(state.cash, 800)); toHome(); toast(lost === 'plane' ? 'Plane lost. Insurance cost $800' : 'Helicopter lost. Insurance cost $800')
+      }
+    } else {
+      nearBodies.length = 0
+      for (const vehicle of vehicles) if (Math.hypot(vehicle.body.x - walker.x, vehicle.body.z - walker.z) < 14) nearBodies.push(vehicle.body)
+      for (const car of traffic.cars) if (Math.hypot(car.x - walker.x, car.z - walker.z) < 8) nearBodies.push(car)
+      for (const unit of police.units) if (Math.hypot(unit.x - walker.x, unit.z - walker.z) < 8) nearBodies.push(unit)
+      if (!action && !frozen) walker.update(dt, input.foot(), rig.yaw, nearBodies)
+      syncAvatar(dt)
+      const vehicle = action || frozen ? null : closest()
+      prompt = vehicle ? { key: 'F', text: vehicle.wrecked ? `Tow ${vehicle.name}` : `${vehicle.kind === 'car' ? 'Drive' : 'Fly'} ${vehicle.name}` } : null
+    }
+    refreshPlayer()
+    traffic.update(dt, player, scenery.night)
+    if (!frozen) police.update(dt, player, scenery.night)
+    if (current?.kind === 'car') tyreEffects(current, dt)
+    effects.update(dt)
+  }
+  function tyreEffects({ body, id }, dt) {
+    body.wheels.forEach((wheel, i) => {
+      if (body.airborne) return
+      const soft = ['grass', 'gravel', 'snow'].includes(body.surface)
+      if (wheel.sliding > .25 && !soft) {
+        effects.skid(`${id}${i}`, wheel.wx, wheel.wz, .24, wheel.sliding)
+        if (!wheel.front || wheel.sliding > .6) effects.smoke(wheel.wx, wheel.wy + .15, wheel.wz, wheel.sliding * dt * 60, 0xdadada)
+      } else if (soft && player.speed > 7 && !wheel.front) effects.dust(wheel.wx, wheel.wy + .1, wheel.wz, clamp(player.speed / 30, 0, 1) * dt * 60, body.surface)
+    })
+    if (body.health < 35) effects.smoke(body.x + Math.sin(body.heading) * body.hl * .7, body.y + 1, body.z - Math.cos(body.heading) * body.hl * .7, dt * 30 * (1 - body.health / 35), 0x3a3a3a)
+  }
+
+  // ---- Presentation -----------------------------------------------------------------------------------------------
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+  const composer = new EffectComposer(renderer, target)
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .22, .5, 1)
+  composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass())
+  function resize() {
+    const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight)
+    const ratio = Math.min(devicePixelRatio || 1, state.quality === 'low' ? .85 : state.quality === 'medium' ? 1.1 : 1.5) * state.scale
+    renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); composer.setPixelRatio(ratio); composer.setSize(width, height)
+    camera.aspect = width / height; camera.updateProjectionMatrix()
+  }
+  function setQuality(quality) {
+    if (!(quality in TRAFFIC)) return
+    state.quality = quality; state.scale = 1
+    scenery.setQuality(quality); buildings.setQuality(quality); traffic.setQuality(quality); resize(); sendHud()
+  }
+  const listener = { distance: 0, pan: 0 }
+  function nearestSiren() {
+    listener.distance = Infinity
+    if (police.state.status === 'clear') return null
+    for (const unit of police.units) {
+      const dx = unit.x - camera.position.x, dz = unit.z - camera.position.z, d = Math.hypot(dx, dz)
+      if (d < listener.distance) { listener.distance = d; listener.pan = clamp((dx * Math.cos(rig.yaw) + dz * Math.sin(rig.yaw)) / Math.max(d, 1), -1, 1) }
+    }
+    return listener.distance < 600 ? listener : null
+  }
+  function present(dt) {
+    const playing = state.phase === 'playing', view = playerView
+    if (state.phase === 'ready') rig.title(dt, { x: HOUSE.garage.x, y: map.pads.house.y, z: HOUSE.garage.z - 3 })
+    else if (playing) {
+      const body = current ? current.body : walker
+      Object.assign(view, { mode: state.mode, x: body.x, y: body.y, z: body.z, heading: body.heading, pitch: body.pitch || 0, roll: body.roll || 0, vx: body.vx, vz: body.vz, speed: body.speed ?? player.speed, model: current?.model, seat: current?.seat, hint: current?.body.camera || null, length: current ? body.hl * 2 : 0, boost: current?.kind === 'car' && input.held.shift && body.boost > .02 })
+      rig.update(dt, view, input.look)
+    }
+    const night = scenery.night, focus = state.phase === 'ready' ? HOUSE.spawn : player
+    scenery.setTimeOfDay(state.hours)
+    scenery.update(dt, { x: focus.x, y: focus.y ?? map.pads.house.y, z: focus.z }, camera)
+    buildings.setNight(night); buildings.update(dt, focus, camera)
+    for (const vehicle of vehicles) {
+      const lights = vehicle.model.userData.headLights
+      if (lights) lights.emissiveIntensity = vehicle === current ? 1.2 + night * 5 : .15
+      if (vehicle.kind !== 'car') vehicle.body.setNight(night)
+    }
+    const lit = current?.kind === 'car' ? night : 0
+    beam.intensity = lit * 260
+    if (lit) {
+      const { body } = current, fx = Math.sin(body.heading), fz = -Math.cos(body.heading)
+      beam.position.set(body.x + fx * body.hl, body.y + .8, body.z + fz * body.hl)
+      beam.target.position.set(body.x + fx * 40, body.y + Math.sin(body.pitch || 0) * 40 - .5, body.z + fz * 40)
+    }
+    const body = current?.body, siren = playing ? nearestSiren() : null
+    audio.update(dt, {
+      mode: playing ? state.mode : 'menu',
+      engine: { type: current?.type || 'super', rpm: body ? body.rpm ?? body.engine ?? 0 : 0, load: current?.kind === 'car' ? Number(!!(input.held.forward || input.held.arrowUp)) : body?.throttle ?? .6, on: playing && !!current && !current.wrecked },
+      speed: playing ? player.speed : 0, slip: body?.slip || 0, surface: body?.surface || walker.surface, wind: clamp(player.speed / 70, 0, 1),
+      siren: { on: !!siren, distance: siren?.distance || 0, pan: siren?.pan || 0 }, night, foot: { speed: playing && !current ? walker.speed : 0, surface: walker.surface },
+    })
+    if (playing && input.held.horn && !state.horn && current?.kind === 'car') audio.play('horn')
+    state.horn = input.held.horn
+    if (state.quality === 'high') composer.render(); else renderer.render(scene, camera)
+  }
+  function sendHud() {
+    const body = current?.body, limit = current?.kind === 'car' ? map.speedLimitAt(body.x, body.z) : null, speed = player.speed * KMH
+    const place = map.placeName(player.x, player.z)
+    if (place !== state.place) { state.place = place; if (state.phase === 'playing') callbacks.onEvent?.({ type: 'place', text: place }) }
+    const minutes = Math.floor(state.hours * 60)
+    const names = CAMERA_MODES[state.mode], { level, status, evade, busted } = police.state
+    callbacks.onHud?.({
+      mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
+      camera: names[rig.modes[state.mode] % names.length], fps: state.fps, quality: state.quality, prompt, wanted: { level, status, evade, busted },
+      car: current?.kind === 'car' ? { name: current.name, speed, limit, over: limit !== null && speed > limit + 3, gear: body.gear, rpm: body.rpm, boost: body.boost, health: body.health, handbrake: !!input.held.space } : null,
+      air: current && current.kind !== 'car' ? { name: current.name, speed: body.airspeed * KMH, altitude: body.altitude, climb: body.verticalSpeed, throttle: body.throttle ?? body.engine, stall: (body.stall || 0) > .5, onGround: body.onGround, health: body.health } : null,
+    })
+  }
+
+  // ---- Loop -------------------------------------------------------------------------------------------------------
+  let frameId, last = performance.now(), hudTime = 0, window_ = 0, frames = 0, slow = 0
+  function loop(now) {
+    if (disposed) return
+    const elapsed = Math.max(0, (now - last) / 1000), dt = Math.min(elapsed, .1); last = now
+    window_ += elapsed; frames++
+    if (window_ >= 1) {
+      state.fps = Math.round(frames / window_); window_ = 0; frames = 0
+      // Trade resolution for smoothness on slow graphics chips, and win it back when there is room.
+      if (state.phase === 'playing' && !document.hidden) {
+        slow = state.fps < 50 ? slow + 1 : state.fps > 58 ? slow - .25 : slow
+        if (slow >= 2 && state.scale > .66) { state.scale = Math.max(.66, state.scale - .1); slow = 0; resize() } else if (slow <= -4 && state.scale < 1) { state.scale = Math.min(1, state.scale + .05); slow = 0; resize() }
+      }
+    }
+    if (state.phase === 'playing') simulate(dt)
+    else if (state.phase === 'ready') { traffic.update(dt, player, scenery.night); avatar.update(dt) }
+    present(state.phase === 'paused' ? 0 : dt)
+    hudTime += elapsed; if (hudTime > .08) { hudTime = 0; sendHud() }
+    frameId = requestAnimationFrame(loop)
+  }
+  const hidden = () => { if (document.hidden) pause() }
+  const lost = event => { event.preventDefault(); pause(); toast('Graphics connection lost. Reload the page to continue.') }
+  addEventListener('resize', resize); addEventListener('blur', pause); document.addEventListener('visibilitychange', hidden); canvas.addEventListener('webglcontextlost', lost)
+  toHome(); resize()
+  scenery.setTimeOfDay(state.hours); present(0)
+  report(.97, 'Warming up'); await breathe()
+  renderer.compile(scene, camera)
+  state.phase = 'ready'; present(0); frameId = requestAnimationFrame(loop)
+  report(1, 'Ready'); callbacks.onPhase?.('ready')
+
+  const game = {
+    cars: vehicles.filter(vehicle => vehicle.kind === 'car').map(({ id, name, item, color, type }) => ({ id, name, tagline: item.tagline, finishes: item.finishes, color, stats: STATS[type] })),
+    start, pause, resume, setQuality,
+    setMuted(muted) { state.muted = muted; audio.setMuted(muted) }, setVolume(volume) { audio.setVolume(volume) },
+    setPaint(id, color) { const vehicle = vehicles.find(item => item.id === id); if (!vehicle?.model.userData.paint) return; vehicle.model.userData.paint.color.set(color); vehicle.color = color; state.paints[id] = color; save() },
+    setTimeOfDay(hours) { state.hours = ((hours % 24) + 24) % 24 },
+    goHome() { if (police.state.status === 'pursuit') { toast('Lose the police first'); return false } toHome(); return true },
+    setWaypoint(x, z) { state.waypoint = x === null || x === undefined ? null : { x, z } },
+    setControl(name, value) { if (state.phase === 'playing') input.setControl(name, value) },
+    getMapState() {
+      const body = current ? current.body : walker
+      return { x: body.x, z: body.z, heading: body.heading, mode: state.mode, vehicles: vehicles.map(({ id, name, kind, body: b }) => ({ id, name, kind, x: b.x, z: b.z })), police: police.state.status === 'clear' ? [] : police.units.map(({ x, z, heading }) => ({ x, z, heading })), waypoint: state.waypoint }
+    },
+    destroy() {
+      disposed = true; cancelAnimationFrame(frameId); input.destroy()
+      removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
+      police.destroy(); traffic.destroy(); buildings.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      composer.dispose(); target.dispose(); renderer.dispose()
+    },
+  }
+  if (import.meta.env?.DEV) window.__open = game
+  if (import.meta.env?.DEV) game.debug = { THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  return game
+}
