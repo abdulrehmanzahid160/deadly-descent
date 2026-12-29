@@ -4,6 +4,7 @@
 //   const people = await loadPeople()
 //   const me = people.createPlayer(); scene.add(me.object)
 //   me.setMotion(5.5, { turning: yawRate }); me.update(dt)      // every frame; the game moves me.object
+//                                                               // turning = heading rate in rad/s, positive = right
 //
 // Getting in and out (left-hand door). The object stays still while a clip plays; the body moves within it:
 //   me.placeAtCar(car, 'enterCar', seat); me.play('enterCar', { onDone: () => { me.placeAtCar(car, 'drive', seat); me.play('drive') } })
@@ -154,7 +155,7 @@ class Avatar {
 
   setMotion(speed, { grounded = true, turning = 0 } = {}) {
     this.speed = Number.isFinite(speed) ? speed : 0
-    this.turning = Number.isFinite(turning) ? turning : 0
+    this.turning = Number.isFinite(turning) ? -turning : 0 // inside, positive = left
     this.grounded = grounded
     const now = this.current
     if (now && Math.abs(this.speed) > .1 && (now.name === 'talk' || now.name === 'look' || now.name === 'enterCar' && now.done)) this.#release(.22)()

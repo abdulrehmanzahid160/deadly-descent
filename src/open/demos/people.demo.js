@@ -72,7 +72,7 @@ export default async ({ THREE, scene, camera, studio, params }) => {
       walk: strip(1.6, 8), jog: strip(3, 8), run: strip(5.5, 8),
       slow: strip(.7, 8), womanwalk: strip(1.4, 8, () => people.createCivilian(1)), womanrun: strip(5, 8, () => people.createCivilian(3)),
       front3: () => { clear(); freeze.on = true; [1.6, 1.6, 3, 5.5, 5.5].forEach((v, i) => { const a = add(people.createPlayer(), i * 1.3 - 2.6); a.setMotion(v); run(a, 1); a.phase = i % 2 ? .3 : .05; a.update(0) }); look(.6, 1.5, -8, 0, .9, 0) },
-      turn: () => { clear(); freeze.on = true; for (let i = 0; i < 6; i++) { const a = add(people.createPlayer(), i * 1.2 - 3); if (i < 4) { a.setMotion(0, { turning: 1.2 }); run(a, .3 + i * .35) } else { a.setMotion(5.5, { turning: i === 4 ? 1.6 : -1.6 }); run(a, 1.1) } } look(0, 1.4, -8, 0, .9, 0) },
+      turn: () => { clear(); freeze.on = true; for (let i = 0; i < 6; i++) { const a = add(people.createPlayer(), i * 1.2 - 3); if (i < 4) { a.setMotion(0, { turning: -1.2 }); run(a, .3 + i * .35) } else { a.setMotion(5.5, { turning: i === 4 ? -1.6 : 1.6 }); run(a, 1.1) } } look(0, 1.4, -8, 0, .9, 0) },
       air: () => { clear(); freeze.on = true; for (let i = 0; i < 5; i++) { const a = add(people.createPlayer(), i * 1.4 - 2.8, 0, -Math.PI / 2 + .3); a.setMotion(i > 2 ? 5 : 0); run(a, .6); a.setMotion(i > 2 ? 5 : 0, { grounded: false }); run(a, .08 + (i % 3) * .14); a.object.position.y = .15 + (i % 3) * .15 } look(0, 1.4, 8, 0, 1, 0) },
       enter: oneShot('enterCar', 8, () => look(-15, 3.2, -1, .4, .8, 0, 34)),
       exit: oneShot('exitCar', 8, () => look(-15, 3.2, -1, .4, .8, 0, 34)),

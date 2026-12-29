@@ -1,0 +1,16 @@
+// Decides what stands where. Pure logic: writes geometry buffers and colliders, no DOM, so it runs in Node tests.
+import { createPlan, Writer } from './mesh.js'
+import { createGround } from './ground.js'
+import { buildHome } from './home.js'
+import { buildTown } from './town.js'
+import { buildAirfields } from './airfields.js'
+import { buildRoadside } from './roadside.js'
+
+/** only: list of parts to build (demos and tests); all of them by default. */
+export function planBuildings({ map, colliders, only }) {
+  const plan = createPlan({ map, colliders }), w = new Writer(plan)
+  Object.assign(plan, { ground: createGround(), sidewalks: [], parking: [], fountains: [], flags: [], beacons: [] })
+  const parts = { home: buildHome, airfields: buildAirfields, town: buildTown, roadside: buildRoadside }
+  for (const [name, build] of Object.entries(parts)) if (!only || only.includes(name)) { plan.region = name; build(plan, w) }
+  return plan
+}
