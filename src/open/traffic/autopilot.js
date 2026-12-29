@@ -1,4 +1,4 @@
-﻿import { AREAS, CITY_GARAGES, PLACES, ROADS } from '../core/mapData.js'
+﻿import { AREAS, CITY_GARAGES, PLACES, ROADS, STATE_GARAGE } from '../core/mapData.js'
 import { clamp, lerp, smoothstep, wrapAngle } from '../core/noise.js'
 import { ahead, createNetwork } from './network.js'
 
@@ -19,6 +19,7 @@ function destinations() {
       id: g.id, name: g.name, x: g.x + Math.sin(g.opensToward) * 10, z: g.z - Math.cos(g.opensToward) * 10,
     })),
     { id: 'capital', name: 'Government House', ...coords(PLACES.find(p => p.id === 'capital')) },
+    { id: STATE_GARAGE.id, name: STATE_GARAGE.name, x: STATE_GARAGE.x + 16, z: STATE_GARAGE.z },
     { id: 'airport', name: 'Commercial airport', x: gate.x, z: area('apron').z - 18 },
     { id: 'lookout', name: 'Highway lookout', x: lookout[0], z: lookout[1] },
     { id: 'lake', name: 'Mirror Lake', ...coords(PLACES.find(p => p.id === 'lake')) },
@@ -85,9 +86,15 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
     }
   }
 
+  /** The ways onto the nearest road, or onto the next one when houses stand in between. */
   function starts(body) {
-    const near = map.nearestRoad(body.x, body.z, 120)
-    if (!near) return []
+    const near = map.nearestRoad(body.x, body.z, 120), found = near ? startsOn(near, body) : []
+    if (found.length || !near || near.dist < near.road.halfWidth) return found
+    const other = map.nearestRoad(body.x, body.z, 120, road => road !== near.road)
+    return other ? startsOn(other, body) : found
+  }
+
+  function startsOn(near, body) {
     const a = { ...coords(body), heading: body.heading }, result = []
     const turnsAtStart = []
     const openArea = near.dist > near.road.halfWidth + 1
@@ -137,7 +144,7 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
     const near = map.nearestRoad(target.x, target.z, 850)
     if (!near) return []
     const { road } = near, result = []
-    const paved = ['home', 'airport', 'home-airfield', ...CITY_GARAGES.map(g => g.id)].includes(target.id)
+    const paved = ['home', 'airport', 'home-airfield', STATE_GARAGE.id, ...CITY_GARAGES.map(g => g.id)].includes(target.id)
     for (const dir of [1, -1]) {
       const s = map.wrapS(road, near.s), entry = pose(road, s, dir, road.lanes - 1)
       if (paved) {

@@ -1,14 +1,14 @@
 // Whitecrown, the capital: a small stone city on a snowy shelf below the peaks. The government house with its columns and dome looks
 // south over the square and the runway; the missile yard lies west of the city. Snow on roofs and trees comes from the shader.
 import { seeded } from '../core/noise.js'
-import { CAPITAL } from '../core/mapData.js'
+import { CAPITAL, STATE_GARAGE } from '../core/mapData.js'
 import { GLOW } from './mesh.js'
 import { DARK, GRANITE, P, STEEL, WARM, flatRoof, hip, lit, paint, spread, storey, windowFill, doorFill } from './kit.js'
 import { bench, bin, bollard, bollardLight, lightPool, mast, planter, steps, streetLamp, wallWash } from './props.js'
 import { drawArea, edgeLights, helipad, line, runway, taxiLine } from './slabs.js'
 import { townBuilding } from './town-house.js'
 import { parkedCar } from './town-landmarks.js'
-import { townLettering } from './town-garages.js'
+import { garageHall, townLettering } from './town-garages.js'
 import { joinLines, polygon } from './town.js'
 
 const W = 3.6, UP = .19
@@ -207,7 +207,8 @@ export function buildCapital(plan, w) {
   w.at(ground, 0, 0, 0, 0, () => drawArea(w, square, [], { m: P.setts(0xbdb8ae), step: 6, vary: .3 }))
   w.at(main, house.x, Y, house.z + house.hz, SOUTH, () => governmentHouse(plan, w, r))
   plan.sidewalks.push([[-283, -1698.5], [-157, -1698.5], [-157, -1746], [-283, -1746]].map(([px, pz]) => ({ x: px, z: pz })))
-  const on = (px, pz, heading, fn) => w.at(main, px, square.y, pz, heading, fn)
+  const way = (px, pz) => px < STATE_GARAGE.x + 34 && Math.abs(pz - STATE_GARAGE.z) < 11.5 // Kept open in front of the state garage.
+  const on = (px, pz, heading, fn) => { if (!way(px, pz)) w.at(main, px, square.y, pz, heading, fn) }
   for (const s of [-1, 1]) {
     for (let i = 0; i < 5; i++) on(house.x + s * 40, -1743 + i * 9.6, 0, () => flagpole(plan, w, 9, i % 2 ? [0xc89b3c, 0x1d3a6e] : NATION))
     for (let i = 0; i < 4; i++) { on(house.x + s * 32, -1741 + i * 11.5, 0, () => streetLamp(w, { h: 5.6, pool: 9 })); on(house.x + s * 56, -1744 + i * 12, r() * 6, () => fir(w, r, 7 + r() * 3)) }
@@ -220,6 +221,9 @@ export function buildCapital(plan, w) {
       w.solid(-.8, .9, .8, 1.4, 0, 2.6, 'prop'); w.glow(0, 2.35, .5, .8, WARM)
     })
   }
+  w.at(ground, 0, 0, 0, 0, () => drawArea(w, area('capital-garage'), [square]))
+  garageHall(w, main, STATE_GARAGE, area('capital-garage').y, { wall: STONE, side: STONE, trim: TRIM, band: P.plaster(0x1d3a6e), post: .2 })
+  for (const s of [-1, 1]) w.at(main, STATE_GARAGE.x + 6.2, square.y, STATE_GARAGE.z + s * 10.6, 0, () => flagpole(plan, w, 8))
   // The founder's column in the middle of the square, with the motorcade's way left open around it.
   on(CAPITAL.square.x, -1712, 0, () => {
     w.both(() => { w.cyl(GRANITE, 0, 0, .4, 0, 4, 4, 24); w.cyl(GRANITE, 0, .4, .8, 0, 3, 3, 24); w.block(GRANITE, 0, .8, 0, 2.4, 2.4, 2.4); w.lathe(TRIM, 0, 0, [[.95, 3.2], [.75, 3.6], [.62, 13], [1, 13.5]], 14); w.block(TRIM, 0, 13.5, 0, 2, .3, 2) })
@@ -229,7 +233,7 @@ export function buildCapital(plan, w) {
 
   // ---- houses ----
   const taken = [], overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
-  for (const id of ['capital-apron', 'capital-apron-lane', 'capital-helipad', 'capital-helipad-lane', 'capital-plaza']) { const a = area(id); taken.push([a.x - a.hx - 1.5, a.z - a.hz - .5, a.x + a.hx + 1.5, a.z + a.hz + .5]) }
+  for (const id of ['capital-apron', 'capital-apron-lane', 'capital-helipad', 'capital-helipad-lane', 'capital-plaza', 'capital-garage']) { const a = area(id); taken.push([a.x - a.hx - 1.5, a.z - a.hz - .5, a.x + a.hx + 1.5, a.z + a.hz + .5]) }
   taken.push([house.x - 46, house.z - 20, house.x + 46, -1690])
   const styles = ['stone', 'stone', 'town', 'stone', 'modern', 'stone', 'town']
   let count = 0

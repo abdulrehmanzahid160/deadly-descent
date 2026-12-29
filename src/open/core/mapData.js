@@ -52,6 +52,7 @@ export const AREAS = [
   { id: 'capital-helipad', pad: 'capital', x: -132, z: -1650, hx: 11, hz: 11, surface: 'concrete' },
   { id: 'capital-helipad-lane', pad: 'capital', x: -132, z: -1673.5, hx: 3.5, hz: 12.5, surface: 'asphalt' },
   { id: 'capital-plaza', pad: 'capital', x: -220, z: -1722, hx: 66, hz: 27.5, surface: 'paving' },
+  { id: 'capital-garage', pad: 'capital', x: -290.9, z: -1722, hx: 4.9, hz: 9, surface: 'concrete' },
   { id: 'silo-yard', pad: 'silo', x: -748, z: -1722, hx: 30, hz: 26, surface: 'concrete' },
 ]
 
@@ -63,6 +64,7 @@ export const HOUSE = {
   building: { x: -750, z: 714, hx: 32, hz: 11 },
   pool: { x: -700, z: 712, hx: 13, hz: 18 }, // Terrace with the pool, east of the mansion.
   carSlots: [-815, -810.35, -805.65, -801].map(x => ({ x, z: 715.6, heading: 0 })),
+  stateSlot: { x: -776, z: 699.4, heading: Math.PI / 2 }, // The state limousine waits beside the front door.
   helipad: { x: -704, z: 676, r: 9, heading: 0 },
 }
 
@@ -87,6 +89,9 @@ export const CITY_GARAGES = [
   garage('east', 'East Side Garage', 724, 338, -Math.PI / 2, [716, 372]),
   garage('south', 'South Side Garage', 600, 474, 0, [634, 466]),
 ]
+
+/** The state's own garage, on the west side of the square in the capital. No helipad: the city has one. */
+export const STATE_GARAGE = { ...garage('state', 'State Garage', -291, -1722, Math.PI / 2, [0, 0]), helipad: null }
 
 // The commercial airport.
 export const AIRPORT = {

@@ -40,66 +40,71 @@ export function townLettering(w, name, y, z, step = .1) {
   }
 }
 
+/** One hall with three open bays. look: { wall, side, trim, band } materials and the half width of the posts. */
+export function garageHall(w, zone, { id, name, x, z, hx, hz, height, opensToward }, y, look = {}) {
+  w.at(zone, x, y, z, opensToward, () => {
+    const eaves = height - .73, thick = look.post || .085, tag = `city-garage-${id}`
+    const timber = look.wall || P.boards(0x946a47), sheet = look.side || P.metal(0x323b40), trim = look.trim || DARK, roof = P.concrete(0x51595b)
+    const glass = glassMat(0x7695a3, .48), tube = lit(0xffd8a0, 7, GLOW.interior)
+    const block = (m, x0, z0, x1, z1, y0, y1) => {
+      w.both(() => w.box(m, x0, y0, z0, x1, y1, z1))
+      w.solid(x0, z0, x1, z1, y0, y1, tag)
+    }
+    block(timber, -hx + .22, hz - .24, hx - .22, hz, -.05, eaves)
+    w.both(() => {
+      w.box(look.band || trim, -hx, eaves, -hz, hx, height, hz, 'tb')
+      w.flat(roof, -hx, -hz, hx, hz, height)
+      w.quad(timber, [-hx, eaves, hz], [-hx, eaves, -hz], [hx, eaves, -hz], [hx, eaves, hz])
+    })
+    w.solid(-hx, -hz, hx, hz, eaves, height, tag, true)
+    for (const post of [-2.6, 2.6]) block(trim, post - thick, -hz, post + thick, -hz + thick * 2.35, 0, eaves)
+    for (const side of [-1, 1]) {
+      const edge = side * hx, inner = edge - side * .22
+      const x0 = Math.min(edge, inner), x1 = Math.max(edge, inner)
+      w.box(sheet, x0, -.05, -hz, x1, 2.18, hz, 'b')
+      w.box(sheet, x0, 3.12, -hz, x1, eaves, hz, 't')
+      w.farOnly(() => w.box(sheet, x0, -.05, -hz, x1, eaves, hz, 'bt'))
+      w.solid(x0, -hz, x1, hz, -.05, eaves, tag)
+      const reveal = .56, pitch = (2 * hz - 2 * reveal) / 4
+      w.box(sheet, x0, 2.18, -hz, x1, 3.12, -hz + reveal, 'bt')
+      w.box(sheet, x0, 2.18, hz - reveal, x1, 3.12, hz, 'bt')
+      for (let i = 0; i < 4; i++) {
+        const start = -hz + reveal + i * pitch, end = start + (i ? .09 : 0), z1 = start + pitch
+        if (i) w.box(sheet, x0, 2.18, start, x1, 3.12, end, 'bt')
+        w.wall(edge, side > 0 ? z1 : end, edge, side > 0 ? end : z1,
+          length => w.pane(glass, 0, 2.18, length, 3.12))
+        w.wall(inner, side > 0 ? end : z1, inner, side > 0 ? z1 : end,
+          length => w.pane(glass, 0, 2.18, length, 3.12))
+      }
+    }
+    w.noCast(() => {
+      w.wall(hx, -hz - .005, -hx, -hz - .005, length => w.in(length / 2, 0, 0, 0, () => townLettering(w, name, height - .11, 0)))
+      for (const bay of [-5.2, 0, 5.2]) {
+        for (const row of [-2.5, 1.1]) {
+          w.box(tube, bay - 1.55, eaves - .04, row - .05, bay + 1.55, eaves - .015, row + .05, 'nsewt')
+          lightPool(w, bay, row, 2.2, WARM, .05, 1.65)
+        }
+        w.box(DARK, bay - 1.65, 1.02, hz - .32, bay + 1.65, 2.65, hz - .24, 's')
+        w.box(timber, bay - 1.65, .98, hz - .39, bay + 1.65, 1.04, hz - .24, 's')
+        w.solid(bay - 1.65, hz - .39, bay + 1.65, hz - .24, .98, 2.65, tag)
+        for (let i = 0; i < 9; i++) {
+          const tool = bay - 1.4 + .35 * i, top = 2.05 + .23 * (i % 3)
+          w.box(i % 3 ? P.metal(0xa5a9a7) : P.flat(0xca6944), tool, top - .36, hz - .36, tool + .07, top, hz - .32)
+          w.box(P.metal(0xa5a9a7), tool - .034, top - .08, hz - .38, tool + .105, top, hz - .32)
+        }
+        for (const side of [-1, 1]) line(w, bay + side * 1.9, -3.9, bay + side * 1.9, 3.9, .08, .045, paint(0xd8c8a8))
+      }
+    })
+  })
+}
+
 export function buildTownGarages(plan, w) {
   const { map } = plan
   const zone = plan.zone('town-garages', { x: 500, z: 250, near: 72, far: 4500 })
   for (const garage of CITY_GARAGES) {
-    const { id, name, x, z, hx, hz, height, opensToward, helipad } = garage
+    const { id, helipad } = garage
     const { y } = map.areas.find(area => area.id === `city-garage-${id}`)
-    w.at(zone, x, y, z, opensToward, () => {
-      const eaves = height - .73, tag = `city-garage-${id}`
-      const timber = P.boards(0x946a47), sheet = P.metal(0x323b40), roof = P.concrete(0x51595b)
-      const glass = glassMat(0x7695a3, .48), tube = lit(0xffd8a0, 7, GLOW.interior)
-      const block = (m, x0, z0, x1, z1, y0, y1) => {
-        w.both(() => w.box(m, x0, y0, z0, x1, y1, z1))
-        w.solid(x0, z0, x1, z1, y0, y1, tag)
-      }
-      block(timber, -hx + .22, hz - .24, hx - .22, hz, -.05, eaves)
-      w.both(() => {
-        w.box(DARK, -hx, eaves, -hz, hx, height, hz, 'tb')
-        w.flat(roof, -hx, -hz, hx, hz, height)
-        w.quad(timber, [-hx, eaves, hz], [-hx, eaves, -hz], [hx, eaves, -hz], [hx, eaves, hz])
-      })
-      w.solid(-hx, -hz, hx, hz, eaves, height, tag, true)
-      for (const post of [-2.6, 2.6]) block(DARK, post - .085, -hz, post + .085, -hz + .2, 0, eaves)
-      for (const side of [-1, 1]) {
-        const edge = side * hx, inner = edge - side * .22
-        const x0 = Math.min(edge, inner), x1 = Math.max(edge, inner)
-        w.box(sheet, x0, -.05, -hz, x1, 2.18, hz, 'b')
-        w.box(sheet, x0, 3.12, -hz, x1, eaves, hz, 't')
-        w.farOnly(() => w.box(sheet, x0, -.05, -hz, x1, eaves, hz, 'bt'))
-        w.solid(x0, -hz, x1, hz, -.05, eaves, tag)
-        const reveal = .56, pitch = (2 * hz - 2 * reveal) / 4
-        w.box(sheet, x0, 2.18, -hz, x1, 3.12, -hz + reveal, 'bt')
-        w.box(sheet, x0, 2.18, hz - reveal, x1, 3.12, hz, 'bt')
-        for (let i = 0; i < 4; i++) {
-          const start = -hz + reveal + i * pitch, end = start + (i ? .09 : 0), z1 = start + pitch
-          if (i) w.box(sheet, x0, 2.18, start, x1, 3.12, end, 'bt')
-          w.wall(edge, side > 0 ? z1 : end, edge, side > 0 ? end : z1,
-            length => w.pane(glass, 0, 2.18, length, 3.12))
-          w.wall(inner, side > 0 ? end : z1, inner, side > 0 ? z1 : end,
-            length => w.pane(glass, 0, 2.18, length, 3.12))
-        }
-      }
-      w.noCast(() => {
-        w.wall(hx, -hz - .005, -hx, -hz - .005, () => townLettering(w, name, height - .11, 0))
-        for (const bay of [-5.2, 0, 5.2]) {
-          for (const row of [-2.5, 1.1]) {
-            w.box(tube, bay - 1.55, eaves - .04, row - .05, bay + 1.55, eaves - .015, row + .05, 'nsewt')
-            lightPool(w, bay, row, 2.2, WARM, .05, 1.65)
-          }
-          w.box(DARK, bay - 1.65, 1.02, hz - .32, bay + 1.65, 2.65, hz - .24, 's')
-          w.box(timber, bay - 1.65, .98, hz - .39, bay + 1.65, 1.04, hz - .24, 's')
-          w.solid(bay - 1.65, hz - .39, bay + 1.65, hz - .24, .98, 2.65, tag)
-          for (let i = 0; i < 9; i++) {
-            const tool = bay - 1.4 + .35 * i, top = 2.05 + .23 * (i % 3)
-            w.box(i % 3 ? P.metal(0xa5a9a7) : P.flat(0xca6944), tool, top - .36, hz - .36, tool + .07, top, hz - .32)
-            w.box(P.metal(0xa5a9a7), tool - .034, top - .08, hz - .38, tool + .105, top, hz - .32)
-          }
-          for (const side of [-1, 1]) line(w, bay + side * 1.9, -3.9, bay + side * 1.9, 3.9, .08, .045, paint(0xd8c8a8))
-        }
-      })
-    })
+    garageHall(w, zone, garage, y)
     w.at(zone, helipad.x, y, helipad.z, helipad.heading, () => {
       const { r } = helipad, white = P.flat(0xf6f2e2), amber = P.flat(0xf3bf50), edge = lit(0x92ffc4, 5)
       w.both(() => {

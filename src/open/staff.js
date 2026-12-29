@@ -8,11 +8,12 @@ export function createStaff({ scene, people }) {
   for (const person of [driver, secretary]) { person.object.visible = false; scene.add(person.object) }
   secretary.passenger = true
   let seated = null
+  const longer = vehicle => vehicle.item?.stretch || 0 // How much further back the rear seat of a limousine is.
   const twoSeats = vehicle => TWO_SEATS.has(vehicle.item?.id)
   /** Where the player's eyes are while being driven. */
   function eye(vehicle) {
     const { x, y, z } = vehicle.seat
-    return twoSeats(vehicle) ? { x: -x, y, z } : { x: -x * .3, y: y + .06, z: z + .8 } // Between the front seats, so that the road can be seen.
+    return twoSeats(vehicle) ? { x: -x, y, z } : { x: -x * .3, y: y + .06, z: z + .8 + longer(vehicle) } // Between the front seats, so that the road can be seen.
   }
   const place = ({ x, y, z }) => ({ x, z, hip: Math.max(.2, y - HIP) })
   /** atWheel: the player sits at the wheel, so the driver follows in one of the SUVs. */
@@ -35,5 +36,5 @@ export function createStaff({ scene, people }) {
     // From inside, the head in front must not fill the view of a player beside or behind it.
     if (inside && twoSeats(vehicle)) secretary.object.visible = false
   }
-  return { eye, seat: vehicle => place(twoSeats(vehicle) ? eye(vehicle) : vehicle.item?.id === 'challenger' ? { x: -vehicle.seat.x, y: vehicle.seat.y - .17, z: vehicle.seat.z + .68 } : { x: -vehicle.seat.x, y: vehicle.seat.y, z: vehicle.seat.z + .84 }), update, destroy() { for (const person of [driver, secretary]) { scene.remove(person.object); person.dispose?.() } } }
+  return { eye, seat: vehicle => place(twoSeats(vehicle) ? eye(vehicle) : vehicle.item?.id === 'challenger' ? { x: -vehicle.seat.x, y: vehicle.seat.y - .17, z: vehicle.seat.z + .68 } : { x: -vehicle.seat.x, y: vehicle.seat.y, z: vehicle.seat.z + .84 + longer(vehicle) }), update, destroy() { for (const person of [driver, secretary]) { scene.remove(person.object); person.dispose?.() } } }
 }

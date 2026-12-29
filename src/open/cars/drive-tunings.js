@@ -30,6 +30,11 @@ export const TUNINGS = {
     drive: .4, rearLoad: .5, cg: .52, grip: [1.08, 1.17], peak: .15, slide: .86, brake: 1.03, frontBrake: .62,
     spring: [1.4, 1.45], damping: .56, roll: [.24, .14], travel: .13, downforce: .3, lock: .62, steerRate: 1, traction: .82, steady: 1, offroad: 0, slideAngle: .44, boost: 1.32, tough: .85,
   },
+  limo: { // Heavy and long, with a big engine and armour.
+    name: 'limo', mass: 2650, power: 390e3, top: 225, reverse: 40, gears: [62, 98, 138, 180, 226, 262], shift: .1,
+    drive: .5, rearLoad: .52, cg: .54, grip: [1.06, 1.16], peak: .15, slide: .87, brake: 1.02, frontBrake: .6,
+    spring: [1.35, 1.4], damping: .6, roll: [.22, .14], travel: .14, downforce: .3, lock: .68, steerRate: .95, traction: 1, steady: 1, offroad: .15, slideAngle: .42, boost: 1.3, tough: .25,
+  },
   pickup: {
     name: 'pickup', mass: 2150, power: 172e3, top: 180, reverse: 38, gears: [48, 80, 116, 152, 190], shift: .18,
     drive: .3, rearLoad: .42, cg: .68, grip: [.98, 1.03], peak: .18, slide: .88, brake: .95, frontBrake: .66,

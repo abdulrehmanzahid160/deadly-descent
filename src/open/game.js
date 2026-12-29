@@ -7,7 +7,7 @@ import { createWorldMap } from './core/worldMap.js'
 import { createColliders } from './core/colliders.js'
 import { bodyOverlap, resolveContact } from './core/dynamics.js'
 import { clamp, wrapAngle } from './core/noise.js'
-import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES } from './core/mapData.js'
+import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES, STATE_GARAGE } from './core/mapData.js'
 import { createCar, TUNINGS } from './cars/drive.js'
 import { loadPeople } from './person/index.js'
 import { createPedestrians } from './person/pedestrians.js'
@@ -15,7 +15,7 @@ import { createScenery } from './scenery/index.js'
 import { createBuildings, extendGround } from './buildings/index.js'
 import { createAirports } from './airports/index.js'
 import { createEffects } from './cars/effects.js'
-import { CAR_MODELS, loadCarModel, loadPoliceModel, loadTrafficModels, disposeCarModels } from './cars/models.js'
+import { CAR_MODELS, STATE_CARS, loadCarModel, loadPoliceModel, loadTrafficModels, disposeCarModels } from './cars/models.js'
 import { createTraffic } from './traffic/traffic.js'
 import { createPolice } from './traffic/police.js'
 import { createEscort } from './traffic/escort.js'
@@ -30,6 +30,7 @@ import { createInput } from './input.js'
 import { createCameraRig, CAMERA_MODES } from './camera.js'
 import { createWalker } from './walker.js'
 import { createStaff } from './staff.js'
+import { createGlow } from './traffic/police-glow.js'
 import { createGovernment } from './government/index.js'
 
 const SAVE = 'deadly-descent-open-1'
@@ -37,6 +38,7 @@ const TRAFFIC = { low: 14, medium: 22, high: 30 }
 // Own cars that wait in the city garages: model, and which of its finishes. Two in each garage, the third bay stays free.
 const CITY_CARS = [['eclass', 1], ['defender', 2], ['ferrari', 2], ['eclass', 2], ['challenger', 1], ['defender', 1]]
 const AIRCRAFT = [['turboprop', 'TBM turboprop'], ['bizjet', 'Falcon business jet'], ['fighter', 'Mirage fighter jet'], ['fighter2', 'Second Mirage'], ['airliner', 'Boeing 737 airliner']]
+const OFFICIAL = [['limo', STATE_GARAGE.bays[0], 'limo-state'], ['state-suv', STATE_GARAGE.bays[1], 'suv-state'], ['limo', HOUSE.stateSlot, 'limo-home']] // Car, where it stands, and its own name.
 const DESK = { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6], bodyguards: [0, 6, 4] } // Least, most, and what the player starts with.
 const HOUR = 150 // Real seconds per hour of game time.
 const STATS = {
@@ -77,14 +79,15 @@ export async function createOpenWorld(canvas, callbacks) {
   extendGround(map, buildings.surfaceAt); extendGround(map, airports.surfaceAt)
   report(.4, 'Rolling out the cars'); await breathe()
   let done = 0
-  const step = (promise, label) => promise.then(value => { report(.4 + .5 * ++done / 11, label); return value })
-  const [carGroups, policeModel, trafficModels, people, helicopters, planes, jets, cityGroups] = await Promise.all([
+  const step = (promise, label) => promise.then(value => { report(.4 + .5 * ++done / 12, label); return value })
+  const [carGroups, policeModel, trafficModels, people, helicopters, planes, jets, cityGroups, stateGroups] = await Promise.all([
     Promise.all(CAR_MODELS.map(item => step(loadCarModel(item.id), item.name))),
     step(loadPoliceModel(), 'Briefing the police'), step(loadTrafficModels(), 'Filling the roads'), step(loadPeople(), 'Waking the town'),
     step(Promise.all([createHelicopter({ map, colliders, emit }), createHelicopter({ map, colliders, emit })]), 'Fuelling the helicopters'),
     step(Promise.all([createPlane({ map, colliders, emit }), createPlane({ map, colliders, emit })]), 'Preparing the runway'),
     step(Promise.all(AIRCRAFT.map(([id]) => createJet(id.replace('2', ''), { map, colliders, emit }))), 'Rolling out the jets'),
     step(Promise.all(CITY_CARS.map(([id]) => loadCarModel(id))), 'Stocking the city garages'),
+    step(Promise.all(OFFICIAL.map(([id]) => loadCarModel(id))), 'Polishing the state cars'),
   ])
   report(.93, 'Opening the garage'); await breathe()
 
@@ -95,13 +98,15 @@ export async function createOpenWorld(canvas, callbacks) {
     const body = createCar({ map, colliders, emit, dims: group.userData.dims || item.dims, tuning: TUNINGS[type] })
     const color = state.paints[id] || finish.color
     group.userData.paint?.color.set(color); scene.add(group)
-    vehicles.push({ id, name: item.name, kind: 'car', city: id !== item.id, type, item, body, model: group, slot, color, door: group.userData.door, seat: group.userData.seat })
+    if (item.official) Object.assign(body, { phase: 0, siren: false, lampAhead: body.hl - .1, lampHeight: .62 })
+    vehicles.push({ id, name: item.name, kind: 'car', official: !!item.official, city: id !== item.id, type, item, body, model: group, slot, color, door: group.userData.door, seat: group.userData.seat })
   }
   CAR_MODELS.forEach((item, i) => addCar(item, carGroups[i], HOUSE.carSlots[i], item.finishes[0]))
   CITY_CARS.forEach(([id, finish], i) => {
     const item = CAR_MODELS.find(car => car.id === id), garage = CITY_GARAGES[Math.floor(i / 2)]
     addCar(item, cityGroups[i], garage.bays[i % 2], item.finishes[finish % item.finishes.length], `${garage.id}-${i % 2}`)
   })
+  OFFICIAL.forEach(([id, slot, own], i) => { const item = STATE_CARS.find(car => car.id === id); addCar(item, stateGroups[i], slot, item.finishes[0], own) })
   const addAircraft = (id, name, body, slot, sound = body.kind) => { scene.add(body.model); vehicles.push({ id, name, kind: body.kind, type: sound, body, model: body.model, slot, door: body.door, seat: body.seat }) }
   addAircraft('heli-home', 'Helicopter', helicopters[0], HOUSE.helipad)
   addAircraft('plane-home', 'Private plane', planes[0], HOME_AIRFIELD.planeSlot)
@@ -109,7 +114,7 @@ export async function createOpenWorld(canvas, callbacks) {
   addAircraft('plane-airport', 'Airport plane', planes[1], AIRPORT.planeSlot)
   AIRCRAFT.forEach(([id, name], i) => addAircraft(id, name, jets[i], HOME_AIRFIELD.jetSlots[id] || AIRPORT.airlinerSlot, id === 'turboprop' ? 'plane' : 'jet'))
   const pose = vehicle => vehicle.kind === 'car' ? vehicle.body.applyTo(vehicle.model) : vehicle.body.applyToModel()
-  function park(vehicle) { vehicle.body.place(vehicle.slot.x, vehicle.slot.z, vehicle.slot.heading); vehicle.body.repair(); vehicle.awake = 1.5; vehicle.wrecked = 0; pose(vehicle) }
+  function park(vehicle) { if (vehicle.official) vehicle.body.siren = false; vehicle.body.place(vehicle.slot.x, vehicle.slot.z, vehicle.slot.heading); vehicle.body.repair(); vehicle.awake = 1.5; vehicle.wrecked = 0; pose(vehicle) }
 
   const traffic = createTraffic({ scene, map, colliders, emit, models: trafficModels, count: TRAFFIC[state.quality] })
   let policeUsed = false
@@ -177,6 +182,7 @@ export async function createOpenWorld(canvas, callbacks) {
   /** The driver stays visible at the wheel, except from inside the car. */
   // With the motorcade on there is a driver at the wheel, the secretary in front and the player in the back, or at the wheel if they
   // like. The driving keys always work: from the back seat the driver does what the player asks.
+  const stateGlow = createGlow(scene, 1), flashing = [] // The blue lights of the state car.
   let limousine = null, front = false, stopping = false, backing = null
   const riding = () => current?.kind === 'car' && escort.state.on, inBack = () => riding() && !front
   function setSeat(value) {
@@ -211,7 +217,7 @@ export async function createOpenWorld(canvas, callbacks) {
   function enter(vehicle) {
     const door = local(vehicle.body, vehicle.door?.x ?? -1.4, vehicle.door?.z ?? 0)
     walker.place(door.x, door.z, vehicle.body.heading + Math.PI / 2, vehicle.body.y + .2)
-    prompt = null; audio.unlock(); audio.play('door'); government.guards.dismiss(suvs())
+    prompt = null; audio.unlock(); audio.play('door'); const rides = suvs(); government.guards.dismiss(rides.length || vehicle.kind !== 'car' ? rides : [vehicle.body])
     const finish = once(() => {
       action = null; current = vehicle; state.mode = vehicle.kind; vehicle.awake = 2
       if (vehicle.kind === 'car') { vehicle.body.engineOn = true; avatar.placeAtCar(vehicle.model, 'drive', chair(vehicle)); avatar.play('drive') } else avatar.stop()
@@ -235,11 +241,11 @@ export async function createOpenWorld(canvas, callbacks) {
       return !colliders.pushCircle(probe, .36) && Math.abs(map.heightAt(p.x, p.z) - body.y) < 2.5
     }) || spots[0]
     const p = local(body, free[0], free[1])
-    if (vehicle.kind === 'car') body.stop()
+    if (vehicle.kind === 'car') { body.stop(); body.siren = false }
     audio.play('door'); vehicle.awake = 3
     standAt(p.x, p.z, body.heading, body.y + .3); rig.snap(body.heading)
     current = null; state.mode = 'foot'; input.clear()
-    if (escort.state.on || wingmen.state.on) government.guards.join(desk.bodyguards, walker, suvs())
+    const rides = suvs(); government.guards.join(desk.bodyguards, walker, rides.length || vehicle.kind !== 'car' ? rides : [body])
     avatar.passenger = false
     if (vehicle.kind !== 'car' || rear || free !== spots[0]) { avatar.stop(); return }
     const finish = once(() => { action = null; walker.place(avatar.object.position.x, avatar.object.position.z, body.heading - Math.PI / 2, body.y + .3) })
@@ -337,6 +343,7 @@ export async function createOpenWorld(canvas, callbacks) {
     current = null; action = null; state.mode = 'foot'; state.combo = 0; avatar.stop()
     police.reset(); crowd.reset(); vehicles.forEach(park)
     standAt(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.heading); rig.snap(HOUSE.spawn.heading); input.clear(); refreshPlayer()
+    government.guards.join(desk.bodyguards, walker)
   }
   function later(seconds, fn) { setTimeout(() => { if (!disposed) fn() }, seconds * 1000) }
   function bust(fine) {
@@ -382,11 +389,11 @@ export async function createOpenWorld(canvas, callbacks) {
   function refreshPlayer() {
     const body = current ? current.body : walker
     player.mode = state.mode; player.body = current?.body || null
-    player.x = body.x; player.y = body.y; player.z = body.z; player.vx = body.vx; player.vz = body.vz; player.speed = Math.hypot(body.vx, body.vz)
+    player.heading = body.heading; player.x = body.x; player.y = body.y; player.z = body.z; player.vx = body.vx; player.vz = body.vz; player.speed = Math.hypot(body.vx, body.vz)
     player.parked.length = 0
     for (const vehicle of vehicles) if (vehicle !== current && Math.hypot(vehicle.body.x - player.x, vehicle.body.z - player.z) < 500) player.parked.push(vehicle.body)
     for (const body of guards.bodies) if (Math.hypot(body.x - player.x, body.z - player.z) < 500) player.parked.push(body)
-    player.escorted = escort.state.on
+    player.escorted = escort.state.on || !!current?.official // Nobody stops a state car.
   }
   function touching(a, b) {
     const contact = bodyOverlap(a, b)
@@ -437,6 +444,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (current?.kind === 'car') limousine = current
     staff.update(dt, escort.state.on ? limousine : null, CAMERA_MODES.car[rig.modes.car % CAMERA_MODES.car.length] === 'cockpit' && riding(), riding() && front)
     escort.update(dt, player, scenery.night); wingmen.update(dt, player, scenery.night); guards.update(dt, player, scenery.night)
+    flashing.length = 0; if (current?.body.siren) flashing.push(current.body); stateGlow.update(flashing, state.elapsed, scenery.night)
     around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const list of [police.units, escort.units]) for (const unit of list) around.push(unit)
     crowd.update(dt, player, camera, around)
     if (current?.kind === 'car') tyreEffects(current, dt)
@@ -466,6 +474,7 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   const listener = { distance: 0, pan: 0 }
   function nearestSiren() {
+    if (current?.body.siren) { listener.distance = 16; listener.pan = 0; return listener } // One's own, heard from inside.
     listener.distance = Infinity
     const list = police.state.status !== 'clear' ? police.units : escort.state.loud > 0 ? escort.units : null
     if (!list) return null
@@ -519,7 +528,9 @@ export async function createOpenWorld(canvas, callbacks) {
       speed: playing ? player.speed : 0, slip: body?.slip || 0, surface: body?.surface || walker.surface, wind: clamp(player.speed / 70, 0, 1),
       siren: { on: !!siren, distance: siren?.distance || 0, pan: siren?.pan || 0 }, night, foot: { speed: playing && !current ? walker.speed : 0, surface: walker.surface },
     })
-    if (playing && input.held.horn && !state.horn && current?.kind === 'car') audio.play('horn')
+    if (playing && input.held.horn && !state.horn && current?.kind === 'car') {
+      if (current.official) { current.body.siren = !current.body.siren; toast(current.body.siren ? 'Siren on. Traffic makes way for you' : 'Siren off') } else audio.play('horn')
+    }
     state.horn = input.held.horn
   }
   function draw() {
@@ -582,6 +593,7 @@ export async function createOpenWorld(canvas, callbacks) {
     setDesk(change) {
       for (const [name, [least, most]] of Object.entries(DESK)) if (Number.isFinite(change?.[name])) desk[name] = clamp(Math.round(change[name]), least, most)
       if (guards.state.count !== desk.guards) guards.setCount(desk.guards)
+      if (!current && !action && state.phase !== 'ready' && government.guards.state.count !== desk.bodyguards) government.guards.join(desk.bodyguards, walker)
       save(); sendHud()
     },
     setWaypoint(x, z) { state.waypoint = x === null || x === undefined ? null : { x, z } },
@@ -593,7 +605,7 @@ export async function createOpenWorld(canvas, callbacks) {
     destroy() {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
-      government.destroy(); staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      government.destroy(); stateGlow.destroy(); staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
       composer.dispose(); target.dispose(); renderer.dispose()
     },
   }

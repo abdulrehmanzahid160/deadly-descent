@@ -41,8 +41,8 @@ export function createBodyguards({ scene, colliders, people, floorAt, max = 6 })
     facing = player.heading; state.on = count > 0; state.count = count
     team.forEach((g, i) => {
       if (i >= count) { g.out = false; g.avatar.object.visible = false; return }
-      const car = cars.length ? cars[i % cars.length] : null, side = i % (cars.length * 2 || 1) < cars.length ? 1 : -1
-      if (car) { const s = Math.sin(car.heading), c = Math.cos(car.heading), r = side * (car.hw + .55); put(g, car.x + c * r - s * .7, car.z + s * r + c * .7, car.y + .5, car.heading + side * Math.PI / 2) }
+      const car = cars.length ? cars[i % cars.length] : null, side = i % (cars.length * 2 || 1) < cars.length ? 1 : -1, along = .7 - 1.7 * Math.floor(i / (cars.length * 2 || 1)) // Two at the front doors, the next two at the back doors.
+      if (car) { const s = Math.sin(car.heading), c = Math.cos(car.heading), r = side * (car.hw + .55); put(g, car.x + c * r + s * along, car.z + s * r - c * along, car.y + .5, car.heading + side * Math.PI / 2) }
       else { const p = slot(i, player); put(g, p.x, p.z, player.y + .4, player.heading) }
     })
   }

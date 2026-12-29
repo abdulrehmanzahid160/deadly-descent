@@ -36,13 +36,13 @@ export function createGlow(scene, most) {
     let n = 0, p = 0
     const power = .16 + night * .8
     for (const u of units) {
-      const c = Math.cos(u.heading), s = Math.sin(u.heading)
+      const c = Math.cos(u.heading), s = Math.sin(u.heading), f = u.lampAhead || 0
       if (u.siren) for (const side of [0, 1]) {
         const on = flash(time + u.phase, side), x = (side ? 1 : -1) * .5
         if (!on) continue
         item.position.set(u.x + c * x * 5, u.y + .1, u.z + s * x * 5); item.rotation.set(u.pitch, -u.heading, -u.roll); item.scale.set(13, 1, 13); item.updateMatrix()
         pools.setMatrixAt(n, item.matrix); pools.setColorAt(n++, side ? color.setRGB(.05, .2, 1).multiplyScalar(on * power) : color.setRGB(1, .04, .03).multiplyScalar(on * power))
-        place[p * 3] = u.x + c * x; place[p * 3 + 1] = u.y + u.height + .12; place[p * 3 + 2] = u.z + s * x
+        place[p * 3] = u.x + c * x + s * f; place[p * 3 + 1] = u.y + (u.lampHeight ?? u.height + .12); place[p * 3 + 2] = u.z + s * x - c * f
         const g = on * (.55 + night * .9)
         tint[p * 3] = side ? .12 * g : g; tint[p * 3 + 1] = side ? .3 * g : .1 * g; tint[p * 3 + 2] = side ? g : .08 * g; p++
       }

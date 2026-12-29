@@ -28,7 +28,7 @@ const finite = car => {
 }
 
 test('speed, acceleration and brakes per tuning', () => {
-  const want = { super: [3.6, 270], muscle: [5.2, 225], suv: [6.3, 180], classic: [6.2, 200], sedan: [5.4, 208], pickup: [7.6, 180] }
+  const want = { super: [3.6, 270], muscle: [5.2, 225], suv: [6.3, 180], classic: [6.2, 200], sedan: [5.4, 208], limo: [4.7, 222], pickup: [7.6, 180] }
   for (const id of Object.keys(TUNINGS)) {
     let car = make(id), hundred = 0, time = 0
     car.place(0, 0, 0)
@@ -52,7 +52,7 @@ test('speed, acceleration and brakes per tuning', () => {
 })
 
 test('the tunings differ the way their names promise', () => {
-  assert.deepEqual(Object.keys(TUNINGS).sort(), ['classic', 'muscle', 'pickup', 'sedan', 'super', 'suv'])
+  assert.deepEqual(Object.keys(TUNINGS).sort(), ['classic', 'limo', 'muscle', 'pickup', 'sedan', 'super', 'suv'])
   const cornering = (id, surface) => {
     const car = make(id, field(surface)); car.place(0, 0, 0, 20); let turn = 0, lean = 0
     for (let i = 0; i < 90; i++) {
