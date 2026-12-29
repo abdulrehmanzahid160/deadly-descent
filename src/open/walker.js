@@ -6,10 +6,11 @@ const WALK = 1.7, RUN = 5.6, GRAVITY = 18, STEP_UP = .55
 
 /** Moves a person: camera-relative walking, running, jumping, slopes, walls, roofs and parked vehicles. */
 export function createWalker({ map, colliders }) {
-  const me = { x: 0, y: 0, z: 0, heading: 0, vx: 0, vy: 0, vz: 0, speed: 0, turning: 0, grounded: true, surface: 'paving' }
+  const me = { x: 0, y: 0, z: 0, heading: 0, vx: 0, vy: 0, vz: 0, speed: 0, turning: 0, grounded: true, surface: 'paving', inside: null }
   const ground = {}, contact = { nx: 0, nz: 0, depth: 0 }, box = { kind: 'box', x: 0, z: 0, hx: 0, hz: 0, cos: 1, sin: 0 }
   function floorAt(x, z) {
-    map.groundAt(x, z, ground)
+    // In a room below ground the landscape above does not count.
+    if (me.inside) { ground.y = me.inside.y; ground.surface = me.inside.surface } else map.groundAt(x, z, ground)
     const roof = colliders.roofAt(x, z, me.y)
     if (roof !== null && roof > ground.y) { ground.y = roof; ground.surface = 'concrete' }
     return ground

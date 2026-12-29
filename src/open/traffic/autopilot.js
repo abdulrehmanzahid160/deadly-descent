@@ -18,6 +18,7 @@ function destinations() {
     ...CITY_GARAGES.map(g => ({
       id: g.id, name: g.name, x: g.x + Math.sin(g.opensToward) * 10, z: g.z - Math.cos(g.opensToward) * 10,
     })),
+    { id: 'capital', name: 'Government House', ...coords(PLACES.find(p => p.id === 'capital')) },
     { id: 'airport', name: 'Commercial airport', x: gate.x, z: area('apron').z - 18 },
     { id: 'lookout', name: 'Highway lookout', x: lookout[0], z: lookout[1] },
     { id: 'lake', name: 'Mirror Lake', ...coords(PLACES.find(p => p.id === 'lake')) },

@@ -7,7 +7,7 @@ export const CAMERA_MODES = { foot: ['near', 'far'], car: ['chase', 'far', 'hood
 /** One camera for everything: over the shoulder, behind a vehicle, on the bonnet, in the seat, or orbiting the title screen. */
 export function createCameraRig(camera, { map, colliders }) {
   const position = new THREE.Vector3(), target = new THREE.Vector3(), seat = new THREE.Vector3(), turnQuat = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ')
-  const rig = { yaw: 0, pitch: .12, lookYaw: 0, lookPitch: 0, shake: 0, modes: { foot: 0, car: 0, heli: 0, plane: 0 }, distance: 5 }
+  const rig = { yaw: 0, pitch: .12, lookYaw: 0, lookPitch: 0, shake: 0, modes: { foot: 0, car: 0, heli: 0, plane: 0 }, distance: 5, inside: null }
   let time = 0
   /** How far the camera may sit behind its target before a building gets in the way. */
   function clearDistance(x, y, z, dx, dy, dz, distance) {
@@ -30,7 +30,7 @@ export function createCameraRig(camera, { map, colliders }) {
     const free = clearDistance(tx, y, tz, dx, dy, dz, distance)
     rig.distance = free < rig.distance ? free : lerp(rig.distance, free, ease(4, dt))
     position.set(tx + dx * rig.distance, y + dy * rig.distance, tz + dz * rig.distance)
-    position.y = Math.max(position.y, map.heightAt(position.x, position.z) + .35)
+    position.y = rig.inside ? clamp(position.y, rig.inside.y + .3, rig.inside.top - .35) : Math.max(position.y, map.heightAt(position.x, position.z) + .35)
     target.set(tx, y, tz)
   }
   function applyFov(fov, dt, near) {

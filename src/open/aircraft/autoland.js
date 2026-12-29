@@ -1,4 +1,4 @@
-import { AIRPORT, CITY_GARAGES, HOUSE, PLAY_LIMIT } from '../core/mapData.js'
+import { AIRPORT, CAPITAL, CITY_GARAGES, HOUSE, PLAY_LIMIT } from '../core/mapData.js'
 import { clamp, wrapAngle } from '../core/noise.js'
 import { JET_TYPES, LIGHT_PLANE } from './jet-types.js'
 import { approachSpeed, RUNWAYS } from './flight-assist.js'
@@ -10,6 +10,7 @@ const pads = [
   { ...HOUSE.helipad, name: 'Home Helipad' },
   ...CITY_GARAGES.map(garage => ({ ...garage.helipad, name: garage.name })),
   { ...AIRPORT.helicopterSlot, r: 9, name: AIRPORT.name },
+  { ...CAPITAL.helipad, name: CAPITAL.name },
 ]
 
 function arc(points, cx, cz, h, end, direction, radius) {

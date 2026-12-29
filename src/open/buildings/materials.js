@@ -7,7 +7,7 @@ import { paintAtlas } from './atlas.js'
 const HEAD_VERTEX = `
 attribute vec4 tint; attribute vec4 aux; attribute vec2 tuv;
 uniform float uNight, uTime;
-varying vec2 vTuv; varying vec3 vTint; flat varying vec3 vAux;
+varying vec2 vTuv; varying vec3 vTint; flat varying vec3 vAux; varying float vSnow;
 float glowOf() {
   float g = aux.y / 255.; g = g * g * 8.; int m = int(aux.z + .5);
   if (m == 0) return g * uNight;
@@ -17,11 +17,13 @@ float glowOf() {
   if (m == 4) return -g * mix(.26, 1., uNight); // Negative: warm room light.
   return g * step(fract(uTime * .7), .08);
 }`
-const BODY_VERTEX = `vTuv = tuv + (int(aux.x + .5) == ${L.water} ? vec2(uTime * .021, sin(uTime * .4) * .03) : vec2(0.)); vTint = pow(tint.rgb, vec3(2.2)); vAux = vec3(aux.x, glowOf(), aux.w);`
+// Above SNOW_LINE everything that faces up carries snow: roofs, ledges and trees of the capital, not its cleared streets.
+const SNOW_LINE = '238.4'
+const BODY_VERTEX = `vSnow = step(${SNOW_LINE}, (modelMatrix * vec4(position, 1.)).y) * smoothstep(.28, .62, normal.y); vTuv = tuv + (int(aux.x + .5) == ${L.water} ? vec2(uTime * .021, sin(uTime * .4) * .03) : vec2(0.)); vTint = pow(tint.rgb, vec3(2.2)); vAux = vec3(aux.x, glowOf(), aux.w);`
 const HEAD_FRAGMENT = `
 uniform sampler2DArray uColour, uSurface; uniform float uNight;
-varying vec2 vTuv; varying vec3 vTint; flat varying vec3 vAux;
-vec4 surfaceTexel;
+varying vec2 vTuv; varying vec3 vTint; flat varying vec3 vAux; varying float vSnow;
+vec4 surfaceTexel; float snowCover;
 vec3 roomLight(vec3 c) { return vAux.y < 0. ? c * -vAux.y * vec3(1.12, .9, .66) : c * vAux.y; }
 vec3 bumped(vec3 eye, vec3 N, vec2 uv, vec2 m) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 s0 = dFdx(uv), s1 = dFdy(uv);
@@ -47,15 +49,16 @@ function patch(material, uniforms, kind) {
       f = f.replace('#include <map_fragment>', `
           vec4 texel = texture(uColour, vec3(vTuv, vAux.x));
           surfaceTexel = texture(uSurface, vec3(vTuv, vAux.x));
-          ${kind === 'atlas' ? 'diffuseColor.rgb = texel.rgb * vTint;' : 'diffuseColor.rgb = texel.rgb * mix(vTint, vec3(1.), surfaceTexel.b);'}`)
+          ${kind === 'atlas' ? 'diffuseColor.rgb = texel.rgb * vTint;' : 'diffuseColor.rgb = texel.rgb * mix(vTint, vec3(1.), surfaceTexel.b);'}
+          ${kind === 'atlas' ? '' : 'snowCover = smoothstep(.25, .6, vSnow * (.7 + .5 * texel.g)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .95) * (.92 + .1 * texel.r), snowCover);'}`)
       if (kind === 'atlas') {
         f = f.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(.04, texel.a);')
           .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = roomLight(surfaceTexel.rgb);')
       } else {
-        f = f.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(texel.a * vAux.z / 128., .04, 1.);')
+        f = f.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(clamp(texel.a * vAux.z / 128., .04, 1.), .82, snowCover);')
           .replace('#include <metalnessmap_fragment>', `
           bool distant = vAux.x > ${L.farShutter - .5} && vAux.x < ${L.farModern + .5};
-          float metalnessFactor = distant ? 0. : surfaceTexel.a;`)
+          float metalnessFactor = distant ? 0. : surfaceTexel.a * (1. - snowCover);`)
           .replace('#include <normal_fragment_maps>', 'normal = bumped(-vViewPosition, normal, vTuv, (surfaceTexel.xy * 2. - 1.) * faceDirection);')
           .replace('#include <emissivemap_fragment>', `
           totalEmissiveRadiance = roomLight(diffuseColor.rgb);

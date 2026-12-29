@@ -5,6 +5,7 @@ const COUNTS = [
   ['suvs', 'SUVs in the motorcade', 10],
   ['police', 'Police cars in the motorcade', 6],
   ['guards', 'Security cars at home', 12],
+  ['bodyguards', 'Bodyguards on foot', 6],
 ]
 
 const kilometres = metres => `${(Math.max(0, metres) / 1000).toFixed(1)} km`

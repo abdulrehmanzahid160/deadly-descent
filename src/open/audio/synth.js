@@ -248,6 +248,37 @@ function tune(notes, seconds, decay, mellow) {
 const busted = () => tune([[0, 57, .8], [0, 60, .6], [.24, 55, .8], [.24, 58, .6], [.5, 50, 1], [.5, 53, .8], [.5, 38, .7]], 1.9, .32, 1.3)
 const escaped = () => tune([[0, 67, .6], [.11, 72, .6], [.22, 76, .65], [.36, 79, .8], [.36, 60, .5], [.36, 72, .4]], 1.7, .3, .7)
 const whoosh = random => finish(sweep(.62, random, u => lerp(1150, 380, smoothstep(.25, .75, u)), u => Math.sin(Math.PI * u ** .8) ** 2.4, .8), 1, .01, .06)
+/** Two-tone klaxon of the war room. */
+function alarm() {
+  const out = make(1.5)
+  for (const [from, hz] of [[0, 370], [.75, 296]]) for (let k = 1; k <= 7; k++) for (let i = 0, n = Math.floor(.7 * RATE), at = Math.floor(from * RATE); i < n; i++) {
+    const t = i / RATE, a = Math.min(1, t * 30) * Math.min(1, (.7 - t) * 18) * (k % 2 ? 1 : .55) / k ** .8
+    out[at + i] += a * Math.sin(TAU * hz * k * t)
+  }
+  return finish(out, 1, .01, .05)
+}
+/** A big rocket motor: it lights, roars and climbs away. */
+function rocket(random) {
+  const seconds = 9, out = make(seconds), low = filter(white(out.length, random), 'low', 210, .7), mid = filter(white(out.length, random), 'band', 620, .5)
+  for (let i = 0; i < out.length; i++) { const t = i / RATE, up = smoothstep(0, .7, t), away = 1 - smoothstep(3.5, seconds, t); out[i] = up * away * (low[i] * 2.6 + mid[i] * .9 * (.75 + .25 * Math.sin(t * 61 + Math.sin(t * 23) * 2)) * (1 - .6 * smoothstep(2, 6, t))) }
+  return finish(out, 1, .05, .8)
+}
+/** Far away and very large: a sharp front, then a long rolling echo. */
+function boom(random) {
+  const seconds = 7, out = make(seconds), low = filter(white(out.length, random), 'low', 120, .8)
+  for (let i = 0; i < out.length; i++) { const t = i / RATE; out[i] = low[i] * 3.4 * (Math.exp(-t * 1.1) + .35 * Math.exp(-(((t - 1.5) / .5) ** 2)) + .22 * Math.exp(-(((t - 3) / .8) ** 2))) }
+  ring(out, 0, [[31, 1.6, .5], [47, 1.1, .35], [68, .7, .2]], .004); puff(out, 0, 1.6, .06, random, 'low', 900, .7, .002)
+  return finish(out, 1, .003, 1)
+}
+function beep() { const out = make(.16); ring(out, 0, [[1240, .6, .06], [2480, .16, .03]], .002); return finish(out, 1, .002, .04) }
+/** The lift: doors, a motor humming down, a stop and a soft bell. */
+function lift(random) {
+  const out = make(3.2); let a = 0
+  puff(out, .02, .5, .05, random, 'low', 700, .7, .01)
+  for (let i = 0; i < out.length; i++) { const t = i / RATE, on = smoothstep(.35, .7, t) * (1 - smoothstep(2.2, 2.5, t)); a += (58 + 14 * on) / RATE; out[i] += on * .3 * (Math.sin(TAU * a) + .5 * Math.sin(TAU * 2.01 * a) + .2 * Math.sin(TAU * 4.98 * a)) }
+  ring(out, 2.5, [[90, .6, .06], [180, .3, .04]], .003); ring(out, 2.62, bell(1046, .4, .25), .002)
+  return finish(out, 1, .01, .2)
+}
 function step(kind, random) {
   const out = make(.26)
   if (kind === 'hard') {
@@ -283,7 +314,7 @@ function bird(kind, random) {
 
 const SHOTS = {
   crash0: r => crash(r, 0), crash1: r => crash(r, .45), crash2: r => crash(r, .5), crash3: r => crash(r, .85), crash4: r => crash(r, 1),
-  horn, door, engineStart, turbineStart, splash, cash, click, busted, escaped, whoosh,
+  horn, door, engineStart, turbineStart, splash, cash, click, busted, escaped, whoosh, alarm, rocket, boom, beep, lift,
 }
 for (const kind of ['hard', 'gravel', 'grass', 'snow', 'water']) for (let i = 0; i < 3; i++) SHOTS[`step-${kind}${i}`] = r => step(kind, r)
 for (let i = 0; i < 4; i++) SHOTS[`bird${i}`] = r => bird(i, r)

@@ -394,3 +394,56 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
   .dd-delta { opacity: 1; }
   .dd-loading.is-done { visibility: hidden; }
 }
+
+/* The president's panel. It stands at the right so the desk and the big screen stay in view. */
+.dd-cover { position: absolute; inset: 0; z-index: 2; background: #05090b; opacity: 0; pointer-events: none; transition: opacity .32s ease; }
+.dd-cover.is-on { opacity: 1; }
+.dd-command { position: absolute; z-index: 3; top: var(--edge); right: var(--edge); bottom: var(--edge); width: min(27em, calc(100% - 2 * var(--edge))); display: flex; flex-direction: column; padding: 1.2em 1.3em 0; background: rgba(9, 16, 19, .88); border: 1px solid var(--line); }
+.dd-command header { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; }
+.dd-command h2 { font-size: 2.3em; }
+.dd-command h3 { font-size: 1.02em; font-weight: 600; margin: 1.15em 0 .45em; }
+.dd-command p { color: var(--soft); }
+.dd-command p b { color: var(--text); }
+.dd-command small { font-size: var(--small); color: var(--dim); font-variant-numeric: tabular-nums; }
+.dd-tabs { display: flex; gap: 1.2em; margin-top: .8em; border-bottom: 1px solid var(--line); }
+.dd .dd-tabs button { position: relative; padding: .5em 0 .6em; color: var(--soft); border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.dd .dd-tabs button[aria-selected='true'] { color: var(--text); border-color: var(--acid); }
+.dd .dd-tabs button[aria-disabled='true'] { opacity: .5; }
+.dd-tabs i { position: absolute; top: .45em; right: -.65em; width: .5em; height: .5em; border-radius: 50%; background: var(--red); }
+.dd-command-page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 1em .2em 1.4em 0; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; }
+.dd-meters { display: grid; grid-template-columns: 1fr 1fr; gap: .8em 1.4em; }
+.dd-meter { display: grid; gap: .1em; color: var(--soft); }
+.dd-meter:nth-child(3) { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: baseline; }
+.dd-meter b { font-size: 1.7em; font-weight: 600; line-height: 1.15; color: var(--text); font-variant-numeric: tabular-nums; }
+.dd-meter:nth-child(3) b { font-size: 1.2em; }
+.dd-meter i { grid-column: 1 / -1; height: .45em; background: linear-gradient(90deg, var(--tone, var(--text)) calc(var(--v) * 100%), rgba(243, 245, 238, .16) 0); }
+.dd-meter.is-bad { --tone: var(--red); } .dd-meter.is-good { --tone: var(--acid); }
+.dd-meter.is-bad b { color: var(--red); } .dd-meter.is-good b { color: var(--acid); }
+.dd-command .dd-warning { margin-top: .9em; padding: .55em .8em; color: var(--text); background: rgba(255, 90, 79, .22); }
+.dd-tax { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 1em; margin-bottom: .5em; }
+.dd-tax output { font-variant-numeric: tabular-nums; }
+.dd-tax .dd-range { grid-column: 1 / -1; width: 100%; }
+.dd-budget { margin-bottom: .35em; } .dd .dd-budget .dd-round { width: 2.2em; height: 2.2em; }
+.dd-command-row { display: flex; flex-wrap: wrap; gap: .2em 1.4em; margin-top: 1em; }
+.dd .dd-command-row .dd-link { border-color: var(--line); } .dd .dd-command-row [aria-disabled='true'] { opacity: .5; cursor: default; }
+.dd-command .dd-decision { margin-top: 0; font-size: 1.45em; line-height: 1.2; }
+.dd-command .dd-options { margin-top: .4em; } .dd-command .dd-options li + li { border-top: 1px solid var(--line); }
+.dd-command .dd-place span { white-space: normal; }
+.dd-command .dd-place[aria-pressed='true'] { background: linear-gradient(90deg, rgba(213, 237, 131, .16), transparent); }
+.dd-news li { padding: .2em 0; color: var(--soft); } .dd-news li:first-child { color: var(--text); }
+.dd-choice { display: flex; border: 1px solid var(--line); }
+.dd .dd-choice button { flex: 1; min-height: 2.7em; padding: .4em .3em; display: grid; place-content: center; justify-items: center; line-height: 1.2; }
+.dd .dd-choice button + button { border-left: 1px solid var(--line); }
+.dd .dd-choice button[aria-pressed='true'] { background: var(--acid); color: var(--ink); } .dd-choice button[aria-pressed='true'] small { color: rgba(11, 19, 22, .75); }
+.dd-keys i { width: 1.6em; height: 1.6em; margin-bottom: .3em; border: 2px solid currentColor; border-radius: 50%; background: linear-gradient(currentColor, currentColor) center / .3em 1em no-repeat; transition: rotate .25s ease-out; }
+.dd-keys button[aria-pressed='true'] i { rotate: 90deg; } .dd .dd-keys button[aria-pressed='true'] { background: var(--red); }
+.dd-code { display: flex; align-items: center; justify-content: space-between; gap: 1em; } .dd-code b { font-size: 1.25em; letter-spacing: .12em; }
+.dd-code input { width: 6.2em; padding: .3em .2em .3em .45em; font: 600 1.5em/1.2 var(--ui); letter-spacing: .3em; color: var(--text); background: rgba(243, 245, 238, .08); border: 1px solid var(--dim); border-radius: 0; user-select: text; }
+.dd .dd-action { display: block; width: 100%; margin-top: 1.3em; padding: .75em 1em; font-weight: 600; font-size: 1.1em; color: var(--ink); background: var(--acid); }
+.dd .dd-action.is-danger { color: #fff; background: #c9281e; } .dd .dd-action:hover { filter: brightness(1.1); } .dd .dd-action[aria-disabled='true'] { opacity: .4; cursor: default; filter: none; }
+.dd-running, .dd-command .dd-running { font-size: 1.15em; color: var(--text); }
+.dd-report h3 { margin-top: 0; font-size: 1.2em; } .dd-report p { padding: .25em 0; }
+.dd-countdown { display: grid; justify-items: center; padding-top: 2em; } .dd-countdown p { font-size: 1.15em; } .dd-countdown b { font: 400 10em/1 var(--display); color: var(--red); font-variant-numeric: tabular-nums; }
+.dd-watch { position: absolute; z-index: 3; right: var(--edge); bottom: var(--edge); } .dd .dd-watch .dd-link { padding: .5em .8em; background: var(--glass); }
+@media (max-width: 640px), (max-aspect-ratio: 4/5) { .dd-command { left: var(--edge); width: auto; top: 34%; } }
+@media (prefers-reduced-motion: reduce) { .dd-cover, .dd-keys i { transition: none; } }

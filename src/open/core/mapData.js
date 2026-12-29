@@ -9,13 +9,17 @@ export const DRIVE_SIDE = 'right'
 export const LAKE = { x: -400, z: 30, rx: 330, rz: 185, y: 16 }
 
 // Flattened ground. Without a y, the height comes from the natural terrain when the map is built.
+// level: roads are already level this far outside it, so the edge never sticks out of a road that climbs up to it.
 // The estate (mansion in front, private airfield behind it) is a hilltop above the lake.
-const HILL = 106
+const HILL = 106, SNOW = 236
 export const PADS = [
   { id: 'house', x: -760, z: 700, hx: 78, hz: 44, blend: 190, y: HILL },
   { id: 'strip', x: -730, z: 828, hx: 370, hz: 84, blend: 190, y: HILL },
   { id: 'town', x: 500, z: 250, hx: 265, hz: 265, blend: 95 },
   { id: 'airport', x: 600, z: 1440, hx: 660, hz: 150, blend: 80 },
+  // The capital lies on a snowy shelf between the pass and the high peaks, with its missile silo just west of it.
+  { id: 'capital', x: -260, z: -1705, hx: 372, hz: 122, blend: 125, y: SNOW, level: 16 },
+  { id: 'silo', x: -748, z: -1722, hx: 40, hz: 36, blend: 55, y: SNOW + 4, level: 8 },
 ]
 
 // Paved areas that are not roads. Drivable, drawn as slabs AREA_LIFT above their pad.
@@ -41,6 +45,14 @@ export const AREAS = [
   { id: 'taxi-east', pad: 'airport', x: 960, z: 1479, hx: 10, hz: 20, surface: 'asphalt' },
   { id: 'apron', pad: 'airport', x: 540, z: 1370, hx: 210, hz: 40, surface: 'concrete' },
   { id: 'airport-gate', pad: 'airport', x: 500, z: 1310, hx: 28, hz: 21, surface: 'asphalt' },
+  { id: 'capital-runway', pad: 'capital', x: -260, z: -1606, hx: 345, hz: 13, surface: 'asphalt' },
+  { id: 'capital-taxiway', pad: 'capital', x: -432, z: -1628, hx: 9, hz: 9, surface: 'asphalt' },
+  { id: 'capital-apron', pad: 'capital', x: -432, z: -1653, hx: 56, hz: 16, surface: 'concrete' },
+  { id: 'capital-apron-lane', pad: 'capital', x: -396, z: -1677.5, hx: 4, hz: 8.5, surface: 'asphalt' },
+  { id: 'capital-helipad', pad: 'capital', x: -132, z: -1650, hx: 11, hz: 11, surface: 'concrete' },
+  { id: 'capital-helipad-lane', pad: 'capital', x: -132, z: -1673.5, hx: 3.5, hz: 12.5, surface: 'asphalt' },
+  { id: 'capital-plaza', pad: 'capital', x: -220, z: -1722, hx: 66, hz: 27.5, surface: 'paving' },
+  { id: 'silo-yard', pad: 'silo', x: -748, z: -1722, hx: 30, hz: 26, surface: 'concrete' },
 ]
 
 // The start of the game. The mansion faces north over the lake; the private airfield is behind it, to the south.
@@ -89,6 +101,18 @@ export const AIRPORT = {
   // Leave a clear lane at x = 484..516 from the gate to the apron so cars can drive in.
 }
 
+// The capital, up in the snow. The government house faces south over the square; the missiles stand in the yard west of the city.
+export const CAPITAL = {
+  name: 'Whitecrown',
+  runway: { x: -260, z: -1606, length: 690, width: 26, heading: Math.PI / 2 },
+  planeSlot: { x: -462, z: -1653, heading: Math.PI },
+  helipad: { x: -132, z: -1650, r: 9, heading: 0 },
+  house: { x: -220, z: -1774, hx: 38, hz: 12 }, // Its front wall is at z + hz.
+  door: { x: -220, z: -1759.4, heading: Math.PI }, // Where one stands after coming out.
+  square: { x: -220, z: -1716 },
+  silos: [[-764, -1734], [-740, -1734], [-764, -1712], [-740, -1712]].map(([x, z]) => ({ x, z, r: 3.4 })),
+}
+
 export const PLACES = [
   { id: 'home', name: 'Home', x: -784, z: 690, icon: 'home' },
   { id: 'home-airfield', name: 'Home Airfield', x: -730, z: 850, icon: 'airport' },
@@ -96,6 +120,7 @@ export const PLACES = [
   { id: 'airport', name: 'Valley International', x: 540, z: 1370, icon: 'airport' },
   { id: 'summit', name: 'Col de la Mort', x: -180, z: -1520, icon: 'summit' },
   { id: 'lake', name: 'Mirror Lake', x: -400, z: 30, icon: 'lake' },
+  { id: 'capital', name: 'Whitecrown', x: -220, z: -1712, icon: 'town' },
 ]
 
 // type decides the look. lanes = per direction. Later roads bend to meet earlier ones,
@@ -124,6 +149,22 @@ export const ROADS = [
   {
     id: 'pass', name: 'Col de la Mort', type: 'pass', lanes: 1, laneWidth: 3.5, median: 0, shoulder: .7, limit: 60, grade: .115, startOn: 'highway', endOn: 'highway', follow: .004,
     points: [[-600, -880], [-640, -960], [-780, -1010], [-900, -1055], [-935, -1115], [-870, -1160], [-650, -1165], [-480, -1185], [-430, -1240], [-495, -1292], [-700, -1295], [-850, -1312], [-892, -1370], [-825, -1422], [-600, -1435], [-380, -1462], [-180, -1520], [60, -1530], [255, -1475], [325, -1395], [250, -1325], [60, -1300], [-55, -1240], [-20, -1172], [160, -1150], [375, -1140], [490, -1065], [470, -960], [380, -880], [355, -768]],
+  },
+  {
+    id: 'capital-road', name: 'Crown Avenue', type: 'road', lanes: 1, laneWidth: 3.6, median: 0, shoulder: 1, limit: 60, grade: .1, startOn: 'pass', endOn: 'pass', follow: .004,
+    points: [[-540, -1441], [-544, -1472], [-586, -1496], [-654, -1526], [-676, -1580], [-656, -1642], [-600, -1684], [-520, -1690], [-370, -1690], [-220, -1690], [-60, -1690], [40, -1690], [98, -1682], [140, -1648], [152, -1604], [136, -1566], [98, -1553], [40, -1557], [12, -1552], [4, -1534]],
+  },
+  {
+    id: 'capital-west', name: 'Winter Street', type: 'street', lanes: 1, laneWidth: 3.6, median: 0, shoulder: .8, limit: 40, grade: .08, startOn: 'capital-road', endOn: 'capital-road', follow: .004,
+    points: [[-318, -1690], [-318, -1720], [-318, -1766], [-326, -1784], [-344, -1792], [-420, -1792], [-496, -1792], [-514, -1784], [-522, -1766], [-522, -1720], [-522, -1690]],
+  },
+  {
+    id: 'capital-east', name: 'Assembly Street', type: 'street', lanes: 1, laneWidth: 3.6, median: 0, shoulder: .8, limit: 40, grade: .08, startOn: 'capital-road', endOn: 'capital-road', follow: .004,
+    points: [[-122, -1690], [-122, -1720], [-122, -1766], [-114, -1784], [-96, -1792], [-36, -1792], [24, -1792], [42, -1784], [50, -1766], [50, -1720], [50, -1690]],
+  },
+  {
+    id: 'silo-road', name: 'Silo Road', type: 'drive', lanes: 1, laneWidth: 3, median: 0, shoulder: .4, limit: 30, grade: .12, startOn: 'capital-road', follow: .004, traffic: false,
+    points: [[-640, -1658], [-668, -1680], [-698, -1704], [-722, -1716]],
   },
   {
     id: 'driveway', name: 'Home Drive', type: 'drive', lanes: 1, laneWidth: 2.8, median: 0, shoulder: .2, limit: 30, grade: .115, startOn: 'valley-road', follow: .004, traffic: false,

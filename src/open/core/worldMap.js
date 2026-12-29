@@ -126,7 +126,7 @@ export function createWorldMap() {
     for (let i = 0; i <= segments; i++) {
       wish[i] = h[i] = natural(xs[i], zs[i])
       // Roads are level inside the flattened pads, so buildings and slabs line up with them.
-      const pad = padList.find(item => padDistance(item, xs[i], zs[i]) === 0)
+      const pad = padList.find(item => padDistance(item, xs[i], zs[i]) <= (item.level || 0))
       if (pad) { pinned[i] = 1; h[i] = pad.y + AREA_LIFT }
       const other = quickRoad(xs[i], zs[i])
       if (other && other.dist < other.road.halfWidth + LANDING) {
@@ -261,6 +261,8 @@ export function createWorldMap() {
     if (padDistance(pads.strip, x, z) < 30) return 'Home Airfield'
     if (padDistance(pads.town, x, z) < 40) return 'Marlow Town'
     if (padDistance(pads.airport, x, z) < 30) return 'Valley International'
+    if (padDistance(pads.silo, x, z) < 20) return 'Silo Field'
+    if (padDistance(pads.capital, x, z) < 40) return 'Whitecrown'
     const r = nearestRoad(x, z, 24)
     if (r) return r.road.name
     if (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.25) return 'Mirror Lake'

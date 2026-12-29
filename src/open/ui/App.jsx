@@ -7,6 +7,7 @@ import Hud from './Hud.jsx'
 import FullMap from './FullMap.jsx'
 import Menu from './Menu.jsx'
 import Desk from './Desk.jsx'
+import Command from './Command.jsx'
 import './ui.css'
 
 const loadGame = async (...args) => (await import('../game.js')).createOpenWorld(...args)
@@ -61,6 +62,7 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
   const [phase, setPhase] = useState('loading'), [game, setGame] = useState(null), [world, setWorld] = useState(null), [error, setError] = useState('')
   const [panel, setPanel] = useState(null) // null, 'map' or a menu page.
   const [deskOpen, setDeskOpen] = useState(false)
+  const commandOpen = useSyncExternalStore(hud.subscribe, () => !!hud.get().government?.panel), covered = useSyncExternalStore(hud.subscribe, () => !!hud.get().government?.cover)
   const [loaderGone, setLoaderGone] = useState(false)
   const [settings, setSettings] = useState(() => ({ volume: .8, muted: false, paints: {}, ...readSettings() }))
   const [coarse, setCoarse] = useState(() => matchMedia('(pointer: coarse)').matches), touch = forceTouch ?? coarse
@@ -85,6 +87,7 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
         onEvent(event) {
           if (disposed) return
           if (event.type === 'desk') deskEvent.current?.()
+          else if (event.type === 'panel') { if (document.pointerLockElement) document.exitPointerLock?.() }
           else feed.push(event)
         },
       })
@@ -144,7 +147,7 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
 
   useLayoutEffect(() => {
     keysRef.current = event => {
-      if (deskOpen) { overlayRef.current?.(event); event.stopImmediatePropagation(); return }
+      if (deskOpen || commandOpen && phase === 'playing') { overlayRef.current?.(event); event.stopImmediatePropagation(); return }
       if (event.ctrlKey || event.metaKey || event.altKey) return
       // While a menu is open the game must not see any key: Esc would close two levels at once.
       if (overlayRef.current) { overlayRef.current(event); event.stopImmediatePropagation(); return }
@@ -175,7 +178,9 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
     <GameContext value={context}>
       <main className={`dd is-${phase} ${touch ? 'is-touch' : ''}`}>
         <canvas ref={canvasRef} className="dd-view" aria-label="The game world" />
-        {game && (phase === 'playing' || phase === 'paused') && <div inert={phase === 'paused' || deskOpen} className={phase === 'paused' ? 'is-dimmed' : ''}><Hud onPause={() => game.pause()} onMap={openMap} onDesk={openDesk} deskOpen={deskOpen} /></div>}
+        {game && (phase === 'playing' || phase === 'paused') && <div inert={phase === 'paused' || deskOpen || commandOpen} hidden={commandOpen && phase === 'playing'} className={phase === 'paused' ? 'is-dimmed' : ''}><Hud onPause={() => game.pause()} onMap={openMap} onDesk={openDesk} deskOpen={deskOpen} /></div>}
+        {game && <div className={`dd-cover ${covered && phase === 'playing' ? 'is-on' : ''}`} />}
+        {phase === 'playing' && commandOpen && <Command keysRef={overlayRef} />}
         {phase === 'playing' && deskOpen && <Desk onClose={closeDesk} keysRef={overlayRef} />}
         {game && phase === 'ready' && !panel && <Title onStart={start} onOpen={setPanel} />}
         {game && phase === 'ready' && panel && <Menu section={panel} onSection={setPanel} onClose={() => setPanel(null)} {...page} />}

@@ -1,5 +1,5 @@
 // Where everything in the landscape goes. Pure logic: runs in Node, seeded, no Three.js.
-import { AIRPORT, HOME_AIRFIELD, HOUSE, LAKE, PLAY_LIMIT } from '../core/mapData.js'
+import { AIRPORT, CAPITAL, HOME_AIRFIELD, HOUSE, LAKE, PLAY_LIMIT } from '../core/mapData.js'
 import { seeded, fbm, noise2, ridged, smoothstep, clamp, lerp, wrapAngle } from '../core/noise.js'
 
 export const TREE_CHUNK = 128
@@ -38,12 +38,12 @@ export function createRules(map) {
   function pavedEdge(x, z) {
     const r = map.quickRoad(x, z)
     let d = r ? r.dist - r.road.halfWidth : 40
-    if (z > 530) for (const area of map.areas) d = Math.min(d, rectDistance(area, x, z))
+    if (z > 530 || z < -1540) for (const area of map.areas) d = Math.min(d, rectDistance(area, x, z))
     return d
   }
   const padEdge = (x, z) => { let d = 1e9; for (const pad of pads) d = Math.min(d, rectDistance(pad, x, z)); return d }
   /** Aircraft leave and arrive low over these widening strips: { runway, free length past each end }. */
-  const approaches = [{ runway: AIRPORT.runway, free: 950 }, { runway: HOME_AIRFIELD.runway, free: 320 }]
+  const approaches = [{ runway: AIRPORT.runway, free: 950 }, { runway: HOME_AIRFIELD.runway, free: 320 }, { runway: CAPITAL.runway, free: 320 }]
   const onApproach = (x, z) => approaches.some(({ runway, free }) => {
     const along = Math.abs(x - runway.x) - runway.length / 2
     return along > -40 && along < free && Math.abs(z - runway.z) < runway.width / 2 + 32 + Math.max(0, along) * .13
@@ -265,7 +265,7 @@ export function planPosts(map, rules, rails) {
 // Where a joining road leads: junction 'a' road id + end ('start' or 'end') -> names on the sign.
 const LEADS = {
   'valley-road:start': ['Home', 'Marlow Town'], 'valley-road:end': ['Marlow Town'], 'avenue:start': ['Marlow Town'], 'avenue:end': ['Marlow Town'],
-  'airport-road:start': [AIRPORT.name], 'pass:start': ['Col de la Mort'], 'pass:end': ['Col de la Mort'], 'driveway:start': ['Home'],
+  'airport-road:start': [AIRPORT.name], 'pass:start': ['Col de la Mort'], 'pass:end': ['Col de la Mort'], 'capital-road:start': [CAPITAL.name], 'capital-road:end': [CAPITAL.name], 'driveway:start': ['Home'],
 }
 
 /** Signs: { x, y, z, heading (the way the reader travels), type, label, lines, size: {w, h}, lift, posts }. */
