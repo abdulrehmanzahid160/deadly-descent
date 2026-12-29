@@ -38,7 +38,7 @@ export function buildAirfields(plan, w) {
   // ---- Home airfield ----
   const hy = area('home-runway').y, hr = HOME_AIRFIELD.runway, slot = HOME_AIRFIELD.planeSlot, hangar = HOME_AIRFIELD.hangar
   const strip = plan.zone('home-strip', { x: hr.x, z: 850, near: 800, far: 4000, shadow: false })
-  draw(strip, ['home-runway', 'home-apron', 'home-taxiway'])
+  draw(strip, ['home-runway', 'home-apron', 'home-taxiway', 'home-tower-apron'])
   w.at(strip, 0, 0, 0, 0, () => {
     runway(w, { x: hr.x, z: hr.z, length: hr.length, width: hr.width, y: hy, lights: 46, bars: 3 })
     taxiLine(w, [[-790, 868], [-790, 802], [slot.x, 796], [slot.x, slot.z]], hy, 10); taxiLine(w, [[-790, 812], [-790, 796], [-752, hangar.z], [-731, hangar.z]], hy, 9)

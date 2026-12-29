@@ -31,15 +31,36 @@ export function createScreens() {
 
   const text = (g, s, x, y, size, color, align = 'left', weight = 600) => { g.font = `${weight} ${size}px "Segoe UI", sans-serif`; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); g.textAlign = 'left' }
   function arcPoint(target, u, scale) { const x = px(target.x) * u + px(0) * (1 - u), y = py(target.z) * u + py(0) * (1 - u); return [x, y - Math.sin(Math.PI * u) * scale] }
-  function drawMap({ time, target, flight, result, rings, title, real, left: seconds, big, alarm }) {
+  /** An attack: every missile with its way, the interceptors that climb to meet them, and what is left. */
+  function drawRaid(g, time, raid, reach, { tracks, t: now }) {
+    const place = (k, u) => { const x0 = px(k.from.x), y0 = py(k.from.z), x1 = px(k.to.x), y1 = py(k.to.z), high = 50 + Math.hypot(x1 - x0, y1 - y0) * .2; return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - Math.sin(Math.PI * u) * high] }
+    for (const k of tracks) {
+      const [ex, ey] = place(k, 1), safe = !k.worth, color = safe ? '#9fb4bb' : k.status === 'hit' ? RED : AMBER
+      g.strokeStyle = g.fillStyle = color; g.lineWidth = 2; g.strokeRect(ex - 6, ey - 6, 12, 12); if (k.status === 'hit') { g.beginPath(); g.arc(ex, ey, 9 + Math.min(1, now - k.ended) * 14, 0, 7); g.fillStyle = safe ? 'rgba(160,180,187,.4)' : 'rgba(255,90,60,.55)'; g.fill() }
+      if (k.status === 'waiting') continue
+      g.setLineDash([5, 8]); g.strokeStyle = 'rgba(255,255,255,.2)'; g.beginPath(); for (let i = 0; i <= 30; i++) g.lineTo(...place(k, i / 30)); g.stroke(); g.setLineDash([])
+      const u = k.u, tail = Math.max(0, u - .3), [x, y] = place(k, u)
+      g.strokeStyle = safe ? '#9fb4bb' : RED; g.lineWidth = 4; g.beginPath(); for (let i = 0; i <= 16; i++) g.lineTo(...place(k, tail + (u - tail) * i / 16)); g.stroke()
+      if (k.ended) { if (k.status === 'down') { const s = 8 + Math.min(1, (now - k.ended) * 2) * 9; g.strokeStyle = GREEN; g.lineWidth = 4; g.beginPath(); g.moveTo(x - s, y - s); g.lineTo(x + s, y + s); g.moveTo(x + s, y - s); g.lineTo(x - s, y + s); g.stroke() } continue }
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 7 + Math.sin(time * 18 + k.id) * 1.5, 0, 7); g.fill()
+      if (k.status === 'locked') { const w = clamp((now - k.shot) / reach, 0, 1), [mx, my] = place(k, Math.min(1, u + (1 - w) * reach / k.flight)), cx = px(0), cy = py(0); g.strokeStyle = GREEN; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + (mx - cx) * w, cy + (my - cy) * w); g.stroke(); g.beginPath(); g.arc(x, y, 20, 0, 7); g.stroke() }
+      text(g, String(k.id), x + 14, y - 12, 26, '#fff', 'left', 700)
+    }
+    const lit = time % 1 < .55
+    if (raid.phase === 'warning') { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H / 2 - 120, W, 240); text(g, raid.drill ? 'PRACTICE DRILL' : 'MISSILE WARNING', W / 2, H / 2 - 34, 70, lit ? RED : '#fff', 'center', 700); text(g, `FIRST LAUNCH IN ${raid.left} S`, W / 2, H / 2 + 50, 44, AMBER, 'center') }
+    if (raid.result) { g.fillStyle = 'rgba(2,10,15,.88)'; g.fillRect(W - 700, H - 200, 680, 180); g.strokeStyle = raid.hit ? AMBER : GREEN; g.lineWidth = 2; g.strokeRect(W - 700, H - 200, 680, 180); raid.result.forEach((line, i) => text(g, line, W - 676, H - 156 + i * 42, i ? 22 : 32, i ? '#d5eef5' : raid.hit ? AMBER : GREEN, 'left', i ? 500 : 700)) }
+    return { title: raid.drill ? 'MISSILE DEFENCE  /  DRILL' : 'MISSILE DEFENCE  /  UNDER ATTACK', tag: `INTERCEPTORS ${raid.stock}` }
+  }
+  function drawMap({ time, target, flight, result, rings, title, real, left: seconds, big, alarm, raid, reach, state: fight }) {
     const { g } = main; g.drawImage(back.c, 0, 0)
     const sweep = (time * .18 % 1) * W, shade = g.createLinearGradient(sweep - 160, 0, sweep, 0); shade.addColorStop(0, 'rgba(90,220,250,0)'); shade.addColorStop(1, 'rgba(90,220,250,.09)'); g.fillStyle = shade; g.fillRect(sweep - 160, 0, 160, H)
     for (const t of TARGETS) {
       const x = px(t.x), y = py(t.z), on = target?.id === t.id, color = t.kind === 'Own city' ? CYAN : t.kind === 'Test site' ? AMBER : RED, s = on ? 13 + Math.sin(time * 6) * 3 : 7
       g.strokeStyle = g.fillStyle = color; g.lineWidth = on ? 3 : 2
       if (t.kind === 'Own city') { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill() } else if (t.kind === 'Test site') { g.beginPath(); g.arc(x, y, s, 0, 7); g.moveTo(x - s - 5, y); g.lineTo(x + s + 5, y); g.moveTo(x, y - s - 5); g.lineTo(x, y + s + 5); g.stroke() } else { g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); if (on) g.stroke(); else g.fill() }
-      text(g, t.name, x + 15, y + (t.id === 'town' ? 27 : -9), 23, color)
+      if (!raid || t.kind !== 'Test site') text(g, t.name, x + 15, y + (t.id === 'town' ? 27 : -9), 23, color)
     }
+    const defence = raid ? drawRaid(g, time, raid, reach, fight) : null; if (defence) { title = defence.title; real = !raid.drill && raid.phase !== 'over' }
     if (target && rings) {
       const x = px(target.x), y = py(target.z), k = clamp((time - rings.from) / 1.6, 0, 1)
       rings.list.forEach((ring, i) => { const r = Math.max(5, (14 + i * 22) * rings.size) * smoothstep(0, 1, k * (1 + (2 - i) * .3)); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = ['rgba(255,240,200,.75)', 'rgba(255,110,50,.4)', 'rgba(255,180,70,.18)'][i]; g.fill(); g.strokeStyle = AMBER; g.lineWidth = 1.5; g.stroke() })
@@ -50,7 +71,7 @@ export function createScreens() {
       g.strokeStyle = real ? RED : GREEN; g.lineWidth = 4; g.beginPath(); for (let i = 0; i <= 40; i++) g.lineTo(...arcPoint(target, i / 40 * Math.min(1, flight), high)); g.stroke()
       if (flight < 1) { const [x, y] = arcPoint(target, flight, high); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 7 + Math.sin(time * 20) * 1.5, 0, 7); g.fill(); text(g, `IMPACT IN ${clock(seconds)}`, x + 16, y - 12, 22, '#fff', x > W - 260 ? 'right' : 'left') }
     }
-    g.fillStyle = 'rgba(2,10,15,.8)'; g.fillRect(0, 0, W, 46); text(g, title || `STRATEGIC MAP  /  ${COUNTRY.toUpperCase()}`, 22, 32, 24, real ? RED : CYAN); text(g, real ? 'LIVE' : flight !== undefined ? 'SIMULATION' : 'ALL SYSTEMS READY', W - 22, 32, 22, real ? RED : GREEN, 'right')
+    g.fillStyle = 'rgba(2,10,15,.8)'; g.fillRect(0, 0, W, 46); text(g, title || `STRATEGIC MAP  /  ${COUNTRY.toUpperCase()}`, 22, 32, 24, real ? RED : CYAN); text(g, defence ? defence.tag : real ? 'LIVE' : flight !== undefined ? 'SIMULATION' : 'ALL SYSTEMS READY', W - 22, 32, 22, real ? RED : GREEN, 'right')
     if (big) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H / 2 - 150, W, 290); text(g, big.top, W / 2, H / 2 - 86, 36, AMBER, 'center'); text(g, big.main, W / 2, H / 2 + 78, 178, alarm && time % 1 < .5 ? '#fff' : RED, 'center', 700); text(g, big.under, W / 2, H / 2 + 124, 28, '#fff', 'center') }
     if (result) { g.fillStyle = 'rgba(2,10,15,.86)'; g.fillRect(W - 760, H - 226, 740, 206); g.strokeStyle = real ? RED : GREEN; g.lineWidth = 2; g.strokeRect(W - 760, H - 226, 740, 206); result.forEach((line, i) => text(g, line, W - 736, H - 190 + i * 34, i ? 20 : 25, i ? '#d5eef5' : real ? RED : GREEN, 'left', i ? 500 : 700)) }
     g.fillStyle = 'rgba(0,0,0,.14)'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1)

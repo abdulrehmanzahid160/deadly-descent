@@ -35,6 +35,7 @@ export const AREAS = [
   { id: 'home-runway', pad: 'strip', x: -730, z: 872, hx: 345, hz: 13, surface: 'asphalt' },
   { id: 'home-apron-east', pad: 'strip', x: -622, z: 806, hx: 62, hz: 32, surface: 'concrete' },
   { id: 'home-taxiway-east', pad: 'strip', x: -622, z: 848.5, hx: 10, hz: 11, surface: 'asphalt' },
+  { id: 'home-tower-apron', pad: 'strip', x: -744, z: 846, hx: 17, hz: 13.2, surface: 'concrete' },
   { id: 'city-garage-west', pad: 'town', x: 291, z: 146, hx: 23, hz: 32, surface: 'concrete' },
   { id: 'city-garage-east', pad: 'town', x: 709, z: 354, hx: 23, hz: 32, surface: 'concrete' },
   { id: 'city-garage-south', pad: 'town', x: 616, z: 459, hx: 32, hz: 23, surface: 'concrete' },
@@ -49,6 +50,7 @@ export const AREAS = [
   { id: 'capital-taxiway', pad: 'capital', x: -432, z: -1628, hx: 9, hz: 9, surface: 'asphalt' },
   { id: 'capital-apron', pad: 'capital', x: -432, z: -1653, hx: 56, hz: 16, surface: 'concrete' },
   { id: 'capital-apron-lane', pad: 'capital', x: -396, z: -1677.5, hx: 4, hz: 8.5, surface: 'asphalt' },
+  { id: 'capital-tower-apron', pad: 'capital', x: -338, z: -1632, hx: 17, hz: 13.2, surface: 'concrete' },
   { id: 'capital-helipad', pad: 'capital', x: -132, z: -1650, hx: 11, hz: 11, surface: 'concrete' },
   { id: 'capital-helipad-lane', pad: 'capital', x: -132, z: -1673.5, hx: 3.5, hz: 12.5, surface: 'asphalt' },
   { id: 'capital-plaza', pad: 'capital', x: -220, z: -1722, hx: 66, hz: 27.5, surface: 'paving' },
@@ -117,6 +119,13 @@ export const CAPITAL = {
   square: { x: -220, z: -1716 },
   silos: [[-764, -1734], [-740, -1734], [-764, -1712], [-740, -1712]].map(([x, z]) => ({ x, z, r: 3.4 })),
 }
+
+/** Control towers. The country is defended from the cab when Korvath attacks. door: where one goes in; plane: where the state jet waits. */
+export const TOWERS = [
+  { id: 'home', name: 'Home Airfield', x: -710, z: 838, drop: 11, door: { x: -718, z: 838 }, plane: { x: -744, z: 846, heading: Math.PI } },
+  { id: 'airport', name: 'Valley International', x: AIRPORT.tower.x, z: AIRPORT.tower.z, drop: 0, door: { x: 730, z: 1324.2 }, plane: { x: 738, z: 1396, heading: -Math.PI / 2 } },
+  { id: 'capital', name: 'Whitecrown', x: -304, z: -1640, drop: 11, door: { x: -312, z: -1640 }, plane: { x: -338, z: -1632, heading: 0 } },
+]
 
 export const PLACES = [
   { id: 'home', name: 'Home', x: -784, z: 690, icon: 'home' },

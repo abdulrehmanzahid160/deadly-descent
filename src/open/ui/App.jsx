@@ -7,7 +7,7 @@ import Hud from './Hud.jsx'
 import FullMap from './FullMap.jsx'
 import Menu from './Menu.jsx'
 import Desk from './Desk.jsx'
-import Command from './Command.jsx'
+import Command, { Occasion } from './Command.jsx'
 import './ui.css'
 
 const loadGame = async (...args) => (await import('../game.js')).createOpenWorld(...args)
@@ -180,6 +180,7 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
         <canvas ref={canvasRef} className="dd-view" aria-label="The game world" />
         {game && (phase === 'playing' || phase === 'paused') && <div inert={phase === 'paused' || deskOpen || commandOpen} hidden={commandOpen && phase === 'playing'} className={phase === 'paused' ? 'is-dimmed' : ''}><Hud onPause={() => game.pause()} onMap={openMap} onDesk={openDesk} deskOpen={deskOpen} /></div>}
         {game && <div className={`dd-cover ${covered && phase === 'playing' ? 'is-on' : ''}`} />}
+        {phase === 'playing' && <Occasion />}
         {phase === 'playing' && commandOpen && <Command keysRef={overlayRef} />}
         {phase === 'playing' && deskOpen && <Desk onClose={closeDesk} keysRef={overlayRef} />}
         {game && phase === 'ready' && !panel && <Title onStart={start} onOpen={setPanel} />}

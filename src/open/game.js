@@ -137,9 +137,11 @@ export async function createOpenWorld(canvas, callbacks) {
   const staff = createStaff({ scene, people })
   const walker = createWalker({ map, colliders })
   const rig = createCameraRig(camera, { map, colliders })
+  const pixels = new THREE.Vector2()
   government = createGovernment({
-    scene, renderer, camera, map, colliders, people, walker, rig, audio, saved: saved.country,
+    scene, renderer, camera, map, colliders, people, walker, rig, audio, saved: saved.country, makeJet: () => createJet('fighter', { map, colliders, emit: () => {} }),
     host: {
+      setHours(hours) { state.hours = hours }, act(name) { if (name) avatar.play(name); else avatar.stop() }, pixels: () => { renderer.getDrawingBufferSize(pixels); return pixels.y / (2 * Math.tan(camera.fov * Math.PI / 360)) },
       avatar: avatar.object, hour: HOUR, guards: () => desk.bodyguards, night: () => scenery.night, hours: () => state.hours, toast: text => toast(text), event: data => callbacks.onEvent?.(data), save, refresh: () => sendHud(), earn,
       renderWorld(eye, into, focus) { showWorldTo(eye, focus); renderer.setRenderTarget(into); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(null) },
     },

@@ -10,6 +10,7 @@ const SHOTS = {
   crash: { level: 1, gap: .09 }, horn: { level: .3, gap: .12 }, door: { level: .5, gap: .08 }, engineStart: { level: .34, gap: .5 }, turbineStart: { level: .2, gap: .5 }, splash: { level: .6, gap: .25 },
   cash: { level: .2, gap: .08 }, click: { level: .16, gap: .03 }, busted: { level: .34, gap: .5 }, escaped: { level: .32, gap: .5 }, whoosh: { level: .5, gap: .12 },
   alarm: { level: .16, gap: 1.2 }, rocket: { level: .8, gap: 2 }, boom: { level: .95, gap: 1 }, beep: { level: .16, gap: .05 }, lift: { level: .4, gap: 1 },
+  firework: { level: .8, gap: .04 }, sparkle: { level: .22, gap: .2 }, thump: { level: .5, gap: .05 }, flyby: { level: .85, gap: .5 }, applause: { level: .42, gap: .6 }, cheer: { level: .5, gap: .8 }, airraid: { level: .2, gap: 3 },
 }
 const QUIET = { on: false }, finite = (v, fallback = 0) => Number.isFinite(v) ? v : fallback
 

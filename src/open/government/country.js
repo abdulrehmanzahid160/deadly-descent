@@ -25,7 +25,7 @@ export const TARGETS = [
   { id: 'capital', name: 'Whitecrown', kind: 'Own city', real: false, x: 0, z: 0 },
 ]
 export const YIELDS = [{ id: 'small', name: 'Small', kt: 20 }, { id: 'medium', name: 'Medium', kt: 150 }, { id: 'large', name: 'Large', kt: 800 }]
-export const MISSILE_COST = 180, MISSILES_MAX = 4, SALARY = 50000
+export const MISSILE_COST = 180, MISSILES_MAX = 4, INTERCEPTOR_COST = 20, INTERCEPTORS_MAX = 12, SALARY = 50000
 export const ALERTS = ['Calm', 'Raised', 'High']
 
 /** What each choice does: money (millions), mood (points), tension (points), missiles. */
@@ -41,13 +41,22 @@ export const DECISIONS = [
   { id: 'games', title: 'Winter games in Whitecrown?', text: 'The city could host them this season.', options: [{ text: 'Host the games', money: -90, mood: 12, tension: -5 }, { text: 'Host a small cup', money: -25, mood: 4 }, { text: 'Not this year', mood: -2 }] },
 ]
 
+/** cost: millions. mood: points the first time; a repeat soon after counts for less. */
+export const EVENTS = { fireworks: { name: 'Fireworks', cost: 8, mood: 5, text: 'Over the government house, this evening' }, flypast: { name: 'Jet flypast', cost: 3, mood: 4, text: 'Five fighters with coloured smoke' } }
+export const SPEECHES = {
+  taxes: { name: 'Lower taxes', text: 'Every tax goes down by 5 points', lines: ['People of Marlovia. You work hard, and you have waited long enough.', 'From today, every tax in this country goes down.', 'That money is yours. Spend it on your families.', 'Marlovia grows when you do!'], mood: 8 },
+  people: { name: 'Thank the people', text: 'Lifts the mood', lines: ['People of Marlovia. Look at this square. You built this.', 'You kept the roads open through the hardest winter.', 'You looked after your neighbours when it counted.', 'Thank you. I am proud to serve you!'], mood: 6 },
+  strength: { name: 'Stand up to Korvath', text: 'Lifts the mood, raises the tension', lines: ['People of Marlovia. Korvath thinks that we are small.', 'Our jets are ready. Our soldiers are ready.', 'We want no war. But we will not step back.', 'Nobody will ever take this country from you!'], mood: 7, tension: 13 },
+  peace: { name: 'Offer Korvath peace', text: 'Lowers the tension', lines: ['People of Marlovia. Tonight I also speak to Korvath.', 'Our children look at the same mountains.', 'Let us open the border post and sit down together.', 'Let us be the ones who chose peace!'], mood: 3, tension: -20 },
+}
+
 const average = (list, value) => list.reduce((sum, item) => sum + value(item), 0) / list.length
 const taxes = Object.entries(TAXES), budgets = Object.entries(BUDGETS)
 
 export function createCountry(saved = {}, random = Math.random) {
   const number = (value, usual, least, most) => Number.isFinite(value) ? clamp(value, least, most) : usual
   const state = {
-    treasury: number(saved.treasury, 900, -500, 1e6), mood: number(saved.mood, 64, 0, 100), tension: number(saved.tension, 35, 0, 100), missiles: Math.round(number(saved.missiles, 3, 0, MISSILES_MAX)),
+    treasury: number(saved.treasury, 900, -500, 1e6), mood: number(saved.mood, 64, 0, 100), tension: number(saved.tension, 35, 0, 100), missiles: Math.round(number(saved.missiles, 3, 0, MISSILES_MAX)), interceptors: Math.round(number(saved.interceptors, 8, 0, INTERCEPTORS_MAX)),
     taxes: Object.fromEntries(taxes.map(([id, tax]) => [id, Math.round(number(saved.taxes?.[id], tax.start, 0, tax.max))])),
     budgets: Object.fromEntries(budgets.map(([id, item]) => [id, Math.round(number(saved.budgets?.[id], item.start, 0, STEPS))])),
     alert: Math.round(number(saved.alert, 0, 0, 2)), launched: Math.round(number(saved.launched, 0, 0, 1e6)), decision: null, news: [],
@@ -115,8 +124,8 @@ export function createCountry(saved = {}, random = Math.random) {
     change(test ? { mood: -2, tension: 9 } : { mood: -9, tension: 34 }); say(`${test ? 'Test' : 'Strike'}: ${target.name}`)
     return true
   }
-  const save = () => { const { treasury, mood, tension, missiles, taxes: rates, budgets: steps, alert, launched } = state; return { treasury: Math.round(treasury * 10) / 10, mood: Math.round(mood), tension: Math.round(tension), missiles, taxes: { ...rates }, budgets: { ...steps }, alert, launched } }
-  return { state, update, income, spending, moodGoal, setTax, setBudget, setAlert, decide, buyMissile, paySalary, canLaunch, spendMissile, save, get protest() { return protest } }
+  const save = () => { const { treasury, mood, tension, missiles, interceptors, taxes: rates, budgets: steps, alert, launched } = state; return { treasury: Math.round(treasury * 10) / 10, mood: Math.round(mood), tension: Math.round(tension), missiles, interceptors, taxes: { ...rates }, budgets: { ...steps }, alert, launched } }
+  return { state, update, change, say, income, spending, moodGoal, setTax, setBudget, setAlert, decide, buyMissile, paySalary, canLaunch, spendMissile, save, get protest() { return protest } }
 }
 
 /** A rough, made-up estimate for the screen: distances in kilometres. */

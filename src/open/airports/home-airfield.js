@@ -1,4 +1,4 @@
-import { HOME_AIRFIELD } from '../core/mapData.js'
+import { HOME_AIRFIELD, TOWERS } from '../core/mapData.js'
 import { seeded } from '../core/noise.js'
 import { GLOW } from '../buildings/mesh.js'
 import { P, glassMat, lit, paint } from '../buildings/kit.js'
@@ -7,6 +7,7 @@ import { line, ringMark } from '../buildings/slabs.js'
 import { buildEastApron } from './home-east-apron.js'
 import { fitOutHangar } from './home-interior.js'
 import { letters } from './shapes.js'
+import { tower } from './tower.js'
 
 const metal = P.metal(0x41484a)
 const frame = P.flat(0x303639)
@@ -238,4 +239,5 @@ export function buildHomeAirfield(plan, w) {
     place(x, 757.45, () => bollardLight(w, { h: .45, pool: 2.2, y: apron.y - map.heightAt(x, 757.45) + .014, color: warm }))
   }
   buildEastApron(plan, w, zone)
+  const { x, z, drop } = TOWERS[0]; place(x, z, () => tower(w, drop))
 }

@@ -1,11 +1,12 @@
 // Whitecrown, the capital: a small stone city on a snowy shelf below the peaks. The government house with its columns and dome looks
 // south over the square and the runway; the missile yard lies west of the city. Snow on roofs and trees comes from the shader.
 import { seeded } from '../core/noise.js'
-import { CAPITAL, STATE_GARAGE } from '../core/mapData.js'
+import { CAPITAL, STATE_GARAGE, TOWERS } from '../core/mapData.js'
 import { GLOW } from './mesh.js'
 import { DARK, GRANITE, P, STEEL, WARM, flatRoof, hip, lit, paint, spread, storey, windowFill, doorFill } from './kit.js'
 import { bench, bin, bollard, bollardLight, lightPool, mast, planter, steps, streetLamp, wallWash } from './props.js'
 import { drawArea, edgeLights, helipad, line, runway, taxiLine } from './slabs.js'
+import { tower } from '../airports/tower.js'
 import { townBuilding } from './town-house.js'
 import { parkedCar } from './town-landmarks.js'
 import { garageHall, townLettering } from './town-garages.js'
@@ -134,10 +135,21 @@ function silo(w) {
   w.solid(-3.7, -3.7, 3.7, 3.7, 0, 1, 'silo')
 }
 
+/** Four launch tubes on a turntable, raised towards the east. */
+function launcher(w) {
+  const green = P.metal(0x4d5a4a), dark = P.metal(0x2a302b), sand = P.metal(0x8b8d76)
+  w.both(() => {
+    w.box(dark, -1.5, 0, -2.6, 1.5, .5, 2.6); for (const s of [-1, 1]) for (const z of [-2.2, 2.2]) w.box(dark, s * 1.5 - (s < 0 ? .9 : 0), 0, z - .25, s * 1.5 + (s < 0 ? 0 : .9), .22, z + .25)
+    w.cyl(green, 0, .5, 1, 0, 1.15, 1.15, 18); w.box(green, -1.05, 1, .3, 1.05, 2.1, 1.5)
+    for (const [x, y] of [[-.55, 0], [.55, 0], [-.55, .98], [.55, .98]]) { w.bar(sand, [x, 1.5 + y, 1.7 + y * .5], [x, 5.6 + y, -1.1 + y * .5], .44, 12); w.bar(dark, [x, 5.55 + y, -1.07 + y * .5], [x, 5.68 + y, -1.16 + y * .5], .47, 12) }
+  })
+  w.solid(-1.6, -2.7, 1.6, 2.7, 0, 4.5, 'prop')
+}
 function siloField(plan, w, r) {
   const { map } = plan, yard = map.areas.find(area => area.id === 'silo-yard'), zone = plan.zone('capital-silos', { x: yard.x, z: yard.z, near: 420, far: 4500 })
   w.at(zone, 0, 0, 0, 0, () => drawArea(w, yard, [], { vary: .34 }))
   for (const { x, z } of CAPITAL.silos) w.at(zone, x, yard.y, z, 0, () => silo(w))
+  for (const x of [-769, -761, -753]) w.at(zone, x, yard.y, -1701, EAST, () => launcher(w))
   w.at(zone, yard.x, yard.y, yard.z, 0, () => {
     const { hx, hz } = yard, grey = P.concrete(0x8d918f), post = P.metal(0x8b9297)
     // Fence with a gap for the road in the east.
@@ -171,12 +183,13 @@ export function buildCapital(plan, w) {
   const strip = plan.zone('capital-strip', { x: -260, z: -1625, near: 800, far: 5200, shadow: false }), hy = area('capital-runway').y, { runway: rw, helipad: pad, planeSlot } = CAPITAL
   w.at(strip, 0, 0, 0, 0, () => {
     drawArea(w, area('capital-runway'), [], { m: P.asphalt(0x5b5e63), step: 10, vary: .34 })
-    for (const id of ['capital-taxiway', 'capital-apron', 'capital-apron-lane', 'capital-helipad', 'capital-helipad-lane']) drawArea(w, area(id), id === 'capital-taxiway' ? [area('capital-runway')] : id.endsWith('lane') ? [area(id.replace('-lane', ''))] : [])
+    for (const id of ['capital-taxiway', 'capital-apron', 'capital-apron-lane', 'capital-helipad', 'capital-helipad-lane', 'capital-tower-apron']) drawArea(w, area(id), id === 'capital-taxiway' || id === 'capital-tower-apron' ? [area('capital-runway')] : id.endsWith('lane') ? [area(id.replace('-lane', ''))] : [])
     runway(w, { x: rw.x, z: rw.z, length: rw.length, width: rw.width, y: hy, lights: 46, bars: 3 })
     taxiLine(w, [[-432, -1610], [-432, -1648], [planeSlot.x, -1652], [planeSlot.x, planeSlot.z - 6]], hy, 9)
     helipad(w, pad.x, pad.z, pad.r, area('capital-helipad').y, { square: true })
     const blue = []; for (const s of [-1, 1]) for (const z of [-1621, -1629, -1636]) blue.push([-432 + s * 9.5, z]); edgeLights(w, blue, hy)
   })
+  { const { x, z, drop } = TOWERS[2]; place(x, z, WEST, () => tower(w, drop), .02) }
   for (const x of [-484, -380]) place(x, -1667, SOUTH, () => mast(w, { h: 10, pool: 16 }), .06)
 
   // ---- pavements ----

@@ -102,8 +102,8 @@ test('a 13 m wide, 5 m tall vehicle can reach the runway and enter the hangar', 
 })
 
 test('the flat roof is landable and representative fixtures are solid', () => {
-  const roof = plan.owned.filter(shape => shape.landable)
-  assert.equal(roof.length, 1)
+  const landable = plan.owned.filter(shape => shape.landable), roof = landable.filter(shape => Math.hypot(shape.x - hangar.x, shape.z - hangar.z) < 5)
+  assert.equal(roof.length, 1); assert.equal(landable.length, 2) // The hangar and the control tower.
   assert.equal(colliders.roofAt(hangar.x, hangar.z, apron.y + 15), roof[0].maxY)
   assert.equal(colliders.roofAt(hangar.x, hangar.z, apron.y), null)
   assert.ok(roof[0].minY >= apron.y + 5)

@@ -405,7 +405,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-command p { color: var(--soft); }
 .dd-command p b { color: var(--text); }
 .dd-command small { font-size: var(--small); color: var(--dim); font-variant-numeric: tabular-nums; }
-.dd-tabs { display: flex; gap: 1.2em; margin-top: .8em; border-bottom: 1px solid var(--line); }
+.dd-tabs { display: flex; gap: .95em; margin-top: .8em; border-bottom: 1px solid var(--line); }
 .dd .dd-tabs button { position: relative; padding: .5em 0 .6em; color: var(--soft); border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .dd .dd-tabs button[aria-selected='true'] { color: var(--text); border-color: var(--acid); }
 .dd .dd-tabs button[aria-disabled='true'] { opacity: .5; }
@@ -445,5 +445,18 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-report h3 { margin-top: 0; font-size: 1.2em; } .dd-report p { padding: .25em 0; }
 .dd-countdown { display: grid; justify-items: center; padding-top: 2em; } .dd-countdown p { font-size: 1.15em; } .dd-countdown b { font: 400 10em/1 var(--display); color: var(--red); font-variant-numeric: tabular-nums; }
 .dd-watch { position: absolute; z-index: 3; right: var(--edge); bottom: var(--edge); } .dd .dd-watch .dd-link { padding: .5em .8em; background: var(--glass); }
+.dd-command .dd-place span small { display: block; margin-top: .1em; font-weight: 400; } .dd-command .dd-gap { margin-top: 1em; }
+/* Missile defence: one row for each missile, with a marker that runs into the green part. */
+.dd-raid { display: grid; gap: .55em; margin-top: .7em; }
+.dd-raid li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .35em .8em; padding: .55em .65em .65em; background: rgba(243, 245, 238, .06); }
+.dd-raid span { font-weight: 500; } .dd-raid span small { display: block; font-weight: 400; } .dd-raid kbd { margin-right: .35em; }
+.dd-raid i { position: relative; grid-column: 1 / -1; height: .5em; background: linear-gradient(90deg, transparent calc(var(--a) * 100%), rgba(213, 237, 131, .6) 0 calc(var(--b) * 100%), rgba(255, 90, 79, .45) 0), rgba(243, 245, 238, .16); }
+.dd-raid i b { position: absolute; top: -.25em; left: calc(var(--u) * 100%); width: .28em; height: 1em; margin-left: -.14em; background: #fff; transition: left .1s linear; }
+.dd .dd-raid .dd-fire { min-width: 4.6em; padding: .5em .8em; font-weight: 600; background: rgba(243, 245, 238, .14); } .dd-raid .dd-fire[aria-disabled='true'] { opacity: .35; }
+.dd-raid .is-ready { background: rgba(213, 237, 131, .16); } .dd .dd-raid .is-ready .dd-fire { color: var(--ink); background: var(--acid); }
+.dd-raid .is-hit:not(.is-safe) { background: rgba(255, 90, 79, .22); } .dd-raid :is(.is-down, .is-hit, .is-waiting) i { opacity: .25; } .dd-raid .is-down { opacity: .6; } .dd-raid .is-safe span { color: var(--soft); }
+.dd-caption { position: absolute; z-index: 2; left: 50%; bottom: 12%; width: min(34em, 86%); translate: -50% 0; text-align: center; font-size: 1.5em; line-height: 1.35; font-weight: 500; text-wrap: balance; text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 18px rgba(0, 0, 0, .7); animation: dd-caption .35s ease-out; }
+@keyframes dd-caption { from { opacity: 0; } }
+.dd-attack { position: absolute; z-index: 2; top: calc(var(--edge) + 8.5em); left: 50%; translate: -50% 0; display: flex; gap: .8em; align-items: baseline; padding: .5em 1em; white-space: nowrap; background: rgba(150, 24, 16, .88); } .dd-attack span { font-variant-numeric: tabular-nums; }
 @media (max-width: 640px), (max-aspect-ratio: 4/5) { .dd-command { left: var(--edge); width: auto; top: 34%; } }
 @media (prefers-reduced-motion: reduce) { .dd-cover, .dd-keys i { transition: none; } }

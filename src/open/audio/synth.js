@@ -279,6 +279,52 @@ function lift(random) {
   ring(out, 2.5, [[90, .6, .06], [180, .3, .04]], .003); ring(out, 2.62, bell(1046, .4, .25), .002)
   return finish(out, 1, .01, .2)
 }
+/** A shell opening overhead: a hard thump, then the echo from the mountains. */
+function firework(random) {
+  const seconds = 2.6, out = make(seconds), low = filter(white(out.length, random), 'low', 340, .7)
+  for (let i = 0; i < out.length; i++) { const t = i / RATE; out[i] = low[i] * 2.6 * (Math.exp(-t * 9) + .2 * Math.exp(-(((t - .55) / .16) ** 2)) + .1 * Math.exp(-(((t - 1.2) / .3) ** 2))) }
+  ring(out, 0, [[58, 1.3, .1], [92, .7, .06]], .002); puff(out, 0, 1, .02, random, 'low', 1600, .7, .001)
+  return finish(out, 1, .002, .5)
+}
+/** Hundreds of small cracks. */
+function sparkle(random) {
+  const out = make(2.2)
+  for (let k = 0; k < 260; k++) { const at = .15 + random() * 1.7; puff(out, at, (.25 + random() * .7) * Math.sin(Math.PI * Math.min(1, at / 1.9)), .0015 + random() * .002, random, 'band', 2400 + random() * 3000, .8) }
+  return finish(out, 1, .01, .2)
+}
+function thump(random) { const out = make(.5); ring(out, 0, [[64, 1, .07], [101, .5, .04]], .003); puff(out, 0, .9, .03, random, 'low', 500, .7, .002); return finish(out, 1, .002, .1) }
+/** A fast jet passes low: a rising hiss, then the roar behind it that drops in pitch. */
+function flyby(random) {
+  const seconds = 6.5, out = make(seconds), high = sweep(seconds, random, u => 2600 - 1900 * smoothstep(.36, .5, u), u => .5 * smoothstep(0, .42, u) ** 3 * (1 - smoothstep(.42, .7, u)), .7), low = sweep(seconds, random, u => 520 - 330 * smoothstep(.4, .75, u), u => smoothstep(.2, .46, u) ** 2 * (1 - smoothstep(.5, 1, u)), .5), deep = filter(white(out.length, random), 'low', 170, .7)
+  for (let i = 0; i < out.length; i++) { const u = i / out.length; out[i] = high[i] + low[i] * 2 + deep[i] * 2.2 * smoothstep(.36, .5, u) * (1 - smoothstep(.55, 1, u)) * (.8 + .2 * Math.sin(u * 420)) }
+  return finish(out, 1, .05, .6)
+}
+/** Many pairs of hands, each with its own beat. */
+function applause(random, seconds = 5.5) {
+  const out = make(seconds)
+  for (let p = 0; p < 46; p++) {
+    const every = .17 + random() * .12, near = .15 + random() ** 2 * .85, hz = 900 + random() * 1500, from = random() * .5, to = seconds - .4 - random() * 1.6
+    for (let at = from; at < to; at += every * (.9 + random() * .2)) puff(out, at, near * (.7 + random() * .5), .004 + random() * .004, random, 'band', hz, .9)
+  }
+  return finish(out, 1, .15, 1)
+}
+/** Voices: a buzzing source through two mouth resonances, sliding up and down again. */
+function cheer(random) {
+  const seconds = 3.4, out = applause(random, seconds); scale(out, .1)
+  for (let v = 0; v < 22; v++) {
+    const base = (random() < .5 ? 150 : 250) * (.85 + random() * .5), start = random() * .7, length = 1.1 + random() * 1.4, buzz = make(length), level = .3 + random() * .7; let a = random()
+    for (let i = 0; i < buzz.length; i++) { const u = i / buzz.length; a += base * (1 + .35 * Math.sin(Math.PI * Math.min(1, u * 1.25)) + .012 * Math.sin(u * length * 36)) / RATE; buzz[i] = ((a % 1) * 2 - 1) * Math.sin(Math.PI * u) ** .7 * level }
+    const f1 = filter(buzz.slice(), 'band', 620 + random() * 260, 5), f2 = filter(buzz, 'band', 1150 + random() * 500, 6), at = Math.floor(start * RATE)
+    for (let i = 0; i < f1.length && at + i < out.length; i++) out[at + i] += f1[i] * 1.1 + f2[i] * .7
+  }
+  return finish(out, 1, .1, .9)
+}
+/** The old hand-cranked town siren, once up and down. */
+function airraid() {
+  const seconds = 5, out = make(seconds); let a = 0
+  for (let i = 0; i < out.length; i++) { const u = i / out.length, up = smoothstep(0, .4, u) * (1 - smoothstep(.6, 1, u)); a += (190 + 260 * up) / RATE; for (let k = 1; k <= 6; k++) out[i] += Math.sin(TAU * a * k) / k ** 1.1 * (.25 + .75 * up) + .6 * Math.sin(TAU * a * k * 1.2) / k ** 1.2 * up }
+  return finish(out, 1, .2, .5)
+}
 function step(kind, random) {
   const out = make(.26)
   if (kind === 'hard') {
@@ -315,6 +361,7 @@ function bird(kind, random) {
 const SHOTS = {
   crash0: r => crash(r, 0), crash1: r => crash(r, .45), crash2: r => crash(r, .5), crash3: r => crash(r, .85), crash4: r => crash(r, 1),
   horn, door, engineStart, turbineStart, splash, cash, click, busted, escaped, whoosh, alarm, rocket, boom, beep, lift,
+  firework, sparkle, thump, flyby, applause: r => applause(r), cheer, airraid,
 }
 for (const kind of ['hard', 'gravel', 'grass', 'snow', 'water']) for (let i = 0; i < 3; i++) SHOTS[`step-${kind}${i}`] = r => step(kind, r)
 for (let i = 0; i < 4; i++) SHOTS[`bird${i}`] = r => bird(i, r)
