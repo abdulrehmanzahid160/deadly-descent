@@ -80,7 +80,7 @@ export function createRoads({ map, rules, shared, asphalt }) {
       float drift = cold * max(smoothstep(-.75, .35, off + (mid.b - .5) * 1.3), .5 * smoothstep(.58, .80, mid.g + speck.a * .16 - tracks * .28));
       road = mix(road, vec3(.78, .82, .88), drift); roadGlow *= 1. - drift;
       diffuseColor.rgb = road;`,
-    roughness: 'float roughnessFactor = clamp(roadRough - drift * .2, .3, 1.);',
+    roughness: 'float roughnessFactor = mix(clamp(roadRough - drift * .2, .3, 1.), .2, uWet * .8); diffuseColor.rgb *= 1. - uWet * .45;',
     surface: 'normal = toView(tilt(toWorld(normal), slopesAt(vAt.xz / 2.9).ba * mix(.45, .10, paved) * (1. - drift * .8)));',
     light: 'reflectedLight.directDiffuse += diffuseColor.rgb * roadGlow * uNight * .16 * exp(-dist / 70.);', // Glass beads in the paint catch a little headlight.
   })

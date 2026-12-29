@@ -37,7 +37,7 @@ export function createSky({ scene, renderer, shared }) {
   const uniforms = {
     ...shared.uniforms,
     uZenith: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
-    uSun: { value: new THREE.Vector3(0, 1, 0) }, uMoon: { value: new THREE.Vector3(0, -1, 0) },
+    uCover: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uMoon: { value: new THREE.Vector3(0, -1, 0) },
   }
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
     name: 'sky', side: THREE.BackSide, depthWrite: false, uniforms,
@@ -47,6 +47,7 @@ export function createSky({ scene, renderer, shared }) {
       ${HAZE}
       ${NOISE}
       uniform vec3 uZenith, uGlow, uCloudLit, uCloudShade, uSun, uMoon;
+      uniform float uCover;
       varying vec3 vRay;
       float cloudMass(vec2 p) {
         vec2 drift = vec2(uTime * .0011, uTime * .0004);
@@ -61,7 +62,7 @@ export function createSky({ scene, renderer, shared }) {
           vec2 p = d.xz / (d.y + .13);
           vec2 toward = normalize(uSunDir.xz + 1e-4) * .22;
           float mass = cloudMass(p), ahead = cloudMass(p + toward);
-          float cover = smoothstep(.535, .70, mass);
+          float cover = smoothstep(mix(.535, .08, uCover), mix(.70, .46, uCover), mass);
           float lit = clamp(.62 + (mass - ahead) * 5. - (mass - .6) * 1.3, 0., 1.);
           vec3 cloud = mix(uCloudShade, uCloudLit, lit) + uGlow * pow(toSun, 9.) * .28 * (1. - cover * .6);
           float wisps = smoothstep(.5, .8, texture2D(uNoise, vec2(p.x * .10 + p.y * .05, p.y * .17 - p.x * .04) + uTime * .0006).a) * .17;
@@ -74,7 +75,7 @@ export function createSky({ scene, renderer, shared }) {
           }
         }
         float disc = dot(d, uSun);
-        c += uGlow * 9. * smoothstep(.99988, .99994, disc) * step(-.02, uSun.y);
+        c += uGlow * 9. * smoothstep(.99988, .99994, disc) * step(-.02, uSun.y) * (1. - uCover);
         float toMoon = dot(d, uMoon);
         if (toMoon > .99 && uNight > .01) {
           float face = smoothstep(.99982, .99986, toMoon);
@@ -102,7 +103,18 @@ export function createSky({ scene, renderer, shared }) {
 
   const direction = new THREE.Vector3(0, 1, 0), haze = new THREE.Color(), fogOnScreen = new THREE.Color()
   const right = new THREE.Vector3(), up = new THREE.Vector3(), centre = new THREE.Vector3(), ahead = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
-  let reach = SHADOW.medium.reach, night = 0, hour = -1
+  let reach = SHADOW.medium.reach, night = 0, hour = -1, clouds = 0, flash = 0
+  const grey = new THREE.Color(), CLEAR = shared.uniforms.uHazeDensity.value
+  /** Under thick clouds everything loses its colour towards the grey of the clouds, and the sun its strength. */
+  function overcast(u) {
+    uniforms.uCover.value = clouds; u.uHazeDensity.value = CLEAR * (1 + clouds * clouds * 3.4); scene.fog.density = .00014 * (1 + clouds * clouds * 3.4)
+    if (clouds < .003 && !flash) return
+    const day = uniforms.uCloudLit.value, k = clouds * .86, light = (day.r + day.g + day.b) / 3 * (.52 - clouds * .16); grey.setRGB(light * .93, light * .98, light * 1.06)
+    for (const name of ['uHaze', 'uHazeSun']) u[name].value.lerp(grey, k)
+    uniforms.uZenith.value.lerp(grey, k * .9).multiplyScalar(1 - clouds * .3); uniforms.uCloudLit.value.lerp(grey, k).multiplyScalar(1.12); uniforms.uCloudShade.value.lerp(grey, k * .8).multiplyScalar(1 - clouds * .42)
+    uniforms.uGlow.value.multiplyScalar(1 - clouds)
+    if (flash > 0) { const f = flash * .5; for (const c of [u.uHaze.value, u.uHazeSun.value, uniforms.uZenith.value, uniforms.uCloudLit.value, uniforms.uCloudShade.value]) c.setRGB(c.r + f * .5, c.g + f * .55, c.b + f * .7) }
+  }
   return {
     dome, light, direction, uniforms,
     get night() { return night },
@@ -121,9 +133,10 @@ export function createSky({ scene, renderer, shared }) {
       direction.copy(day ? uniforms.uSun.value : uniforms.uMoon.value)
       direction.y = Math.max(direction.y, .055); direction.normalize()
       u.uSunDir.value.copy(direction)
-      light.intensity = strength
+      light.intensity = strength * (1 - clouds * .82) + flash * 1.6
       uniforms.uGlow.value.copy(light.color).multiplyScalar(day ? clamp(strength / 3, 0, 1) * 1.15 : 0)
       u.uSunLow.value = day || hour > 19.9 || hour < 5.6 ? 1 - smoothstep(.2, .62, direction.y) : 0
+      overcast(u)
       night = hour > 12 ? smoothstep(19.2, 20.3, hour) : 1 - smoothstep(5.2, 6.2, hour)
       u.uNight.value = night
       renderer.toneMappingExposure = exposure
@@ -131,10 +144,12 @@ export function createSky({ scene, renderer, shared }) {
       // Other people's materials get the average horizon colour as ordinary fog.
       haze.copy(u.uHaze.value).lerp(u.uHazeSun.value, .22)
       fogOnScreen.copy(toneMapped(haze, exposure))
-      captureLight.color.copy(light.color); captureLight.intensity = strength; captureLight.position.copy(direction).multiplyScalar(100)
+      captureLight.color.copy(light.color); captureLight.intensity = strength * (1 - clouds * .82); captureLight.position.copy(direction).multiplyScalar(100)
       const z = uniforms.uZenith.value
-      return [direction.x * 3, direction.y * 3, direction.z * 3, Math.log2(haze.r + .01), Math.log2(haze.b + .01), Math.log2(z.b + .01), Math.log2(strength + .3)]
+      return [direction.x * 3, direction.y * 3, direction.z * 3, Math.log2(haze.r + .01), Math.log2(haze.b + .01), Math.log2(z.b + .01), Math.log2(strength * (1 - clouds * .82) + .3)]
     },
+    /** cover: 0 clear to 1 a dark sky. lightning: 0..1. Counts from the next setHours. */
+    setWeather(cover, lightning = 0) { clouds = cover; flash = lightning },
     setQuality(q) {
       const { size, reach: r } = SHADOW[q], { shadow } = light
       reach = r

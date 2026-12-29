@@ -24,6 +24,7 @@ import { createGuards } from './traffic/guards.js'
 import { createHelicopter, createPlane } from './aircraft/index.js'
 import { createAutoland, PADS } from './aircraft/autoland.js'
 import { createCombat, REWARD } from './aircraft/combat.js'
+import { createWeather, WEATHER } from './weather.js'
 import { createParachute, JUMP_FROM } from './parachute.js'
 import { createReception } from './aircraft/reception.js'
 import { createJet } from './aircraft/jets.js'
@@ -63,10 +64,10 @@ export async function createOpenWorld(canvas, callbacks) {
   const state = {
     phase: 'loading', mode: 'foot', quality: mobile ? 'low' : 'medium', cash: saved.cash ?? 2500, paints: saved.paints || {},
     hours: 9.2, fps: 60, scale: 1, busy: false, muted: false, place: '', waypoint: null, combo: 0, comboUntil: 0, elapsed: 0, over: false,
-    threat: saved.threat in THREAT ? saved.threat : 'normal', kills: Math.max(0, Math.round(saved.kills) || 0),
+    threat: saved.threat in THREAT ? saved.threat : 'normal', weather: saved.weather in WEATHER ? saved.weather : 'auto', kills: Math.max(0, Math.round(saved.kills) || 0),
   }
   let disposed = false, government = null
-  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ cash: Math.round(state.cash), paints: state.paints, threat: state.threat, kills: state.kills, desk, country: government?.country.save() ?? saved.country })) } catch { /* Private browsing. */ } }
+  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ cash: Math.round(state.cash), paints: state.paints, threat: state.threat, weather: state.weather, kills: state.kills, desk, country: government?.country.save() ?? saved.country })) } catch { /* Private browsing. */ } }
 
   report(.03, 'Surveying the valley'); await breathe()
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -188,6 +189,10 @@ export async function createOpenWorld(canvas, callbacks) {
     body.x += body.vx * dt; body.y += body.vy * dt; body.z += body.vz * dt; pose(vehicle)
     if (vehicle.away <= 0) { vehicle.away = 0; park(vehicle) }
   }
+  const weather = createWeather({ scene, map, quality: state.quality, play: (name, options) => audio.play(name, options) }); weather.set(state.weather)
+  /** Under a roof nothing falls on the camera: buildings, hangars and garages. */
+  const covered = () => { const { x, y, z } = camera.position; let roof = false; colliders.query(x, z, .1, shape => { if (shape.kind === 'circle' || shape.minY <= y || shape.minY > y + 40) return false; const dx = x - shape.x, dz = z - shape.z, c = shape.cos ?? 1, s = shape.sin ?? 0; roof = Math.abs(dx * c + dz * s) < shape.hx && Math.abs(dz * c - dx * s) < shape.hz && Math.min(shape.hx, shape.hz) > 2; return roof }); return roof }
+  const breeze = new THREE.Vector3(), before = new THREE.Vector3()
   // One beam that follows whichever vehicle is driven. It always exists, so materials never recompile when it turns on.
   const beam = new THREE.SpotLight(0xfff0d6, 0, 95, .5, .65, 1.1); scene.add(beam, beam.target)
 
@@ -537,7 +542,7 @@ export async function createOpenWorld(canvas, callbacks) {
   function setQuality(quality) {
     if (!(quality in TRAFFIC)) return
     state.quality = quality; state.scale = 1
-    scenery.setQuality(quality); buildings.setQuality(quality); airports.setQuality(quality); traffic.setQuality(quality); crowd.setQuality(quality); resize(); sendHud()
+    weather.setQuality(quality); scenery.setQuality(quality); buildings.setQuality(quality); airports.setQuality(quality); traffic.setQuality(quality); crowd.setQuality(quality); resize(); sendHud()
   }
   const listener = { distance: 0, pan: 0 }
   function nearestSiren() {
@@ -568,7 +573,9 @@ export async function createOpenWorld(canvas, callbacks) {
     }
     if (government.indoors) { government.lightRoom(); beam.intensity = 0; hear(dt, playing, 0); draw(); return }
     const night = scenery.night, focus = state.phase === 'ready' ? HOUSE.spawn : government.focus || player
-    scenery.setTimeOfDay(state.hours)
+    if (dt > 0) { breeze.copy(camera.position).sub(before).divideScalar(dt); if (breeze.length() > 400) breeze.set(0, 0, 0) } before.copy(camera.position)
+    renderer.getDrawingBufferSize(pixels); weather.update(playing ? dt : 0, camera.position, breeze, { night: scenery.night, scale: pixels.y / (2 * Math.tan(camera.fov * Math.PI / 360)), sheltered: covered() })
+    scenery.setWeather(weather.state.cover, weather.state.flash, dt * (weather.wet > .1 ? .12 : -.02)); scenery.setTimeOfDay(state.hours)
     scenery.update(dt, { x: focus.x, y: focus.y ?? map.pads.house.y, z: focus.z }, camera)
     effects.setNight(night); buildings.setNight(night); buildings.update(dt, focus, camera); airports.setNight(night); airports.update(dt, focus, camera)
     for (const vehicle of vehicles) {
@@ -592,7 +599,7 @@ export async function createOpenWorld(canvas, callbacks) {
     audio.update(dt, {
       mode: playing ? state.mode : 'menu',
       engine: { type: current?.type || 'super', rpm: body ? body.rpm ?? body.engine ?? 0 : 0, load: body?.throttle ?? (current?.kind === 'car' ? Number(!!(input.held.forward || input.held.arrowUp)) : .6), on: playing && !!current && !current.wrecked },
-      speed: playing ? player.speed : 0, slip: body?.slip || 0, surface: body?.surface || walker.surface, wind: clamp(player.speed / 70, 0, 1),
+      speed: playing ? player.speed : 0, slip: body?.slip || 0, surface: body?.surface || walker.surface, wind: clamp(player.speed / 70, 0, 1), rain: government.state.where ? 0 : weather.wet, storm: government.state.where ? 0 : weather.wind,
       siren: { on: !!siren, distance: siren?.distance || 0, pan: siren?.pan || 0 }, night, foot: { speed: playing && !current ? walker.speed : 0, surface: walker.surface },
     })
     if (playing && input.held.horn && !state.horn && current?.kind === 'car') {
@@ -610,7 +617,7 @@ export async function createOpenWorld(canvas, callbacks) {
     const minutes = Math.floor(state.hours * 60)
     const names = CAMERA_MODES[state.mode], { level, status, evade, busted } = police.state
     callbacks.onHud?.({
-      threat: state.threat, battle: { on: combat.hud(), can: !!fighting() && !combat.busy && !autoland.state.on }, government: government.hud(), mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
+      threat: state.threat, weather: state.weather, battle: { on: combat.hud(), can: !!fighting() && !combat.busy && !autoland.state.on }, government: government.hud(), mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
       camera: names[rig.modes[state.mode] % names.length], fps: state.fps, quality: state.quality, prompt, wanted: { level, status, evade, busted },
       escort: { can: !!current || escort.state.on, on: escorted(), kind: current?.kind || 'car', front: riding() ? front : null }, desk: { ...desk }, auto: { on: autopilot.state.on, name: autopilot.state.name, left: autopilot.state.left },
       landing: { ...autoland.state, can: !!current && current.kind !== 'car' && !body.onGround && !body.crashed },
@@ -652,6 +659,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const game = {
     cars: vehicles.filter(vehicle => vehicle.kind === 'car' && !vehicle.city).map(({ id, name, item, color, type }) => ({ id, name, tagline: item.tagline, finishes: item.finishes, color, stats: STATS[type] })),
     start, pause, resume, setQuality, airBattle,
+    setWeather(name) { if (name in WEATHER) { state.weather = name; weather.set(name); save(); sendHud() } },
     setThreat(threat) { if (threat in THREAT) { state.threat = threat; save(); sendHud() } },
     setMuted(muted) { state.muted = muted; audio.setMuted(muted) }, setVolume(volume) { audio.setVolume(volume) },
     setPaint(id, color) { const vehicle = vehicles.find(item => item.id === id); if (!vehicle?.model.userData.paint) return; vehicle.model.userData.paint.color.set(color); vehicle.color = color; state.paints[id] = color; save() },
@@ -673,11 +681,11 @@ export async function createOpenWorld(canvas, callbacks) {
     destroy() {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
-      chute.destroy(); combat.destroy(); government.destroy(); stateGlow.destroy(); reception.destroy(); staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      weather.destroy(); chute.destroy(); combat.destroy(); government.destroy(); stateGlow.destroy(); reception.destroy(); staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
       composer.dispose(); target.dispose(); renderer.dispose()
     },
   }
   if (import.meta.env?.DEV) window.__open = game
-  if (import.meta.env?.DEV) game.debug = { chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  if (import.meta.env?.DEV) game.debug = { weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
   return game
 }

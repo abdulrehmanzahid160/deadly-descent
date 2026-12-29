@@ -69,11 +69,11 @@ export function createAudio({ context = null, seed = 7 } = {}) {
 
     const noise = loop('noise')
     const channel = (source, type, hz, q, bus = world) => { const tone = filter(type, hz, q), level = gain(0); link(source, tone, level, bus); return { level: knob(level.gain, .06), hz: knob(tone.frequency, .08), param: level.gain, source } }
-    const road = channel(noise, 'lowpass', 300, .5), wind = channel(noise, 'bandpass', 400, .55), air = channel(noise, 'bandpass', 330, .5)
+    const rain = channel(loop('noise', .4), 'bandpass', 3400, .35), road = channel(noise, 'lowpass', 300, .5), wind = channel(noise, 'bandpass', 400, .55), air = channel(noise, 'bandpass', 330, .5)
     const loose = channel(loop('gravel'), 'lowpass', 2000, .5), squeal = channel(loop('squeal'), 'lowpass', 2600, .5), scrape = channel(loop('scrape'), 'lowpass', 3200, .5)
     const crickets = channel(loop('crickets'), 'highpass', 1500, .5)
     loose.rate = knob(loose.source.playbackRate, .08); squeal.rate = knob(squeal.source.playbackRate, .1)
-    graph = { out, mix, world, engines, shots, noise, road, wind, air, loose, squeal, scrape, crickets, siren: null, loudness: knob(out.gain, .04) }
+    graph = { out, mix, world, engines, shots, noise, rain, road, wind, air, loose, squeal, scrape, crickets, siren: null, loudness: knob(out.gain, .04) }
     last = ctx.currentTime; nextBird = last + 1.5
   }
   /** A wailing siren: soft harmonics whose pitch swings slowly, plus one echo from the far side of the valley. */
@@ -192,8 +192,9 @@ export function createAudio({ context = null, seed = 7 } = {}) {
     g.road.level(tyres.road * rolling); g.road.hz(tyres.roadHz)
     g.loose.level(tyres.loose * rolling); g.loose.rate(tyres.looseRate); g.loose.hz(tyres.looseHz)
     g.squeal.level(tyres.squeal * rolling, .05); g.squeal.rate(tyres.squealRate)
+    const wet = clamp(finite(s.rain), 0, 1); g.rain.level(playing ? wet * (foot ? .085 : flying ? .035 : .06) : 0, .3); g.rain.hz(foot ? 3400 : 1500, .3)
     const gust = .5 + .28 * Math.sin(now * .37) + .22 * Math.sin(now * .83 + 1.7)
-    g.wind.level(playing ? windLevel(s.wind) * (.88 + .24 * gust) * (foot ? .4 : 1) : 0); g.wind.hz(windHz(s.wind) * (.94 + .12 * gust))
+    g.wind.level(playing ? windLevel(Math.max(finite(s.wind), finite(s.storm) * .42)) * (.88 + .24 * gust) * (foot ? .4 : 1) : 0); g.wind.hz(windHz(s.wind) * (.94 + .12 * gust))
 
     // The countryside is heard on foot and in a slow car, and disappears behind an engine.
     const near = !playing ? .8 : foot ? 1 : flying ? 0 : .45 * (1 - smoothstep(3, 16, speed))

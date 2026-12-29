@@ -36,10 +36,11 @@ function Garage({ settings, onPaint }) {
   )
 }
 
+const WEATHERS = [['auto', 'Changing'], ['clear', 'Clear'], ['rain', 'Rain'], ['storm', 'Storm'], ['snow', 'Snow']]
 const THREATS = [['peace', 'Peace', 'Nobody attacks'], ['normal', 'Normal', 'A surprise now and then'], ['war', 'War', 'Constant attacks']]
 function Settings({ settings, onChange }) {
   const { game } = useGame()
-  const quality = useHud(hud => hud.quality) || settings.quality || 'medium', fps = useHud(hud => Math.round((hud.fps || 0) / 5) * 5), live = useHud(hud => hud.time), threat = useHud(hud => hud.threat || '')
+  const quality = useHud(hud => hud.quality) || settings.quality || 'medium', fps = useHud(hud => Math.round((hud.fps || 0) / 5) * 5), live = useHud(hud => hud.time), threat = useHud(hud => hud.threat || ''), weather = useHud(hud => hud.weather || '')
   const [hours, setHours] = useState(() => parseClock(live) ?? 12), [full, setFull] = useState(() => !!document.fullscreenElement)
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement)
@@ -68,6 +69,10 @@ function Settings({ settings, onChange }) {
         <input id="dd-time" className="dd-range is-sky" type="range" min="0" max="23.75" step=".25" value={hours} aria-valuetext={formatClock(hours)} onChange={event => time(+event.target.value)} style={{ '--v': hours / 23.75 * 100 }} />
         <div className="dd-chips" role="group" aria-label="Time presets">{TIMES.map(([value, name]) => <button key={name} aria-pressed={Math.abs(hours - value) < .01} onClick={() => time(value)}>{name}</button>)}</div>
       </section>
+      {weather && <section>
+        <h3>Weather</h3>
+        <div className="dd-chips" role="group" aria-label="Weather">{WEATHERS.map(([id, name]) => <button key={id} aria-pressed={weather === id} onClick={() => onChange({ weather: id })}>{name}</button>)}</div>
+      </section>}
       <section>
         <h3><label htmlFor="dd-volume">Volume</label><small>{settings.muted ? 'Muted' : `${volume}%`}</small></h3>
         <div className="dd-volume">

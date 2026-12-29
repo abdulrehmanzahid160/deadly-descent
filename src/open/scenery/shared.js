@@ -7,7 +7,7 @@ export const CAPTURE_LAYER = 7 // Objects on this layer appear in the captured s
 /** Aerial haze. The sky uses the same colour at its horizon, so distant land melts into it. */
 export const HAZE = /* glsl */`
 uniform vec3 uEye, uSunDir, uHaze, uHazeSun;
-uniform float uTime, uHazeDensity, uNight, uSunLow;
+uniform float uTime, uHazeDensity, uNight, uSunLow, uWet;
 vec3 hazeColour(vec3 dir) {
   float toSun = max(dot(normalize(dir.xz + 1e-5), normalize(uSunDir.xz + 1e-5)), 0.);
   return mix(uHaze, uHazeSun, uSunLow * pow(toSun, 4.) + (1. - uSunLow) * .35 * toSun * toSun);
@@ -104,7 +104,7 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
 export function createShared(textures) {
   const uniforms = {
     uEye: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color() }, uHazeSun: { value: new THREE.Color() },
-    uTime: { value: 0 }, uHazeDensity: { value: 1.36e-4 }, uNight: { value: 0 }, uSunLow: { value: 0 },
+    uTime: { value: 0 }, uHazeDensity: { value: 1.36e-4 }, uNight: { value: 0 }, uSunLow: { value: 0 }, uWet: { value: 0 },
     // For the lake: the captured surroundings, sun or moon colour x strength, and the light of the sky.
     uAround: { value: null }, uLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() },
     uNoise: { value: textures.noise }, uDetail: { value: textures.detail }, uRelief: { value: textures.relief }, uGround: { value: textures.ground },

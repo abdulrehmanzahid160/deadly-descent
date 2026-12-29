@@ -65,7 +65,8 @@ export function createScenery({ scene, renderer, map, colliders, quality = 'medi
       sky.follow(focus, camera, map.terrainAt(focus.x, focus.z))
       for (const extra of extras) extra.update(dt, focus, camera)
     },
-    setQuality, setTimeOfDay,
+    setQuality, setTimeOfDay, /** soak: how much wetter the roads get now; below zero they dry. */
+    setWeather(cover, lightning, soak = 0) { sky.setWeather(cover, lightning); const { uWet } = shared.uniforms; uWet.value = Math.min(1, Math.max(0, uWet.value + soak)) },
     get night() { return sky.night },
     sunDirection: sky.direction,
     destroy() { scene.remove(root); terrain.destroy(); outer.destroy(); roads.destroy(); roadside.destroy(); for (const extra of extras) extra.destroy(); asphalt.dispose(); sky.destroy(); reflections.destroy(); for (const name of ['uNoise', 'uDetail', 'uRelief', 'uGround']) shared.uniforms[name].value.dispose() },
