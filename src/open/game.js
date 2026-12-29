@@ -11,7 +11,15 @@ import { HOUSE, HOME_AIRFIELD, AIRPORT } from './core/mapData.js'
 import { createCar, TUNINGS } from './cars/drive.js'
 import { loadPeople } from './person/index.js'
 import { createPedestrians } from './person/pedestrians.js'
-import { loadParts } from './parts.js'
+import { createScenery } from './scenery/index.js'
+import { createBuildings } from './buildings/index.js'
+import { createAirports } from './airports/index.js'
+import { createEffects } from './cars/effects.js'
+import { CAR_MODELS, loadCarModel, loadPoliceModel, loadTrafficModels, disposeCarModels } from './cars/models.js'
+import { createTraffic } from './traffic/traffic.js'
+import { createPolice } from './traffic/police.js'
+import { createHelicopter, createPlane } from './aircraft/index.js'
+import { createAudio } from './audio/index.js'
 import { createInput } from './input.js'
 import { createCameraRig, CAMERA_MODES } from './camera.js'
 import { createWalker } from './walker.js'
@@ -41,10 +49,6 @@ export async function createOpenWorld(canvas, callbacks) {
   const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ cash: Math.round(state.cash), paints: state.paints })) } catch { /* Private browsing. */ } }
 
   report(.03, 'Surveying the valley'); await breathe()
-  const parts = await loadParts()
-  const { createScenery } = parts.scenery, { createBuildings } = parts.buildings, { createAirports } = parts.airports, { createEffects } = parts.effects
-  const { CAR_MODELS, loadCarModel, loadPoliceModel, loadTrafficModels, disposeCarModels } = parts.models
-  const { createTraffic } = parts.traffic, { createPolice } = parts.police, { createHelicopter, createPlane } = parts.aircraft, { createAudio } = parts.audio
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping

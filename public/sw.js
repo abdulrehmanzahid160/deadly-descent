@@ -1,4 +1,4 @@
-const CACHE = 'deadly-descent-alpine-v4'
+const CACHE = 'deadly-descent-open-v1'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg', '/credits.txt']
 
 self.addEventListener('install', (event) => {

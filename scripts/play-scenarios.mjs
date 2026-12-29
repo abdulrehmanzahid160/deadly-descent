@@ -45,15 +45,22 @@ export const scenarios = {
     log('down', await page.evaluate(() => { const t = window.__t, d = window.__open.debug; t.keys({}); t.skip(9); t.keys({ shift: true }); t.skip(60, () => !d.player.body.onGround); t.keys({}); t.skip(4); d.interact(); t.skip(2); return t.state() }))
     await wait(400); await shot('heli-landed')
   },
+  /** Straight up from the helipad at home, hover, and down again. */
+  async helipad(tools) {
+    const { page, shot, wait } = tools; await begin(tools)
+    log('up', await page.evaluate(() => { const t = window.__t; t.sit('heli-home'); t.keys({ space: true }); t.skip(7); t.keys({}); t.skip(4); return t.state() }))
+    log('landed', await page.evaluate(() => { const t = window.__t, d = window.__open.debug; t.keys({ shift: true }); t.skip(60, () => !d.player.body.onGround); t.keys({}); t.skip(4); const s = t.state(); d.interact(); t.skip(2); return { ...s, after: d.state.mode } }))
+    await wait(400); await shot('helipad')
+  },
   async plane(tools) {
     const { page, shot, wait } = tools; await begin(tools)
     log('parked', await page.evaluate(() => { const t = window.__t; t.sit('plane-home'); return t.state() })); await wait(700); await shot('plane-parked')
-    log('in the air', await page.evaluate(() => { const t = window.__t, d = window.__open.debug, b = t.find('plane-home').body, r = d.map.areas.find(a => /home-runway/.test(a.id || a.name || a.kind)); b.place((r ? r.x - (r.hx || r.w / 2 || 330) + 25 : -1040), 872, Math.PI / 2); t.keys({ forward: true }); t.skip(20); return t.state() }))
+    log('in the air', await page.evaluate(() => { const t = window.__t, d = window.__open.debug, b = t.find('plane-home').body, r = d.map.areas.find(a => /home-runway/.test(a.id || a.name || a.kind)); b.place((r ? r.x - (r.hx || r.w / 2 || 330) + 25 : -1040), 872, Math.PI / 2); t.keys({ forward: true }); t.skip(38); return t.state() }))
     await wait(1500); await shot('plane'); log('flying', await state(page))
   },
   async places(tools) {
     const { page, shot, wait } = tools; await begin(tools)
-    for (const [name, x, z, yaw] of [['town', 500, 268, 0], ['airport', 600, 1330, Math.PI], ['lake', -300, 60, 0], ['airfield', -790, 800, 2.4], ['terrace', -760, 660, .3]]) {
+    for (const [name, x, z, yaw] of [['town', 500, 268, 0], ['airport', 600, 1330, Math.PI], ['lake', -400, 238, 0], ['airfield', -790, 800, 2.4], ['terrace', -760, 660, .3]]) {
       await page.evaluate(([x_, z_, h]) => { const d = window.__open.debug; d.walker.place(x_, z_, h); d.rig.snap(h); window.__t.skip(4) }, [x, z, yaw]); await wait(1800); await shot(`place-${name}`); log(name, await state(page))
     }
   },
