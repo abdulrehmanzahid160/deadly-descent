@@ -29,6 +29,8 @@ export const AREAS = [
   { id: 'home-apron', pad: 'strip', x: -790, z: 786, hx: 60, hz: 28, surface: 'concrete' },
   { id: 'home-taxiway', pad: 'strip', x: -790, z: 836.5, hx: 8, hz: 23, surface: 'asphalt' },
   { id: 'home-runway', pad: 'strip', x: -730, z: 872, hx: 345, hz: 13, surface: 'asphalt' },
+  { id: 'home-apron-east', pad: 'strip', x: -622, z: 806, hx: 62, hz: 32, surface: 'concrete' },
+  { id: 'home-taxiway-east', pad: 'strip', x: -622, z: 848.5, hx: 10, hz: 11, surface: 'asphalt' },
   { id: 'runway', pad: 'airport', x: 600, z: 1520, hx: 560, hz: 22, surface: 'asphalt' },
   { id: 'taxiway', pad: 'airport', x: 600, z: 1452, hx: 380, hz: 9, surface: 'asphalt' },
   { id: 'taxi-west', pad: 'airport', x: 240, z: 1479, hx: 10, hz: 20, surface: 'asphalt' },
@@ -54,6 +56,8 @@ export const HOME_AIRFIELD = {
   runway: { x: -730, z: 872, length: 690, width: 26, heading: Math.PI / 2 },
   hangar: { x: -712, z: 784, hx: 17, hz: 15, opensToward: -Math.PI / 2 },
   planeSlot: { x: -775, z: 784, heading: Math.PI },
+  // The collection on the east apron, facing the runway.
+  jetSlots: { turboprop: { x: -664, z: 800, heading: Math.PI }, bizjet: { x: -637, z: 802, heading: Math.PI }, fighter: { x: -608, z: 800, heading: Math.PI }, fighter2: { x: -588, z: 800, heading: Math.PI } },
   // The estate lane (x = -833..-823) leads from the forecourt past the garage to the apron.
 }
 
@@ -66,6 +70,7 @@ export const AIRPORT = {
   hangars: [{ x: 300, z: 1352, hx: 24, hz: 22, opensToward: Math.PI / 2 }, { x: 300, z: 1404, hx: 24, hz: 22, opensToward: Math.PI / 2 }],
   planeSlot: { x: 440, z: 1376, heading: Math.PI },
   helicopterSlot: { x: 640, z: 1374, heading: Math.PI },
+  airlinerSlot: { x: 560, z: 1384, heading: Math.PI }, // In line with the middle taxiway.
   // Leave a clear lane at x = 484..516 from the gate to the apron so cars can drive in.
 }
 
