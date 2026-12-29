@@ -10,7 +10,10 @@ try {
   console.log(`ready in ${Date.now() - t0} ms, ${(bytes / 1e6).toFixed(1)} MB, title "${await page.title()}"`)
   const shot = part => page.screenshot({ path: `artifacts/${name}-${part}.jpg`, type: 'jpeg', quality: 80 }), hud = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 260)
   await start.click(); await page.waitForTimeout(1500); await shot('spawn')
-  await page.keyboard.down('Shift'); await page.keyboard.down('w'); await page.waitForTimeout(1500); await page.keyboard.up('w'); await page.keyboard.up('Shift'); await page.waitForTimeout(600); console.log('at the cars:', await hud())
-  await page.keyboard.press('f'); await page.waitForFunction(() => /km\/h/.test(document.body.innerText), null, { timeout: 12000 }).catch(() => console.log('did not get in')); await page.waitForTimeout(300); await page.keyboard.down('w'); await page.waitForTimeout(2300); await shot('drive'); console.log('driving:', await hud())
+  const says = (text, ms) => page.waitForFunction(t => document.body.innerText.includes(t), text, { timeout: ms }).then(() => true, () => false)
+  // Walk until the game offers a car: a slow computer moves the player more slowly than the clock suggests.
+  await page.keyboard.down('w'); const near = await says('Drive ', 15000); await page.keyboard.up('w'); console.log('prompt at the car:', near)
+  await page.keyboard.press('f'); console.log('got in:', await says('km/h', 15000))
+  await page.keyboard.down('w'); await page.waitForTimeout(2500); await shot('drive'); await page.keyboard.up('w'); console.log('driving:', await hud())
   console.log('errors', JSON.stringify([...new Set(errors)].slice(0, 8)))
 } finally { await browser.close() }
