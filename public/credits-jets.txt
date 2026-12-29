@@ -1,0 +1,11 @@
+Mirage 2000 (source title: mirage2000)
+Author: helijah (Emmanuel Baranger)
+Source: https://sketchfab.com/3d-models/mirage2000-5RA9V5uNl1xk6ss3PeYUNulgL1H
+Licence: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+Changes: rescaled and reoriented, simplified meshes and cockpit, packed WebP textures, replaced exterior paint and markings with graphite and red, and added control surfaces, retractable gear, canopy, and afterburner animation.
+
+Daher TBM 930
+Author: helijah (Emmanuel Baranger)
+Source: https://sketchfab.com/3d-models/daher-tbm-930-ba21567b779040038081f084fc528a44
+Licence: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+Changes: rescaled and reoriented, simplified meshes and instrument details, packed WebP textures, replaced exterior paint and markings with white and red, and added control surfaces, retractable gear, propeller blur, pilot door, and step animation.

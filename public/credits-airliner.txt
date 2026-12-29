@@ -1,0 +1,11 @@
+﻿Boeing 737 100
+Author: helijah (Emmanuel Baranger)
+Source: https://sketchfab.com/3d-models/boeing-737-100-28e201042a8441f1bd4403578eda1231
+Licence: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes: Remeshed, material atlases consolidated, exterior repainted in Valley livery, moving parts separated, cockpit and cabin refitted.
+
+falcon50.zip (Dassault Falcon 50)
+Author: helijah (Emmanuel Baranger)
+Source: https://sketchfab.com/3d-models/falcon50zip-zl1ZHdqCY5bYbwbWNypasS7VT6N
+Licence: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes: Remeshed, material atlases consolidated, exterior repainted in navy and gold, moving parts separated, cockpit and cabin refitted.

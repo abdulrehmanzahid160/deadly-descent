@@ -4,6 +4,7 @@ import { carType, dayPart, formatClock, linkify, parseClock } from './format.js'
 import { ALWAYS, CONTROLS } from './controls.js'
 import { Keys } from './Hud.jsx'
 import Icon from './Icon.jsx'
+import { Security } from './Desk.jsx'
 
 const QUALITY = [['low', 'Performance', 'For older laptops'], ['medium', 'Balanced', 'Good on most machines'], ['high', 'Ultra', 'Needs a fast graphics card']]
 const TIMES = [[6.5, 'Dawn'], [12, 'Midday'], [18.75, 'Sunset'], [23, 'Night']]
@@ -80,7 +81,7 @@ const Controls = () => (
   </div>
 )
 
-const FILES = ['/credits.txt', '/credits-cars.txt', '/credits-people.txt', '/credits-aircraft.txt', '/credits-helicopter.txt', '/credits-police.txt', '/credits-traffic.txt']
+const FILES = ['/credits.txt', '/credits-cars.txt', '/credits-people.txt', '/credits-aircraft.txt', '/credits-helicopter.txt', '/credits-police.txt', '/credits-traffic.txt', '/credits-jets.txt', '/credits-airliner.txt']
 function Credits() {
   const [files, setFiles] = useState(null)
   useEffect(() => {
@@ -102,13 +103,15 @@ function Credits() {
   )
 }
 
-const SECTIONS = { garage: ['Garage', Garage], settings: ['Settings', Settings], controls: ['Controls', Controls], credits: ['Credits', Credits] }
+const SECTIONS = { garage: ['Garage', Garage], settings: ['Settings', Settings], controls: ['Controls', Controls], security: ['Security', Security], credits: ['Credits', Credits] }
 
 /** Pause menu, and the same pages behind the title screen. */
 export default function Menu({ paused, section, onSection, onClose, onMap, onHome, keysRef, ...page }) {
   const rootRef = useRef(null), paneRef = useRef(null)
+  const { game } = useGame()
+  const hasSecurity = useHud(hud => !!hud.desk) && typeof game.setDesk === 'function'
   const items = paused
-    ? [['resume', 'Resume', onClose], ['map', 'Map', onMap], 'garage', 'settings', 'controls', ['home', 'Go home', onHome], 'credits']
+    ? [['resume', 'Resume', onClose], ['map', 'Map', onMap], 'garage', 'settings', 'controls', ...(hasSecurity ? ['security'] : []), ['home', 'Go home', onHome], 'credits']
     : ['garage', 'settings', 'controls', 'credits', ['back', 'Back', onClose]]
   const [title, Page] = SECTIONS[section] || []
   useEffect(() => {

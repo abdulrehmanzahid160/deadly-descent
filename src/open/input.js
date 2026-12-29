@@ -3,8 +3,9 @@ const HELD = {
   KeyW: 'forward', KeyS: 'back', KeyA: 'left', KeyD: 'right', KeyQ: 'q', KeyE: 'e', KeyB: 'brake', KeyH: 'horn',
   ArrowUp: 'arrowUp', ArrowDown: 'arrowDown', ArrowLeft: 'arrowLeft', ArrowRight: 'arrowRight', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift',
 }
-const PRESSED = { KeyF: 'use', Enter: 'use', KeyC: 'camera', KeyR: 'reset', KeyP: 'pause', Escape: 'pause' }
+const PRESSED = { KeyF: 'use', Enter: 'use', KeyC: 'camera', KeyR: 'reset', KeyP: 'pause', Escape: 'pause', KeyG: 'escort', KeyT: 'desk' }
 const TOUCH = { up: 'space', down: 'shift', run: 'shift', jump: 'space', handbrake: 'space', boost: 'shift' }
+const inDesk = event => event.target?.closest?.('[data-game-input-block]')
 
 export function createInput(canvas, { onPress, isPlaying }) {
   const held = Object.create(null)
@@ -14,9 +15,10 @@ export function createInput(canvas, { onPress, isPlaying }) {
   function key(event, down) {
     if (typing(event) || event.ctrlKey || event.metaKey || event.altKey) return
     const press = PRESSED[event.code], hold = HELD[event.code]
+    if (down && (event.repeat || inDesk(event))) return
     if (press) {
       // Enter also activates focused buttons in menus, so it only counts while playing.
-      if (down && !event.repeat && (event.code !== 'Enter' || isPlaying())) onPress(press)
+      if (down && (event.code !== 'Enter' || isPlaying())) onPress(press)
       return
     }
     if (!hold) return
@@ -25,6 +27,12 @@ export function createInput(canvas, { onPress, isPlaying }) {
   }
   const down = event => key(event, true), up = event => key(event, false)
   const clear = () => { for (const name in held) held[name] = false }
+  function focus(event) {
+    if (!inDesk(event)) return
+    clear()
+    dragging = null
+    look.x = look.y = 0
+  }
   function turn(dx, dy) { look.x += dx; look.y += dy; look.last = performance.now() }
   function pointerDown(event) {
     if (!isPlaying()) return
@@ -38,7 +46,7 @@ export function createInput(canvas, { onPress, isPlaying }) {
     dragging.x = event.clientX; dragging.y = event.clientY
   }
   const pointerUp = event => { if (dragging?.id === event.pointerId) dragging = null }
-  addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', clear)
+  addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', clear); addEventListener('focusin', focus)
   canvas.addEventListener('pointerdown', pointerDown); addEventListener('pointermove', pointerMove)
   addEventListener('pointerup', pointerUp); addEventListener('pointercancel', pointerUp)
   const axis = (plus, minus) => Number(!!plus) - Number(!!minus)
@@ -54,7 +62,7 @@ export function createInput(canvas, { onPress, isPlaying }) {
       held[TOUCH[name] || name] = !!value
     },
     destroy() {
-      removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear)
+      removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear); removeEventListener('focusin', focus)
       canvas.removeEventListener('pointerdown', pointerDown); removeEventListener('pointermove', pointerMove)
       removeEventListener('pointerup', pointerUp); removeEventListener('pointercancel', pointerUp)
       if (document.pointerLockElement === canvas) document.exitPointerLock()

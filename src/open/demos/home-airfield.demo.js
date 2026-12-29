@@ -70,8 +70,6 @@ export default async function homeAirfieldDemo({ THREE, scene, camera, studio, r
   const { x, z } = HOME_AIRFIELD.hangar, y = map.heightAt(x, z)
   const sky = new THREE.HemisphereLight(0xdcecff, 0xa28871)
   scene.add(sky, sun.target)
-  sun.target.position.set(x - 9, y, z)
-  sun.position.set(x - 55, y + 40, z + 32)
   Object.assign(sun.shadow.camera, { left: -37, right: 37, top: 37, bottom: -37, far: 155 })
   sun.shadow.camera.updateProjectionMatrix()
 
@@ -82,6 +80,8 @@ export default async function homeAirfieldDemo({ THREE, scene, camera, studio, r
     sky.intensity = dark ? .20 : .72
     sun.intensity = dark ? .38 : 2.85
     sun.color.setHex(dark ? 0x93b3e5 : 0xffe9ca)
+    sun.target.position.set(x + target[0], y, z + target[2])
+    sun.position.set(x + target[0] - 46, y + 40, z + target[2] + 32)
     materials.night.value = Number(dark)
     for (const object of nightObjects) object.visible = dark
     camera.fov = fov
@@ -94,8 +94,12 @@ export default async function homeAirfieldDemo({ THREE, scene, camera, studio, r
     update(_dt, time) { materials.time.value = time },
     shots: {
       apron: shot([-46, 1.68, -15], [-8, 3.6, 2.5], 50),
-      inside: shot([-13, 1.72, -3], [7, 2.45, -8], 69),
+      inside: shot([-14, 2.2, 0], [6, 2.75, 0], 76),
+      lounge: shot([7, 1.8, 3.2], [3, 1.9, -12.5], 67),
+      mezzanine: shot([-9, 2, -2.7], [4, 2.8, 10.1], 65),
       air: shot([-105, 69, 62], [-39, 1.1, -6], 52),
+      east: shot([151, 70, 96], [85, 0, 26], 52),
+      eastNight: shot([110, 3.3, 46], [87, 2.4, -10], 67, true),
       night: shot([-43, 1.68, -19], [-9, 3.25, -1], 50, true),
     },
   }

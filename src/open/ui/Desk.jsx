@@ -1,0 +1,137 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useGame, useHud, useOverlayKeys } from './store.js'
+
+const COUNTS = [
+  ['suvs', 'SUVs in the motorcade', 10],
+  ['police', 'Police cars in the motorcade', 6],
+  ['guards', 'Security cars at home', 12],
+]
+
+const kilometres = metres => `${(Math.max(0, metres) / 1000).toFixed(1)} km`
+
+function Stepper({ field, label, max }) {
+  const { game } = useGame()
+  const value = useHud(hud => hud.desk?.[field])
+  if (value == null) return null
+  const step = change => {
+    const next = value + change
+    if (next >= 0 && next <= max) game.setDesk({ [field]: next })
+  }
+  return (
+    <div className="dd-step" role="group" aria-label={label}>
+      <span>{label}</span>
+      <button type="button" className="dd-round" aria-label={`Fewer ${label}`} aria-disabled={value <= 0} onClick={() => step(-1)}>−</button>
+      <output aria-label={label}>{value}</output>
+      <button type="button" className="dd-round" aria-label={`More ${label}`} aria-disabled={value >= max} onClick={() => step(1)}>+</button>
+    </div>
+  )
+}
+
+export function Security() {
+  return <div className="dd-security">{COUNTS.map(([field, label, max]) => <Stepper key={field} field={field} label={label} max={max} />)}</div>
+}
+
+export function ServiceActions({ onDesk, open }) {
+  const { game, touch } = useGame()
+  const mode = useHud(hud => hud.mode)
+  const hasService = useHud(hud => !!(hud.escort || hud.desk || hud.auto))
+  const escort = useHud(hud => !!hud.escort?.can)
+  const escorted = useHud(hud => !!hud.escort?.on)
+  const kind = useHud(hud => hud.escort?.kind)
+  const fallback = useHud(hud => hud.escort?.text)
+  const suvs = useHud(hud => hud.desk?.suvs)
+  const police = useHud(hud => hud.desk?.police)
+  const hasDesk = useHud(hud => !!hud.desk)
+  const auto = useHud(hud => !!hud.auto?.on)
+  const name = useHud(hud => hud.auto?.name)
+  const distance = useHud(hud => Number.isFinite(hud.auto?.left) ? kilometres(hud.auto.left) : '')
+  const canRide = hasService && mode === 'car' && typeof game.getPlaces === 'function' && typeof game.autoDrive === 'function'
+  const canOpen = canRide || (hasDesk && typeof game.setDesk === 'function' && (mode === 'car' || mode === 'foot'))
+  const canEscort = escort && typeof game.setEscort === 'function'
+  if (!canEscort && !canOpen && !auto) return null
+  const count = kind === 'heli' ? '2 helicopters' : kind === 'plane' ? '4 jets'
+    : suvs != null && police != null ? `${suvs} ${suvs === 1 ? 'SUV' : 'SUVs'}, ${police} police` : fallback
+  const button = touch ? 'dd-touch' : 'dd-link'
+  const cap = key => !touch && <kbd aria-hidden="true">{key}</kbd>
+  return (
+    <div className="dd-services">
+      {auto && <div className="dd-auto">
+        <p>Driving you to {name}{distance && `, ${distance}`}</p>
+        {typeof game.autoDrive === 'function' && <button type="button" className={button} aria-keyshortcuts="T" onClick={() => game.autoDrive(null)}>Drive myself {cap('T')}</button>}
+      </div>}
+      <div className="dd-service-buttons">
+        {canEscort && <button type="button" className={`${button} dd-escort`} aria-keyshortcuts="G" onClick={() => game.setEscort(!escorted)}>
+          <span>{escorted ? 'Dismiss escort' : 'Escort'} {cap('G')}</span>
+          {count && <small>{count}</small>}
+        </button>}
+        {!auto && canOpen && <button type="button" className={button} aria-keyshortcuts="T" aria-haspopup="dialog" aria-expanded={open} onClick={onDesk}>
+            {canRide ? 'Take me there' : 'Your security'} {cap('T')}
+          </button>}
+      </div>
+    </div>
+  )
+}
+
+export default function Desk({ onClose, keysRef }) {
+  const { game } = useGame()
+  const driving = useHud(hud => hud.mode === 'car')
+  const hasDesk = useHud(hud => !!hud.desk) && typeof game.setDesk === 'function'
+  const root = useRef(null)
+  const [places] = useState(() => {
+    if (!driving || !game.autoDrive) return []
+    const { x = 0, z = 0, waypoint } = game.getMapState?.() || {}
+    const destinations = (game.getPlaces?.() || []).map(place => ({ ...place, target: place.id }))
+    if (waypoint) {
+      const target = { x: waypoint.x, z: waypoint.z, name: 'Map marker' }
+      destinations.push({ ...target, id: 'map-marker', target })
+    }
+    return destinations.map(place => ({ ...place, distance: Math.hypot(place.x - x, place.z - z) })).sort((a, b) => a.distance - b.distance)
+  })
+  useLayoutEffect(() => {
+    root.current.querySelector('.dd-place, .dd-step button')?.focus({ preventScroll: true })
+    if (!root.current.contains(document.activeElement)) root.current.focus({ preventScroll: true })
+  }, [])
+
+  useOverlayKeys(keysRef, event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const { code, key } = event
+    if (key === 'Escape' || code === 'KeyT') {
+      event.preventDefault()
+      if (!event.repeat) onClose()
+      return
+    }
+    const buttons = [...root.current.querySelectorAll('button')]
+    const at = buttons.indexOf(document.activeElement)
+    if (key === 'Enter' || code === 'Space') {
+      event.preventDefault()
+      if (!event.repeat) buttons[at]?.click()
+    } else if (key === 'Tab' || key.startsWith('Arrow')) {
+      event.preventDefault()
+      const direction = event.shiftKey || key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1
+      const next = at < 0 ? (direction < 0 ? buttons.length - 1 : 0) : (at + direction + buttons.length) % buttons.length
+      buttons[next]?.focus()
+    }
+  })
+
+  return (
+    <div className="dd-desk-layer">
+      <section ref={root} className="dd-desk" role="dialog" aria-modal="true" aria-labelledby="dd-desk-title" tabIndex={-1} data-game-input-block>
+        <header>
+          <h2 id="dd-desk-title" className="dd-display">{driving ? 'Take me there' : 'Your security'}</h2>
+          <button type="button" className="dd-link" onClick={onClose}>Close</button>
+        </header>
+        {driving && places.length > 0 && <ul aria-label="Destinations">
+          {places.map(({ id, name, distance, target }) => <li key={id}>
+            <button type="button" className="dd-place" onClick={() => { game.autoDrive(target); onClose() }}>
+              <span>{name}</span><small>{kilometres(distance)}</small>
+            </button>
+          </li>)}
+        </ul>}
+        {hasDesk && <section aria-label="Security">
+          {driving && <h3>Security</h3>}
+          <Security />
+        </section>}
+      </section>
+    </div>
+  )
+}

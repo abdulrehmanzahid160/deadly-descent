@@ -1,7 +1,76 @@
 import { installTools } from './play-tools.mjs'
+import { AIRPORT, CITY_GARAGES, HOME_AIRFIELD, HOUSE, PLACES } from '../src/open/core/mapData.js'
+import { JET_TYPES } from '../src/open/aircraft/jet-types.js'
 const log = (label, data) => console.log(`   ${label}`, JSON.stringify(data))
 const state = page => page.evaluate(() => window.__t.state())
 const begin = async ({ page, wait }) => { await page.evaluate(() => { const g = window.__open; if (g.debug.state.phase === 'ready') g.start(); g.debug.state.busy = false; g.debug.toHome() }); await installTools(page); await wait(200) }
+const check = (ok, message) => { if (!ok) console.log(`   FAIL ${message}`); return ok }
+
+function timed(name, run) {
+  return async ({ page, shot }) => {
+    const deadline = Date.now() + 47000
+    const original = await page.evaluate(() => {
+      const g = window.__open, d = g.debug
+      const settings = { desk: { ...d.desk }, hours: d.state.hours, cameraModes: { ...d.rig.modes }, cash: d.state.cash }
+      if (d.state.phase === 'ready') g.start()
+      if (d.state.phase === 'paused') g.resume()
+      d.state.busy = false; d.toHome()
+      return settings
+    })
+    const photo = async (label, frame, arg) => {
+      const left = deadline + 5000 - Date.now()
+      if (left < 1000) { check(false, `${name} missed ${label} at the time limit`); return }
+      page.setDefaultTimeout(Math.min(left, 4500))
+      try {
+        await page.evaluate(frame, arg)
+        await shot(label)
+      } catch (error) {
+        check(false, `${label}: ${error.message}`)
+      } finally {
+        page.setDefaultTimeout(30000)
+        await page.evaluate(() => window.__t.endPhoto())
+      }
+    }
+    try {
+      await installTools(page, deadline)
+      await run({ page, photo })
+      check(Date.now() <= deadline, `${name} reached its real-time budget`)
+    } catch (error) {
+      check(false, `${name}: ${error.message}`)
+    } finally {
+      await page.evaluate(({ desk, hours, cameraModes, cash }) => {
+        const g = window.__open, d = g.debug
+        window.__t?.endPhoto(); window.__t?.untrack()
+        d.state.busy = false; d.state.cash = cash; d.toHome()
+        Object.assign(d.rig.modes, cameraModes); g.setDesk(desk); g.setTimeOfDay(hours)
+      }, original)
+    }
+  }
+}
+
+function convoyView() {
+  const d = window.__open.debug, t = window.__t, body = d.player.body
+  const units = d.escort.units.filter(u => Math.hypot(u.x - body.x, u.z - body.z) <= 150)
+  t.photo(() => t.above([body, ...units], body.heading + Math.PI, 20))
+}
+
+async function driveLeg(page, target, road, maxSeconds) {
+  return page.evaluate(({ target: destination, road: id, maxSeconds: cap }) => {
+    const d = window.__open.debug, t = window.__t, auto = d.autopilot.state
+    if (destination) { d.autoDrive(null); d.autoDrive(destination) }
+    const started = auto.on
+    const seconds = started ? t.skip(cap, () => {
+      const p = d.player
+      if (!auto.on || !(p.body?.health > 0)) return false
+      if (!id) return true
+      const near = d.map.nearestRoad(p.x, p.z, 8)
+      return near?.road.id !== id || Math.min(near.s, near.road.length - near.s) < 75
+    }) : 0
+    const { x, z } = d.player
+    return { started, seconds, arrived: auto.arrived, road: d.map.nearestRoad(x, z, 12)?.road.id, left: Math.round(auto.left) }
+  }, { target, road, maxSeconds })
+}
+
 export const scenarios = {
   async boot({ page, shot, wait, read }) {
     await wait(1200); await shot('title'); await page.evaluate(() => window.__open.start()); await wait(700); await shot('spawn'); log('spawned', await read())
@@ -69,4 +138,183 @@ export const scenarios = {
     await page.evaluate(() => { const t = window.__t; window.__open.setTimeOfDay(22.5); t.sit('challenger'); t.onRoad('challenger', 'highway', 2600, 1, 80); t.skip(6, () => t.steer(90)); window.__drive = setInterval(() => t.steer(90), 40) }); await wait(2500); await shot('night'); log('night', await state(page))
     await page.evaluate(() => { clearInterval(window.__drive); window.__open.setTimeOfDay(10) })
   },
+  convoy: timed('convoy', async ({ page, photo }) => {
+    const count = await page.evaluate(() => {
+      const g = window.__open, d = g.debug, t = window.__t
+      g.setTimeOfDay(10); g.setDesk({ suvs: 6, police: 4 }); t.sit('eclass'); d.setEscort(true); t.track()
+      return d.escort.units.length
+    })
+    check(count === 10, `convoy lined up ${count}/10 escorts`)
+    await photo('convoy-driveway', convoyView)
+    // Town is normally reached via Valley Road. Route via a point on the pass for this run.
+    const highway = await driveLeg(page, PLACES.find(p => p.id === 'summit'), 'highway', 150)
+    if (highway.road === 'highway') await photo('convoy-highway', convoyView)
+    const pass = await driveLeg(page, null, 'pass', 210)
+    log('convoy pass leg', pass)
+    if (check(pass.started && pass.road === 'pass', 'convoy did not reach Col de la Mort')) await photo('convoy-pass', convoyView)
+    const town = await driveLeg(page, 'town', null, 300)
+    const result = await page.evaluate(() => {
+      const d = window.__open.debug, p = d.player, t = window.__t
+      return { ...t.metrics(), health: p.body?.health ?? 0, within150m: d.escort.units.filter(u => Math.hypot(u.x - p.x, u.z - p.z) <= 150).length }
+    })
+    log('convoy result (vehicle contacts sampled)', { ...town, seconds: +(highway.seconds + pass.seconds + town.seconds).toFixed(1), ...result })
+    check(town.started && town.arrived, 'convoy did not arrive at town centre')
+    check(result.health > 0 && result.within150m > 0, 'convoy lost the player car or its escorts')
+    if (result.health > 0 && (town.arrived || highway.road !== 'highway' && town.road === 'highway')) await photo(`convoy-${town.arrived ? 'town' : 'highway'}`, convoyView)
+  }),
+  dismiss: timed('dismiss', async ({ page }) => {
+    const result = await page.evaluate(() => {
+      const g = window.__open, d = g.debug, t = window.__t
+      const id = 'ferrari', stage = () => t.onRoad(id, 'highway', 900, 1, 150)
+      function speeding(seconds) {
+        let overSeconds = 0, observedSpeeding = false, pursuit = false, highestKmh = 0
+        t.skip(seconds, () => {
+          const { x, z, speed } = d.player, limit = d.map.speedLimitAt(x, z), kmh = speed * 3.6
+          highestKmh = Math.max(highestKmh, kmh)
+          if (limit !== null && kmh > limit + 15) {
+            overSeconds += 1 / 30
+            observedSpeeding ||= d.police.units.some(u => u.sees && u.away < 160)
+          }
+          pursuit = d.police.state.status !== 'clear'
+          if (pursuit || !d.player.body || d.player.body.health <= 0) return false
+          t.steer(175)
+        })
+        return { pursuit, observedSpeeding, overSeconds: +overSeconds.toFixed(1), highestKmh: Math.round(highestKmh) }
+      }
+      g.setDesk({ suvs: 6, police: 4 }); t.sit(id); stage(); d.setEscort(true)
+      const models = d.escort.units.map(u => u.model), protectedRun = speeding(24)
+      d.setEscort(false)
+      const dismissalSeconds = t.skip(60, () => t.steer(90))
+      const remaining = models.filter(m => m.visible).length
+      const dismissed = !d.escort.state.on && d.escort.units.length === 0 && remaining === 0
+      d.toHome(); t.sit(id); stage()
+      return { count: models.length, protectedRun, dismissalSeconds, dismissed, remaining, solo: speeding(100) }
+    })
+    log('dismiss result', result)
+    check(result.count === 10, 'dismiss could not start the escort')
+    check(result.protectedRun.overSeconds > 3 && result.protectedRun.observedSpeeding && !result.protectedRun.pursuit, 'escorted run needs sustained speeding in police view with no chase')
+    check(result.dismissalSeconds === 60 && result.dismissed, 'escort cars still visible after 60 s')
+    check(result.solo.overSeconds > 0 && result.solo.pursuit, 'unescorted speeding did not start a police chase')
+  }),
+  security: timed('security', async ({ page, photo }) => {
+    const counts = await page.evaluate(() => [0, 6, 12].map(guards => {
+      const g = window.__open, d = g.debug
+      g.setDesk({ guards }); return d.guards.bodies.length
+    }))
+    log('security counts', counts)
+    check(counts.every((count, i) => count === i * 6), 'guard counts should be 0, 6, 12')
+    await photo('security-gate', garage => {
+      const d = window.__open.debug, t = window.__t
+      t.photo(() => t.above([{ x: -784, y: d.map.heightAt(-784, 660), z: 660 }, { x: garage.x, y: d.map.heightAt(garage.x, garage.z), z: garage.z }], .1, 33))
+    }, HOUSE.garage)
+    const result = await page.evaluate(() => {
+      const d = window.__open.debug, t = window.__t, road = d.map.roadById.driveway
+      t.sit('eclass'); t.track()
+      const goal = d.map.roadPose(road, road.length - 100)
+      d.autoDrive({ x: goal.x, z: goal.z, name: 'Home Drive' })
+      const started = d.autopilot.state.on
+      const seconds = t.skip(55, () => d.autopilot.state.on && d.player.body?.health > 0)
+      const p = d.player
+      const reachedDriveway = Math.hypot(p.x - goal.x, p.z - goal.z) < 10
+      return { started, reachedDriveway, seconds, health: p.body?.health, ...t.metrics() }
+    })
+    log('security drive (vehicle contacts sampled)', result)
+    check(result.started && result.reachedDriveway && result.contactSamples === 0 && result.health === 100, 'garage-to-driveway run did not clear the guards and gate without contact')
+  }),
+  jets: timed('jets', async ({ page, photo }) => {
+    await photo('jets-east-apron', ids => {
+      const t = window.__t
+      t.photo(() => t.above(ids.map(id => t.find(id).body), Math.PI, 52))
+    }, Object.keys(HOME_AIRFIELD.jetSlots))
+    for (const [id, runway, views] of [
+      ['turboprop', HOME_AIRFIELD.runway, ['outside', 'cockpit', 'cabin']],
+      ['bizjet', HOME_AIRFIELD.runway, ['outside', 'cockpit', 'cabin']],
+      ['fighter', HOME_AIRFIELD.runway, ['outside', 'cockpit']],
+      ['airliner', AIRPORT.runway, ['outside', 'cockpit', 'cabin']],
+    ]) {
+      const result = await page.evaluate(({ id: aircraft, runway: strip, rotate }) => window.__t.takeoff(aircraft, strip, rotate), { id, runway, rotate: JET_TYPES[id].rotate })
+      log(id, result)
+      if (!check(result.reached && result.rotateKmh !== null && !result.crashed, `${id} did not rotate and reach 150 m AGL without crashing`)) continue
+      for (const view of views) await photo(`jets-${id}-${view}`, mode => {
+        const d = window.__open.debug
+        if (mode === 3 && !d.player.body.cabin) throw new Error('Cabin camera is missing')
+        window.__t.photo(mode)
+      }, { outside: 0, cockpit: 2, cabin: 3 }[view])
+    }
+  }),
+  formation: timed('formation', async ({ page, photo }) => {
+    for (const [id, count] of [['turboprop', 4], ['heli-home', 2]]) {
+      await page.evaluate(({ id: aircraft, runway }) => {
+        const d = window.__open.debug, t = window.__t
+        t.sit(aircraft)
+        if (aircraft === 'turboprop') {
+          const b = d.player.body
+          b.place(runway.x - runway.length / 2 + 28, runway.z, runway.heading); b.applyToModel(); d.rig.snap(b.heading)
+          t.skip(.1)
+        }
+        d.setEscort(true)
+      }, { id, runway: HOME_AIRFIELD.runway })
+      await page.waitForFunction(expected => window.__open.debug.wingmen.state.count === expected, count, { timeout: 4000, polling: 100 }).catch(() => {})
+      const result = await page.evaluate(({ id: aircraft, rotate }) => {
+        const g = window.__open, d = g.debug, t = window.__t, b = d.player.body
+        let airborne = false, timeSinceLiftOff = 0
+        if (aircraft === 'turboprop') {
+          const flight = t.climb(rotate)
+          airborne = flight.reached && !flight.crashed
+          if (airborne) timeSinceLiftOff = flight.seconds - flight.liftOff
+        } else {
+          let liftOff = null
+          g.setControl('space', true)
+          const climb = t.skip(15, elapsed => {
+            if (!b.onGround && liftOff === null) liftOff = elapsed
+            return !b.crashed && b.altitude < 100
+          })
+          t.keys({})
+          airborne = !b.onGround && !b.crashed
+          if (airborne) timeSinceLiftOff = climb - liftOff
+        }
+        if (airborne) timeSinceLiftOff += t.skip(Math.max(0, 40 - timeSinceLiftOff), () => !b.crashed && !b.onGround && d.player.body === b)
+        const distancesM = t.wingmen().map(({ position: p }) => +Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z).toFixed(1)).sort((a, b) => a - b)
+        return { airborne, seconds: +timeSinceLiftOff.toFixed(2), crashed: b.crashed, distancesM }
+      }, { id, rotate: JET_TYPES.turboprop.rotate })
+      log(id, result)
+      if (check(result.airborne && Math.abs(result.seconds - 40) <= .04 && !result.crashed, `${id} did not sustain formation flight`)) {
+        check(result.distancesM.length === count && result.distancesM.every(distance => distance <= 150), `${id} expected ${count} air escorts within 150 m`)
+        await photo(`formation-${id}`, () => {
+          const d = window.__open.debug, t = window.__t, b = d.player.body
+          t.photo(() => t.above([b, ...t.wingmen().map(model => model.position)], b.heading + Math.PI, 22))
+        })
+      }
+      await page.evaluate(() => window.__open.debug.toHome())
+    }
+  }),
+  citygarage: timed('citygarage', async ({ page, photo }) => {
+    for (const garage of CITY_GARAGES) {
+      const cars = await page.evaluate(site => {
+        const d = window.__open.debug
+        d.toHome(); d.walker.place(site.x + Math.sin(site.opensToward) * 16, site.z - Math.cos(site.opensToward) * 16, site.opensToward)
+        window.__t.skip(.1)
+        return d.vehicles.filter(v => v.city && v.id.startsWith(`${site.id}-`)).length
+      }, garage)
+      check(cars === 2, `${garage.name} has ${cars}/2 parked cars`)
+      for (const [light, hours] of [['day', 10], ['night', 22]]) await photo(`citygarage-${garage.id}-${light}`, ({ site, time }) => {
+        const g = window.__open, d = g.debug, t = window.__t
+        g.setTimeOfDay(time)
+        t.photo(() => t.above([site, site.helipad].map(p => ({ ...p, y: d.map.heightAt(p.x, p.z) })), site.opensToward, 24))
+      }, { site: garage, time: hours })
+      if (cars !== 2) continue
+      const result = await page.evaluate(id => {
+        const g = window.__open, d = g.debug, t = window.__t
+        g.setTimeOfDay(10); t.sit(`${id}-0`); t.track(); g.setControl('forward', true)
+        const ring = d.map.roadById.ring
+        const onStreet = () => !!d.map.nearestRoad(d.player.x, d.player.z, ring.halfWidth, candidate => candidate === ring)
+        const seconds = t.skip(9, () => !onStreet() && d.player.body?.health > 0)
+        const stats = t.metrics()
+        t.keys({}); t.untrack()
+        return { onStreet: onStreet(), seconds, health: d.player.body?.health, ...stats }
+      }, garage.id)
+      log(garage.name, result)
+      check(result.onStreet && result.contactSamples === 0 && result.health === 100, `${garage.name} exit did not reach the street without contact`)
+    }
+  }),
 }

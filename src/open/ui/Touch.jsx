@@ -5,11 +5,15 @@ import { BUTTONS, STICKS, TOUCH_NAMES } from './controls.js'
 import Icon from './Icon.jsx'
 
 export function HoldButton({ name, className = '', label, children }) {
-  const { game } = useGame()
+  const { game, hud } = useGame()
   function set(event, held) {
     event.preventDefault()
     if (held) event.currentTarget.setPointerCapture(event.pointerId)
     event.currentTarget.classList.toggle('is-held', held)
+    if (held && (name === 'left' || name === 'right')) {
+      const { mode, auto } = hud.get()
+      if (mode === 'car' && auto?.on) game.autoDrive?.(null)
+    }
     game.setControl(name, held ? 1 : 0)
   }
   return (

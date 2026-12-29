@@ -6,6 +6,7 @@ import Icon from './Icon.jsx'
 import MiniMap from './MiniMap.jsx'
 import Feed from './Feed.jsx'
 import Touch, { HoldButton } from './Touch.jsx'
+import { ServiceActions } from './Desk.jsx'
 
 // Writers run outside React, about 12 times a second. They only touch the DOM when something changed.
 const setText = (element, text) => { if (element.textContent !== text) element.textContent = text }
@@ -37,12 +38,13 @@ function Damage() {
   return <div className={`dd-meter dd-health ${bad ? 'is-bad' : ''}`} hidden={!hurt}><span>Condition</span><i ref={ref} /></div>
 }
 
-function CarPanel() {
+function CarPanel({ children }) {
   const name = useHud(hud => hud.car?.name || ''), limit = useHud(hud => hud.car?.limit ?? 0), over = useHud(hud => !!hud.car?.over)
   const handbrake = useHud(hud => !!hud.car?.handbrake), boosting = useHud(hud => (hud.car?.boost ?? 0) > .02)
   const speed = useLive(carSpeed), gear = useLive(carGear), revs = useLive(carRevs), boost = useLive(carBoost)
   return (
     <section className="dd-panel dd-carpanel" aria-label={`Driving ${name}`}>
+      {children}
       {limit > 0 && <div className={`dd-limit ${over ? 'is-over' : ''}`} role="img" aria-label={`Speed limit ${limit}${over ? ', you are over it' : ''}`} key={limit}><span>{limit}</span></div>}
       <div className="dd-cluster">
         <div className="dd-revs" ref={revs}><i /></div>
@@ -58,11 +60,12 @@ function CarPanel() {
   )
 }
 
-function AirPanel() {
+function AirPanel({ children }) {
   const name = useHud(hud => hud.air?.name || ''), stall = useHud(hud => !!hud.air?.stall), ground = useHud(hud => !!hud.air?.onGround)
   const speed = useLive(airSpeed), altitude = useLive(airAltitude), climb = useLive(airClimb), throttle = useLive(airThrottle)
   return (
     <section className="dd-panel dd-airpanel" aria-label={`Flying ${name}`}>
+      {children}
       <div className="dd-throttle"><i ref={throttle} /><span>Power</span></div>
       <div className="dd-cluster">
         <div className="dd-dials">
@@ -177,9 +180,10 @@ function CameraNote() {
   return <p className="dd-camera" ref={ref} role="status" />
 }
 
-export default function Hud({ onPause, onMap }) {
+export default function Hud({ onPause, onMap, onDesk, deskOpen }) {
   const { touch } = useGame()
   const driving = useHud(hud => hud.mode === 'car' && !!hud.car), flying = useHud(hud => (hud.mode === 'heli' || hud.mode === 'plane') && !!hud.air)
+  const services = <ServiceActions onDesk={onDesk} open={deskOpen} />
   return (
     <div className="dd-hud">
       <div className="dd-top"><Wanted /><Feed /></div>
@@ -187,8 +191,9 @@ export default function Hud({ onPause, onMap }) {
       {!touch && <Hints />}
       <Where />
       <Prompt />
-      {driving && <CarPanel />}
-      {flying && <AirPanel />}
+      {driving && <CarPanel>{services}</CarPanel>}
+      {flying && <AirPanel>{services}</AirPanel>}
+      {!driving && !flying && services}
       <CameraNote />
       {touch && <Touch onPause={onPause} onMap={onMap} />}
     </div>

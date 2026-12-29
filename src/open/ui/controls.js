@@ -1,9 +1,9 @@
 // One list of controls, used by the menu and by the first-time hints.
 export const CONTROLS = [
-  { mode: 'foot', title: 'On foot', keys: [[['W', 'A', 'S', 'D'], 'Walk'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['F'], 'Get in']] },
-  { mode: 'car', title: 'Car', keys: [[['W', 'A', 'S', 'D'], 'Drive'], [['Space'], 'Handbrake'], [['Shift'], 'Boost'], [['C'], 'Camera'], [['H'], 'Horn'], [['R'], 'Reset the car'], [['F'], 'Get out']] },
-  { mode: 'heli', title: 'Helicopter', keys: [[['Space'], 'Up'], [['Shift'], 'Down'], [['W', 'S'], 'Forward, back'], [['A', 'D'], 'Turn'], [['Q', 'E'], 'Slide'], [['F'], 'Get out']] },
-  { mode: 'plane', title: 'Plane', keys: [[['W', 'S'], 'Throttle'], [['\u2191', '\u2193'], 'Pitch'], [['\u2190', '\u2192'], 'Roll'], [['Q', 'E'], 'Rudder'], [['B'], 'Brake'], [['F'], 'Get out']] },
+  { mode: 'foot', title: 'On foot', keys: [[['W', 'A', 'S', 'D'], 'Walk'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['F'], 'Get in'], [['T'], 'Your security']] },
+  { mode: 'car', title: 'Car', keys: [[['W', 'A', 'S', 'D'], 'Drive'], [['Space'], 'Handbrake'], [['Shift'], 'Boost'], [['C'], 'Camera'], [['H'], 'Horn'], [['R'], 'Reset the car'], [['F'], 'Get out'], [['G'], 'Escort'], [['T'], 'Take me there']] },
+  { mode: 'heli', title: 'Helicopter', keys: [[['Space'], 'Up'], [['Shift'], 'Down'], [['W', 'S'], 'Forward, back'], [['A', 'D'], 'Turn'], [['Q', 'E'], 'Slide'], [['F'], 'Get out'], [['G'], 'Escort']] },
+  { mode: 'plane', title: 'Plane', keys: [[['W', 'S'], 'Throttle'], [['\u2191', '\u2193'], 'Pitch'], [['\u2190', '\u2192'], 'Roll'], [['Q', 'E'], 'Rudder'], [['B'], 'Brake'], [['F'], 'Get out'], [['G'], 'Escort']] },
 ]
 export const ALWAYS = [[['M'], 'Map'], [['P'], 'Pause'], [['K'], 'Show or hide this list']]
 

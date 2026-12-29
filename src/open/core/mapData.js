@@ -31,6 +31,9 @@ export const AREAS = [
   { id: 'home-runway', pad: 'strip', x: -730, z: 872, hx: 345, hz: 13, surface: 'asphalt' },
   { id: 'home-apron-east', pad: 'strip', x: -622, z: 806, hx: 62, hz: 32, surface: 'concrete' },
   { id: 'home-taxiway-east', pad: 'strip', x: -622, z: 848.5, hx: 10, hz: 11, surface: 'asphalt' },
+  { id: 'city-garage-west', pad: 'town', x: 291, z: 146, hx: 23, hz: 32, surface: 'concrete' },
+  { id: 'city-garage-east', pad: 'town', x: 709, z: 354, hx: 23, hz: 32, surface: 'concrete' },
+  { id: 'city-garage-south', pad: 'town', x: 616, z: 459, hx: 32, hz: 23, surface: 'concrete' },
   { id: 'runway', pad: 'airport', x: 600, z: 1520, hx: 560, hz: 22, surface: 'asphalt' },
   { id: 'taxiway', pad: 'airport', x: 600, z: 1452, hx: 380, hz: 9, surface: 'asphalt' },
   { id: 'taxi-west', pad: 'airport', x: 240, z: 1479, hx: 10, hz: 20, surface: 'asphalt' },
@@ -60,6 +63,18 @@ export const HOME_AIRFIELD = {
   jetSlots: { turboprop: { x: -664, z: 800, heading: Math.PI }, bizjet: { x: -637, z: 802, heading: Math.PI }, fighter: { x: -608, z: 800, heading: Math.PI }, fighter2: { x: -588, z: 800, heading: Math.PI } },
   // The estate lane (x = -833..-823) leads from the forecourt past the garage to the apron.
 }
+
+// The player's garages in the city, just outside the ring street. Each is a building with three bays (hx along the front, hz deep),
+// open towards the street, with a helipad beside it. The first two bays hold cars, the third is free.
+const garage = (id, name, x, z, opensToward, pad) => {
+  const c = Math.cos(opensToward), s = Math.sin(opensToward)
+  return { id, name, x, z, hx: 8.4, hz: 4.6, height: 4.2, opensToward, bays: [-5.2, 0, 5.2].map(k => ({ x: x + c * k, z: z + s * k, heading: opensToward })), helipad: { x: pad[0], z: pad[1], r: 8.5, heading: opensToward } }
+}
+export const CITY_GARAGES = [
+  garage('west', 'West Side Garage', 276, 162, Math.PI / 2, [284, 128]),
+  garage('east', 'East Side Garage', 724, 338, -Math.PI / 2, [716, 372]),
+  garage('south', 'South Side Garage', 600, 474, 0, [634, 466]),
+]
 
 // The commercial airport.
 export const AIRPORT = {

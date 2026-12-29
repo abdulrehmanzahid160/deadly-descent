@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createWorldMap } from '../core/worldMap.js'
 import { createFeed, createStore, GameContext, IDLE_HUD, readSettings, writeSettings } from './store.js'
 import { createPainter } from './mapPaint.js'
@@ -6,6 +6,7 @@ import { createRouter } from './mapView.js'
 import Hud from './Hud.jsx'
 import FullMap from './FullMap.jsx'
 import Menu from './Menu.jsx'
+import Desk from './Desk.jsx'
 import './ui.css'
 
 const loadGame = async (...args) => (await import('../game.js')).createOpenWorld(...args)
@@ -55,9 +56,11 @@ function Title({ onStart, onOpen }) {
 /** createGame and touch are only for the demo page; the real game loads itself and touch is detected. */
 export default function App({ createGame = loadGame, touch: forceTouch }) {
   const canvasRef = useRef(null), keysRef = useRef(null), overlayRef = useRef(null)
+  const deskEvent = useRef(null), deskOpener = useRef(null)
   const [hud] = useState(() => createStore(IDLE_HUD)), [feed] = useState(createFeed), [progress] = useState(() => createStore({ fraction: 0, label: '' }))
   const [phase, setPhase] = useState('loading'), [game, setGame] = useState(null), [world, setWorld] = useState(null), [error, setError] = useState('')
   const [panel, setPanel] = useState(null) // null, 'map' or a menu page.
+  const [deskOpen, setDeskOpen] = useState(false)
   const [loaderGone, setLoaderGone] = useState(false)
   const [settings, setSettings] = useState(() => ({ volume: .8, muted: false, paints: {}, ...readSettings() }))
   const [coarse, setCoarse] = useState(() => matchMedia('(pointer: coarse)').matches), touch = forceTouch ?? coarse
@@ -75,10 +78,15 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
         onPhase(value) {
           if (disposed) return
           setPhase(value)
+          if (value !== 'playing') setDeskOpen(false)
           if (value === 'playing') { setPanel(null); document.activeElement?.blur() }
         },
         onHud(value) { if (!disposed) hud.set(value) },
-        onEvent(event) { if (!disposed) feed.push(event) },
+        onEvent(event) {
+          if (disposed) return
+          if (event.type === 'desk') deskEvent.current?.()
+          else feed.push(event)
+        },
       })
       if (disposed) { instance.destroy(); return }
       instance.setVolume(saved.volume ?? .8); instance.setMuted(!!saved.muted)
@@ -115,12 +123,40 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
   const resume = () => { setPanel(null); game.resume() }
   const start = () => { setPanel(null); game.start() }
 
-  useEffect(() => {
+  const closeDesk = () => setDeskOpen(false)
+  const openDesk = () => {
+    if (phase !== 'playing' || deskOpen) return
+    const { mode, escort, desk, auto } = hud.get()
+    if (mode === 'car' && auto?.on) { game.autoDrive?.(null); return }
+    const canRide = mode === 'car' && (escort || desk || auto) && game.getPlaces && game.autoDrive
+    const canAdjust = (mode === 'car' || mode === 'foot') && desk && game.setDesk
+    if (!canRide && !canAdjust) return
+    deskOpener.current = document.activeElement
+    if (document.pointerLockElement) document.exitPointerLock?.()
+    setDeskOpen(true)
+  }
+  useLayoutEffect(() => { deskEvent.current = openDesk })
+  useLayoutEffect(() => {
+    if (deskOpen || !deskOpener.current) return
+    if (phase === 'playing') deskOpener.current.focus({ preventScroll: true })
+    deskOpener.current = null
+  }, [deskOpen, phase])
+
+  useLayoutEffect(() => {
     keysRef.current = event => {
+      if (deskOpen) { overlayRef.current?.(event); event.stopImmediatePropagation(); return }
       if (event.ctrlKey || event.metaKey || event.altKey) return
       // While a menu is open the game must not see any key: Esc would close two levels at once.
       if (overlayRef.current) { overlayRef.current(event); event.stopImmediatePropagation(); return }
       if (phase !== 'playing') return
+      if ((event.code === 'Enter' || event.code === 'Space') && event.target?.closest?.('.dd-services button')) {
+        event.stopImmediatePropagation()
+        return
+      }
+      if (!event.repeat && /^(Key[AD]|Arrow(Left|Right))$/.test(event.code)) {
+        const { mode, auto } = hud.get()
+        if (mode === 'car' && auto?.on) game.autoDrive?.(null)
+      }
       if (/^(Key|Arrow|Space)/.test(event.code)) setCoarse(false) // A keyboard is in use, so put the touch buttons away.
       if (event.code === 'KeyM' && !event.repeat) { event.preventDefault(); event.stopImmediatePropagation(); openMap() }
     }
@@ -139,7 +175,8 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
     <GameContext value={context}>
       <main className={`dd is-${phase} ${touch ? 'is-touch' : ''}`}>
         <canvas ref={canvasRef} className="dd-view" aria-label="The game world" />
-        {game && (phase === 'playing' || phase === 'paused') && <div inert={phase === 'paused'} className={phase === 'paused' ? 'is-dimmed' : ''}><Hud onPause={() => game.pause()} onMap={openMap} /></div>}
+        {game && (phase === 'playing' || phase === 'paused') && <div inert={phase === 'paused' || deskOpen} className={phase === 'paused' ? 'is-dimmed' : ''}><Hud onPause={() => game.pause()} onMap={openMap} onDesk={openDesk} deskOpen={deskOpen} /></div>}
+        {phase === 'playing' && deskOpen && <Desk onClose={closeDesk} keysRef={overlayRef} />}
         {game && phase === 'ready' && !panel && <Title onStart={start} onOpen={setPanel} />}
         {game && phase === 'ready' && panel && <Menu section={panel} onSection={setPanel} onClose={() => setPanel(null)} {...page} />}
         {phase === 'paused' && !mapOpen && <Menu paused section={panel === 'map' ? null : panel} onSection={setPanel} onClose={resume} onMap={openMap} onHome={() => { game.goHome(); resume() }} {...page} />}

@@ -67,6 +67,12 @@ function sweep(seconds, random, hzAt, levelAt, damping) {
 // ---- Loops --------------------------------------------------------------------------------------------------------
 /** Many engine cycles of exhaust pulses, each slightly different, recorded at one speed. Playback rate then sets the revs. */
 export function engineLoop(type, layer, seed = 5) {
+  if (type === 'jet') {
+    const random = seeded(seed + 173), x = white(RATE * 3, random)
+    const roar = filter(x, 'low', 420, .65, true), wash = filter(x, 'low', 5100, .55, true)
+    for (let i = 0; i < x.length; i++) x[i] = roar[i] * 2.4 + wash[i] * .85
+    return toRms(filter(x, 'high', 70, .65, true), .2)
+  }
   const spec = ENGINES[type], random = seeded(seed + type.length * 31 + layer), [rpm, cycles] = spec.layers[layer]
   const length = Math.round(cycles * 120 / rpm * RATE), cycle = length / cycles, out = new Float32Array(length)
   const hiss = filter(white(length, random), 'low', 3600, .6, true)

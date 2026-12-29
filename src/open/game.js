@@ -7,7 +7,7 @@ import { createWorldMap } from './core/worldMap.js'
 import { createColliders } from './core/colliders.js'
 import { bodyOverlap, resolveContact } from './core/dynamics.js'
 import { clamp, wrapAngle } from './core/noise.js'
-import { HOUSE, HOME_AIRFIELD, AIRPORT } from './core/mapData.js'
+import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES } from './core/mapData.js'
 import { createCar, TUNINGS } from './cars/drive.js'
 import { loadPeople } from './person/index.js'
 import { createPedestrians } from './person/pedestrians.js'
@@ -18,7 +18,12 @@ import { createEffects } from './cars/effects.js'
 import { CAR_MODELS, loadCarModel, loadPoliceModel, loadTrafficModels, disposeCarModels } from './cars/models.js'
 import { createTraffic } from './traffic/traffic.js'
 import { createPolice } from './traffic/police.js'
+import { createEscort } from './traffic/escort.js'
+import { createAutopilot } from './traffic/autopilot.js'
+import { createGuards } from './traffic/guards.js'
 import { createHelicopter, createPlane } from './aircraft/index.js'
+import { createJet } from './aircraft/jets.js'
+import { createWingmen } from './aircraft/wingmen.js'
 import { createAudio } from './audio/index.js'
 import { createInput } from './input.js'
 import { createCameraRig, CAMERA_MODES } from './camera.js'
@@ -26,6 +31,10 @@ import { createWalker } from './walker.js'
 
 const SAVE = 'deadly-descent-open-1'
 const TRAFFIC = { low: 14, medium: 22, high: 30 }
+// Own cars that wait in the city garages: model, and which of its finishes. Two in each garage, the third bay stays free.
+const CITY_CARS = [['eclass', 1], ['defender', 2], ['ferrari', 2], ['eclass', 2], ['challenger', 1], ['defender', 1]]
+const AIRCRAFT = [['turboprop', 'TBM turboprop'], ['bizjet', 'Falcon business jet'], ['fighter', 'Mirage fighter jet'], ['fighter2', 'Second Mirage'], ['airliner', 'Boeing 737 airliner']]
+const DESK = { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6] } // Least, most, and what the player starts with.
 const HOUR = 150 // Real seconds per hour of game time.
 const STATS = {
   super: { speed: 1, acceleration: 1, grip: .95, offroad: .2 }, sedan: { speed: .8, acceleration: .72, grip: .8, offroad: .35 }, pickup: { speed: .55, acceleration: .5, grip: .55, offroad: .9 }, muscle: { speed: .82, acceleration: .8, grip: .6, offroad: .35 },
@@ -46,7 +55,7 @@ export async function createOpenWorld(canvas, callbacks) {
     hours: 9.2, fps: 60, scale: 1, busy: false, muted: false, place: '', waypoint: null, combo: 0, comboUntil: 0, elapsed: 0, over: false,
   }
   let disposed = false
-  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ cash: Math.round(state.cash), paints: state.paints })) } catch { /* Private browsing. */ } }
+  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ cash: Math.round(state.cash), paints: state.paints, desk })) } catch { /* Private browsing. */ } }
 
   report(.03, 'Surveying the valley'); await breathe()
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -63,35 +72,53 @@ export async function createOpenWorld(canvas, callbacks) {
   const airports = createAirports({ scene, map, colliders, quality: state.quality })
   report(.4, 'Rolling out the cars'); await breathe()
   let done = 0
-  const step = (promise, label) => promise.then(value => { report(.4 + .5 * ++done / 9, label); return value })
-  const [carGroups, policeModel, trafficModels, people, helicopters, planes] = await Promise.all([
+  const step = (promise, label) => promise.then(value => { report(.4 + .5 * ++done / 11, label); return value })
+  const [carGroups, policeModel, trafficModels, people, helicopters, planes, jets, cityGroups] = await Promise.all([
     Promise.all(CAR_MODELS.map(item => step(loadCarModel(item.id), item.name))),
     step(loadPoliceModel(), 'Briefing the police'), step(loadTrafficModels(), 'Filling the roads'), step(loadPeople(), 'Waking the town'),
     step(Promise.all([createHelicopter({ map, colliders, emit }), createHelicopter({ map, colliders, emit })]), 'Fuelling the helicopters'),
     step(Promise.all([createPlane({ map, colliders, emit }), createPlane({ map, colliders, emit })]), 'Preparing the runway'),
+    step(Promise.all(AIRCRAFT.map(([id]) => createJet(id.replace('2', ''), { map, colliders, emit }))), 'Rolling out the jets'),
+    step(Promise.all(CITY_CARS.map(([id]) => loadCarModel(id))), 'Stocking the city garages'),
   ])
   report(.93, 'Opening the garage'); await breathe()
 
   const effects = createEffects({ scene, map })
   const vehicles = []
-  CAR_MODELS.forEach((item, i) => {
-    const type = item.tuning || Object.keys(TUNINGS)[i], group = carGroups[i], slot = HOUSE.carSlots[i]
+  const addCar = (item, group, slot, finish, id = item.id) => {
+    const type = item.tuning || 'sedan'
     const body = createCar({ map, colliders, emit, dims: group.userData.dims || item.dims, tuning: TUNINGS[type] })
-    const color = state.paints[item.id] || item.finishes[0].color
+    const color = state.paints[id] || finish.color
     group.userData.paint?.color.set(color); scene.add(group)
-    vehicles.push({ id: item.id, name: item.name, kind: 'car', type, item, body, model: group, slot, color, door: group.userData.door, seat: group.userData.seat })
+    vehicles.push({ id, name: item.name, kind: 'car', city: id !== item.id, type, item, body, model: group, slot, color, door: group.userData.door, seat: group.userData.seat })
+  }
+  CAR_MODELS.forEach((item, i) => addCar(item, carGroups[i], HOUSE.carSlots[i], item.finishes[0]))
+  CITY_CARS.forEach(([id, finish], i) => {
+    const item = CAR_MODELS.find(car => car.id === id), garage = CITY_GARAGES[Math.floor(i / 2)]
+    addCar(item, cityGroups[i], garage.bays[i % 2], item.finishes[finish % item.finishes.length], `${garage.id}-${i % 2}`)
   })
-  const addAircraft = (id, name, body, slot) => { scene.add(body.model); vehicles.push({ id, name, kind: body.kind, type: body.kind, body, model: body.model, slot, door: body.door, seat: body.seat }) }
+  const addAircraft = (id, name, body, slot, sound = body.kind) => { scene.add(body.model); vehicles.push({ id, name, kind: body.kind, type: sound, body, model: body.model, slot, door: body.door, seat: body.seat }) }
   addAircraft('heli-home', 'Helicopter', helicopters[0], HOUSE.helipad)
   addAircraft('plane-home', 'Private plane', planes[0], HOME_AIRFIELD.planeSlot)
   addAircraft('heli-airport', 'Airport helicopter', helicopters[1], AIRPORT.helicopterSlot)
   addAircraft('plane-airport', 'Airport plane', planes[1], AIRPORT.planeSlot)
+  AIRCRAFT.forEach(([id, name], i) => addAircraft(id, name, jets[i], HOME_AIRFIELD.jetSlots[id] || AIRPORT.airlinerSlot, id === 'turboprop' ? 'plane' : 'jet'))
   const pose = vehicle => vehicle.kind === 'car' ? vehicle.body.applyTo(vehicle.model) : vehicle.body.applyToModel()
   function park(vehicle) { vehicle.body.place(vehicle.slot.x, vehicle.slot.z, vehicle.slot.heading); vehicle.body.repair(); vehicle.awake = 1.5; vehicle.wrecked = 0; pose(vehicle) }
 
   const traffic = createTraffic({ scene, map, colliders, emit, models: trafficModels, count: TRAFFIC[state.quality] })
   let policeUsed = false
-  const police = createPolice({ scene, map, colliders, emit, traffic, makeModel: () => { if (!policeUsed) { policeUsed = true; return policeModel } return policeModel.userData.make?.() || policeModel.clone(true) } })
+  const makePolice = () => { if (!policeUsed) { policeUsed = true; return policeModel } return policeModel.userData.make?.() || policeModel.clone(true) }
+  const makeSuv = () => trafficModels.find(item => item.id === 'suv').make('#0a0b0d')
+  const police = createPolice({ scene, map, colliders, emit, traffic, makeModel: makePolice })
+  // The player's own people: the motorcade, the aircraft that fly along, the chauffeur, and the guards at the house.
+  const desk = {}
+  for (const [name, [least, most, usual]] of Object.entries(DESK)) desk[name] = clamp(Math.round(saved.desk?.[name] ?? usual), least, most)
+  const escort = createEscort({ scene, map, colliders, emit, traffic, makePolice, makeSuv })
+  const autopilot = createAutopilot({ map, network: traffic.network, colliders })
+  const guards = createGuards({ scene, map, colliders, people, makePolice, makeSuv, max: DESK.guards[1] }); guards.setCount(desk.guards)
+  const quiet = { map, colliders, emit: () => {} }
+  const wingmen = createWingmen({ scene, map, makeHeli: () => createHelicopter(quiet), makeJet: () => createJet('fighter', quiet) })
   const crowd = createPedestrians({ scene, map, colliders, library: people, sidewalks: [...(buildings.sidewalks || []), ...(airports.sidewalks || [])], quality: state.quality })
   const avatar = people.createPlayer(); scene.add(avatar.object)
   const walker = createWalker({ map, colliders })
@@ -161,7 +188,7 @@ export async function createOpenWorld(canvas, callbacks) {
     const finish = once(() => {
       action = null; current = vehicle; state.mode = vehicle.kind; vehicle.awake = 2
       if (vehicle.kind === 'car') { vehicle.body.engineOn = true; avatar.play('drive') } else avatar.stop()
-      rig.snap(vehicle.body.heading); input.clear(); audio.play('engineStart')
+      fitCamera(); rig.snap(vehicle.body.heading); input.clear(); audio.play('engineStart')
     })
     // The timer is a safety net: a clip that never finishes must not trap the player.
     action = { name: 'enter', left: 2.6, finish }
@@ -170,6 +197,7 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   function leave() {
     const vehicle = current, { body } = vehicle
+    if (autopilot.state.on) autoDrive(null)
     if (vehicle.kind === 'car' ? Math.abs(body.speed) > 2.5 : !(body.canExit || vehicle.wrecked)) { toast(vehicle.kind === 'car' ? 'Slow down to get out' : 'Land and stop to get out'); return }
     const side = vehicle.door?.x ?? -1.4, along = vehicle.door?.z ?? 0
     const spots = [[side, along], [-side, along], [side, body.hl + .8], [0, body.hl + 1], [0, -body.hl - 1]]
@@ -195,7 +223,33 @@ export async function createOpenWorld(canvas, callbacks) {
     const other = traffic.cars.find(car => Math.hypot(car.x - walker.x, car.z - walker.z) < car.hl + 1.6)
     if (other) toast('Not your car. You can only drive your own.')
   }
+  const escorted = () => current && current.kind !== 'car' ? wingmen.state.on : escort.state.on
+  /** The motorcade on the road, two helicopters or four jets in the air. Always the player's choice. */
+  function setEscort(on) {
+    if (!on) { if (escorted()) toast('Escort dismissed'); escort.stop(); wingmen.stop(); return }
+    if (state.phase !== 'playing' || !current || action || state.busy || escorted()) return
+    if (current.kind !== 'car') { wingmen.start(current.kind, player); toast(current.kind === 'heli' ? 'Two helicopters are joining you' : 'Four fighter jets are joining you'); return }
+    if (police.state.status !== 'clear') { toast('Lose the police first'); return }
+    if (!desk.suvs && !desk.police) { toast('Choose at least one escort car first'); return }
+    toast(escort.start(player, desk) === false ? 'No road close enough for the escort' : 'Your motorcade is ready')
+  }
+  /** The chauffeur: a place id or a point to be driven to, null to take the wheel again. */
+  function autoDrive(target) {
+    if (!target) { if (autopilot.state.on) toast('You have the wheel'); autopilot.stop('player'); escort.setRoute(null); return }
+    if (current?.kind !== 'car' || action || state.busy) { toast('Get in one of your cars first'); return }
+    if (autopilot.start(current.body, target) === false) { toast('There is no road to that place'); return }
+    escort.setRoute(autopilot.route); toast(`Driving you to ${autopilot.state.name}`)
+  }
+  const STEERING = ['forward', 'back', 'left', 'right', 'arrowUp', 'arrowDown', 'arrowLeft', 'arrowRight', 'space']
+  function drive(dt, body) {
+    if (autopilot.state.on && STEERING.some(name => input.held[name])) autoDrive(null)
+    if (!autopilot.state.on) return input.car()
+    const controls = autopilot.controls(dt, body, traffic.bodies, { escorted: escort.state.on })
+    if (autopilot.state.arrived) { toast(`You have arrived: ${autopilot.state.name}`); autopilot.stop('arrived'); escort.setRoute(null) }
+    return controls
+  }
   function toHome() {
+    escort.reset(); wingmen.reset(); autopilot.stop('home'); escort.setRoute(null)
     current = null; action = null; state.mode = 'foot'; state.combo = 0; avatar.stop()
     police.reset(); crowd.reset(); vehicles.forEach(park)
     standAt(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.heading); rig.snap(HOUSE.spawn.heading); input.clear(); refreshPlayer()
@@ -218,13 +272,17 @@ export async function createOpenWorld(canvas, callbacks) {
     rig.snap(current.body.heading); toast(cost ? `Recovered and repaired for $${cost}` : 'Back on the road')
   }
 
+  /** Only aircraft with a cabin have the cabin view. */
+  function fitCamera() { const names = CAMERA_MODES[state.mode]; if (names[rig.modes[state.mode] % names.length] === 'cabin' && !current?.body.cabin) rig.cycle(state.mode) }
   const input = createInput(canvas, {
     isPlaying: () => state.phase === 'playing',
     onPress(name) {
       if (name === 'pause') { if (state.phase === 'playing') pause(); else if (state.phase === 'paused') resume(); return }
       if (state.phase !== 'playing') return
       if (name === 'use') interact()
-      else if (name === 'camera') rig.cycle(state.mode)
+      else if (name === 'camera') { rig.cycle(state.mode); fitCamera() }
+      else if (name === 'escort') setEscort(!escorted())
+      else if (name === 'desk') callbacks.onEvent?.({ type: 'desk' })
       else if (name === 'reset') recover()
     },
   })
@@ -241,6 +299,8 @@ export async function createOpenWorld(canvas, callbacks) {
     player.x = body.x; player.y = body.y; player.z = body.z; player.vx = body.vx; player.vz = body.vz; player.speed = Math.hypot(body.vx, body.vz)
     player.parked.length = 0
     for (const vehicle of vehicles) if (vehicle !== current && Math.hypot(vehicle.body.x - player.x, vehicle.body.z - player.z) < 500) player.parked.push(vehicle.body)
+    for (const body of guards.bodies) if (Math.hypot(body.x - player.x, body.z - player.z) < 500) player.parked.push(body)
+    player.escorted = escort.state.on
   }
   function touching(a, b) {
     const contact = bodyOverlap(a, b)
@@ -257,7 +317,7 @@ export async function createOpenWorld(canvas, callbacks) {
       const { body } = vehicle, driven = vehicle === current
       if (!driven && (vehicle.awake || 0) <= 0 && Math.hypot(body.vx, body.vz) < .05) continue
       vehicle.awake = driven ? 2 : (vehicle.awake || 0) - dt
-      if (vehicle.kind === 'car') body.update(dt, driven && !frozen ? input.car() : idleCar)
+      if (vehicle.kind === 'car') body.update(dt, driven && !frozen ? drive(dt, body) : idleCar)
       else body.update(dt, driven && !frozen && !vehicle.wrecked ? (vehicle.kind === 'heli' ? input.heli() : input.plane()) : null)
       pose(vehicle)
     }
@@ -269,9 +329,9 @@ export async function createOpenWorld(canvas, callbacks) {
       }
     } else {
       nearBodies.length = 0
-      for (const vehicle of vehicles) if (Math.hypot(vehicle.body.x - walker.x, vehicle.body.z - walker.z) < 14) nearBodies.push(vehicle.body)
+      for (const vehicle of vehicles) if (Math.hypot(vehicle.body.x - walker.x, vehicle.body.z - walker.z) < vehicle.body.hl + 10) nearBodies.push(vehicle.body)
       for (const car of traffic.cars) if (Math.hypot(car.x - walker.x, car.z - walker.z) < 8) nearBodies.push(car)
-      for (const unit of police.units) if (Math.hypot(unit.x - walker.x, unit.z - walker.z) < 8) nearBodies.push(unit)
+      for (const list of [police.units, escort.units, guards.bodies]) for (const unit of list) if (Math.hypot(unit.x - walker.x, unit.z - walker.z) < 8) nearBodies.push(unit)
       if (!action && !frozen) walker.update(dt, input.foot(), rig.yaw, nearBodies)
       syncAvatar(dt)
       const vehicle = action || current || frozen ? null : closest() // Getting in may have finished during this very step.
@@ -280,7 +340,8 @@ export async function createOpenWorld(canvas, callbacks) {
     refreshPlayer()
     traffic.update(dt, player, scenery.night)
     if (!frozen) police.update(dt, player, scenery.night)
-    around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const unit of police.units) around.push(unit)
+    escort.update(dt, player, scenery.night); wingmen.update(dt, player, scenery.night); guards.update(dt, player, scenery.night)
+    around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const list of [police.units, escort.units]) for (const unit of list) around.push(unit)
     crowd.update(dt, player, camera, around)
     if (current?.kind === 'car') tyreEffects(current, dt)
     effects.update(dt)
@@ -310,8 +371,9 @@ export async function createOpenWorld(canvas, callbacks) {
   const listener = { distance: 0, pan: 0 }
   function nearestSiren() {
     listener.distance = Infinity
-    if (police.state.status === 'clear') return null
-    for (const unit of police.units) {
+    const list = police.state.status !== 'clear' ? police.units : escort.state.loud > 0 ? escort.units : null
+    if (!list) return null
+    for (const unit of list) {
       if (!unit.siren) continue
       const dx = unit.x - camera.position.x, dz = unit.z - camera.position.z, d = Math.hypot(dx, dz)
       if (d < listener.distance) { listener.distance = d; listener.pan = clamp((dx * Math.cos(rig.yaw) + dz * Math.sin(rig.yaw)) / Math.max(d, 1), -1, 1) }
@@ -323,7 +385,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (state.phase === 'ready') rig.title(dt, { x: HOUSE.garage.x, y: map.pads.house.y, z: HOUSE.garage.z - 3 })
     else if (playing) {
       const body = current ? current.body : walker
-      Object.assign(view, { mode: state.mode, x: body.x, y: body.y, z: body.z, heading: body.heading, pitch: body.pitch || 0, roll: body.roll || 0, vx: body.vx, vz: body.vz, speed: body.speed ?? player.speed, model: current?.model, seat: current?.seat, hint: current?.body.camera || null, length: current ? body.hl * 2 : 0, boost: current?.kind === 'car' && input.held.shift && body.boost > .02 })
+      Object.assign(view, { mode: state.mode, x: body.x, y: body.y, z: body.z, heading: body.heading, pitch: body.pitch || 0, roll: body.roll || 0, vx: body.vx, vz: body.vz, speed: body.speed ?? player.speed, model: current?.model, seat: current?.seat, cabin: current?.body.cabin || null, hint: current?.body.camera || null, length: current ? body.hl * 2 : 0, boost: current?.kind === 'car' && input.held.shift && body.boost > .02 })
       rig.update(dt, view, input.look)
     }
     const night = scenery.night, focus = state.phase === 'ready' ? HOUSE.spawn : player
@@ -331,6 +393,8 @@ export async function createOpenWorld(canvas, callbacks) {
     scenery.update(dt, { x: focus.x, y: focus.y ?? map.pads.house.y, z: focus.z }, camera)
     effects.setNight(night); buildings.setNight(night); buildings.update(dt, focus, camera); airports.setNight(night); airports.update(dt, focus, camera)
     for (const vehicle of vehicles) {
+      // Parked cars and aircraft are too small to see from far away, and cost drawing time.
+      vehicle.model.visible = vehicle === current || Math.hypot(vehicle.body.x - camera.position.x, vehicle.body.z - camera.position.z) < vehicle.body.hl * 170
       const lights = vehicle.model.userData.headLights
       if (lights) lights.emissiveIntensity = vehicle === current ? 1.2 + night * 5 : .15
       if (vehicle.kind !== 'car') vehicle.body.setNight(night)
@@ -362,6 +426,7 @@ export async function createOpenWorld(canvas, callbacks) {
     callbacks.onHud?.({
       mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
       camera: names[rig.modes[state.mode] % names.length], fps: state.fps, quality: state.quality, prompt, wanted: { level, status, evade, busted },
+      escort: { can: !!current || escort.state.on, on: escorted(), kind: current?.kind || 'car' }, desk: { ...desk }, auto: { on: autopilot.state.on, name: autopilot.state.name, left: autopilot.state.left },
       car: current?.kind === 'car' ? { name: current.name, speed, limit, over: limit !== null && speed > limit + 3, gear: body.gear, rpm: body.rpm, boost: body.boost, health: body.health, handbrake: !!input.held.space } : null,
       air: current && current.kind !== 'car' ? { name: current.name, speed: body.airspeed * KMH, altitude: body.altitude, climb: body.verticalSpeed, throttle: body.throttle ?? body.engine, stall: (body.stall || 0) > .5, onGround: body.onGround, health: body.health * 100 } : null,
     })
@@ -398,12 +463,18 @@ export async function createOpenWorld(canvas, callbacks) {
   report(1, 'Ready'); callbacks.onPhase?.('ready')
 
   const game = {
-    cars: vehicles.filter(vehicle => vehicle.kind === 'car').map(({ id, name, item, color, type }) => ({ id, name, tagline: item.tagline, finishes: item.finishes, color, stats: STATS[type] })),
+    cars: vehicles.filter(vehicle => vehicle.kind === 'car' && !vehicle.city).map(({ id, name, item, color, type }) => ({ id, name, tagline: item.tagline, finishes: item.finishes, color, stats: STATS[type] })),
     start, pause, resume, setQuality,
     setMuted(muted) { state.muted = muted; audio.setMuted(muted) }, setVolume(volume) { audio.setVolume(volume) },
     setPaint(id, color) { const vehicle = vehicles.find(item => item.id === id); if (!vehicle?.model.userData.paint) return; vehicle.model.userData.paint.color.set(color); vehicle.color = color; state.paints[id] = color; save() },
     setTimeOfDay(hours) { state.hours = ((hours % 24) + 24) % 24 },
     goHome() { if (police.state.status === 'pursuit') { toast('Lose the police first'); return false } toHome(); return true },
+    setEscort, autoDrive, getPlaces: () => autopilot.places.map(({ id, name, x, z }) => ({ id, name, x, z })),
+    setDesk(change) {
+      for (const [name, [least, most]] of Object.entries(DESK)) if (Number.isFinite(change?.[name])) desk[name] = clamp(Math.round(change[name]), least, most)
+      if (guards.state.count !== desk.guards) guards.setCount(desk.guards)
+      save(); sendHud()
+    },
     setWaypoint(x, z) { state.waypoint = x === null || x === undefined ? null : { x, z } },
     setControl(name, value) { if (state.phase === 'playing') input.setControl(name, value) },
     getMapState() {
@@ -413,11 +484,11 @@ export async function createOpenWorld(canvas, callbacks) {
     destroy() {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
-      crowd.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
       composer.dispose(); target.dispose(); renderer.dispose()
     },
   }
   if (import.meta.env?.DEV) window.__open = game
-  if (import.meta.env?.DEV) game.debug = { THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  if (import.meta.env?.DEV) game.debug = { THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
   return game
 }

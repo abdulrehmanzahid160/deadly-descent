@@ -26,13 +26,18 @@ export default async ({ THREE, scene, camera, renderer, params }) => {
   }
   const shots = {
     avenue: framing(495, 191, 500, 110, 5),
-    hotel: framing(485, 257, 461, 231, 9),
-    cafe: framing(524, 268, 545, 284, 3),
-    park: framing(563, 236, 582, 191, 7),
-    cottages: framing(285, 348, 257, 321, 3),
+    hotel: framing(482, 248, 460, 260, 9),
+    cafe: framing(596, 215, 626, 196, 3),
+    market: framing(575, 214, 582, 173, 9),
+    park: framing(409, 196, 413, 146, 2.5),
+    oldQuarter: framing(596, 326, 626, 358, 4, 6),
+    parking: framing(418, 276, 390, 314, 1.4, 5),
+    cottages: framing(285, 348, 257, 320, 3),
+    garages: framing(311, 149, 278, 162, 2.6, 5),
+    garageNight: framing(293, 155, 276, 162, 2.1, 1.8, 22.5),
     above: framing(745, 478, 502, 245, 0, 340),
     avenueNight: framing(495, 191, 500, 110, 5, 1.7, 22.5),
-    parkNight: framing(563, 236, 582, 191, 7, 1.7, 22.5),
+    parkNight: framing(409, 196, 413, 146, 2.5, 1.7, 22.5),
     aboveNight: framing(745, 478, 502, 245, 0, 340, 22.5),
   }
   return { shots, update(dt) { scenery.update(dt, focus, camera); town.update(dt, focus, camera) } }

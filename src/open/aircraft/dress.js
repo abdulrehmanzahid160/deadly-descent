@@ -91,6 +91,9 @@ export function dress(body, map, root, { rest, pivot, spinners, lights, lamp, an
   body.model = model
   body.update = (dt, input) => {
     update(dt, input)
+    body.idle(dt)
+  }
+  body.idle = dt => {
     const step = Number.isFinite(dt) ? clamp(dt, 0, .1) : 0
     clock += step
     for (const s of spinners) s.angle = (s.angle + s.speed * body.engine ** 1.4 * step) % (Math.PI * 2)

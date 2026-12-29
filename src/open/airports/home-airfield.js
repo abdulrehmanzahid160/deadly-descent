@@ -1,21 +1,25 @@
 import { HOME_AIRFIELD } from '../core/mapData.js'
 import { seeded } from '../core/noise.js'
 import { GLOW } from '../buildings/mesh.js'
-import { P, glassMat, lit } from '../buildings/kit.js'
+import { P, glassMat, lit, paint } from '../buildings/kit.js'
 import { bench, bollardLight, lightPool, planter } from '../buildings/props.js'
+import { line, ringMark } from '../buildings/slabs.js'
+import { buildEastApron } from './home-east-apron.js'
+import { fitOutHangar } from './home-interior.js'
 import { letters } from './shapes.js'
 
 const metal = P.metal(0x41484a)
 const frame = P.flat(0x303639)
-const cedar = P.boards(0x664734)
-const timber = P.beam(0xa47850, { glow: .14, mode: GLOW.interior })
+const cedar = P.boards(0x856448, { glow: .36, mode: GLOW.interior })
+const timber = P.beam(0xb18761, { glow: .58, mode: GLOW.interior })
 const stone = P.ashlar(0x91877a)
-const floor = P.concrete(0x92908b, { rough: .24, glow: .17, mode: GLOW.interior })
+const floor = P.concrete(0xc9c4b7, { rough: .17, glow: .77, mode: GLOW.interior })
 const glazing = glassMat(0x86a9ad, .14)
 const champagne = P.metal(0xd3ad77)
 const lamp = lit(0xffdfae, 5, GLOW.interior)
 const warm = 0xffbf77
 const signFace = lit(0xe0bd85, 1.05, GLOW.interior)
+const panel = lit(0xffe6c6, 6.4, GLOW.interior)
 // The shared alphabet is limited to the commercial terminal's lettering.
 const extraLetters = {
   H: [[.1, 0, .1, 1], [.66, 0, .66, 1], [.1, .5, .66, .5]],
@@ -27,6 +31,24 @@ const extraLetters = {
 function box(w, material, x0, y0, z0, x1, y1, z1, tag = 'building') {
   w.box(material, x0, y0, z0, x1, y1, z1, y0 > 0 ? '' : 'b')
   w.solid(x0, z0, x1, z1, y0, y1, tag)
+}
+
+function hangarMarkings(w, depth) {
+  const amber = paint(0xc69645), navy = paint(0x3d5864), pearl = paint(0xdbd3bf)
+  const z = 3.5, y = .028
+  line(w, 0, -depth, 0, z - 3.28, .22, y, amber)
+  line(w, 0, z + 3.28, 0, depth - 1.6, .22, y, amber)
+  w.cap(navy, w.ring(0, y, z, 3.19, 3.19, 48))
+  ringMark(w, 0, z, 3.07, .12, y + .002, pearl, 48)
+  ringMark(w, 0, z, 2.76, .055, y + .002, amber, 48)
+  for (const s of [-1, 1]) {
+    const wing = [[s * 2.24, y + .003, z + .67], [s * .36, y + .003, z + .26], [s * .36, y + .003, z - .48], [s * 1.68, y + .003, z + .23]]
+    if (s > 0) wing.reverse()
+    w.quad(pearl, ...wing, { n: [0, 1, 0] })
+    line(w, s * .56, z + .61, s * 1.57, z + .83, .09, y + .003, amber)
+  }
+  line(w, 0, z - 1.42, 0, z + 1.02, .19, y + .003, pearl)
+  line(w, -.48, z + .9, .48, z + .9, .12, y + .003, pearl)
 }
 
 function hangar(w, width, depth) {
@@ -53,10 +75,10 @@ function hangar(w, width, depth) {
     w.flat(floor, -a, -b, a, b, .015)
     // The apron finishes a metre before the hangar datum. Ease that gap into the floor.
     w.quad(floor, [-a, 0, -b - 1], [-a, .015, -b], [a, .015, -b], [a, 0, -b - 1])
-    const seam = P.flat(0x575554)
+    const seam = P.flat(0x928e85)
     for (const x of [-10, -5, 0, 5, 10]) w.flat(seam, x - .012, -b, x + .012, b - .35, .017)
     for (const z of [-11, -5.5, 0, 5.5, 11]) w.flat(seam, -a + .32, z - .012, a - .3, z + .012, .017)
-    w.flat(P.flat(0xa29374), -.055, -b + .8, .055, b - 2.5, .019)
+    hangarMarkings(w, b)
     w.wall(a - .15, -b + .42, a - .15, b - .34, length => {
       w.pane(glazing, 0, .55, length, 4.8)
       for (let i = 0; i <= 12; i++) {
@@ -73,28 +95,38 @@ function hangar(w, width, depth) {
     for (const x of [-a + .38, a - .38]) box(w, metal, x - .25, 0, z - .18, x + .25, 6.8, z + .18)
     box(w, metal, -a + .32, 6.13, z - .14, a - .32, 6.8, z + .14)
     w.noCast(() => {
-      for (const x of [-7.5, 7.5]) {
-        box(w, lamp, x - 2.8, 6.065, z - .06, x + 2.8, 6.13, z + .06)
-        lightPool(w, x, z, 5.8, 0xa1754c, .022, 4.2)
+      for (const x of [-9.6, 0, 9.6]) {
+        box(w, lamp, x - 3.65, 6.065, z - .065, x + 3.65, 6.13, z + .065)
       }
     })
   }
+  w.noCast(() => {
+    for (const z of [-13.73, -8.1, -2.7, 2.7, 8.1, 13.58]) {
+      for (const x of [-8.9, 0, 8.9]) {
+        w.block(frame, x, 6.49, z, 4.42, .24, 1.26, '')
+        w.block(panel, x, 6.475, z, 4.27, .016, 1.11, 't')
+        lightPool(w, x, z, 4.4, 0xc7986a, .032, 2.6)
+      }
+    }
+  })
   lounge(w)
   workshop(w)
+  fitOutHangar(w)
 }
 
 function nameSign(w, center) {
-  const name = HOME_AIRFIELD.name.toUpperCase(), height = .31, advance = .285, y = 6.14
+  const name = HOME_AIRFIELD.name.toUpperCase(), height = .76, advance = .81, y = 5.88
   for (let i = 0; i < name.length; i++) {
     const c = name[i], x = center + (i - (name.length - 1) / 2) * advance
     if (c === ' ') continue
     if (extraLetters[c]) {
       for (const [ax, ay, bx, by] of extraLetters[c]) {
-        w.bar(signFace, [x + (ax - .39) * height, y + ay * height, .021], [x + (bx - .39) * height, y + by * height, .021], .023, 6)
+        w.bar(signFace, [x + (ax - .39) * height, y + ay * height, .036], [x + (bx - .39) * height, y + by * height, .036], .043, 6)
       }
-    } else letters(w, c, x, y, height, { front: signFace, side: champagne, depth: .032, back: false })
+    } else letters(w, c, x, y, height, { front: signFace, side: champagne, depth: .067, back: false })
   }
-  w.solid(center - 1.95, 0, center + 1.95, .046, y - .025, y + height + .025, 'sign')
+  const half = name.length * advance / 2
+  w.solid(center - half, 0, center + half, .08, y - .045, y + height + .045, 'sign')
 }
 
 function lounge(w) {
@@ -205,4 +237,5 @@ export function buildHomeAirfield(plan, w) {
   for (const x of [-818, -805, -773, -766, -756, -749, -734]) {
     place(x, 757.45, () => bollardLight(w, { h: .45, pool: 2.2, y: apron.y - map.heightAt(x, 757.45) + .014, color: warm }))
   }
+  buildEastApron(plan, w, zone)
 }

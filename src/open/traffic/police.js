@@ -307,6 +307,7 @@ export function createPolice({ scene, map, colliders, emit = () => {}, traffic =
   }
   /** Is the player doing something a patrol would act on? */
   function crimes(dt, player) {
+    if (player.escorted) { crime = 0; return } // A motorcade has the road to itself.
     const limit = player.mode === 'car' ? map.speedLimitAt(prey.x, prey.z) : null, over = limit === null ? 0 : prey.speed * KMH - limit
     crime = over > MARGIN ? crime + dt : 0
     let reason = crime > .2 ? (over - MARGIN) / 130 : -1

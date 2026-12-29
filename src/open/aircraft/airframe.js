@@ -111,17 +111,27 @@ export function createAirframe({ kind, map, colliders, emit = () => {}, dims, pr
   // ---- edge of the map
   let turning = 0
   /** Yaw rate (rad/s, + right) that brings the aircraft round before PLAY_LIMIT, or 0. Starts gently and early at speed. */
-  function edgeTurn(speed, comfort) {
+  function edgeTurn(speed, comfort, wideTurn = false) {
     const hx = Math.sin(body.heading), hz = -Math.cos(body.heading), dist = Math.hypot(body.x, body.z) || 1
-    let need = 0, clear = true
+    let need = 0, left = 0, right = 0, clear = true
     for (let i = 0; i < 4; i++) {
-      const s = i & 1 ? -1 : 1, out = (i < 2 ? hx : hz) * s, room = PLAY_LIMIT - (i < 2 ? body.x : body.z) * s - 30
-      if (out > .02) need = Math.max(need, speed * (1 - Math.sqrt(Math.max(0, 1 - out * out))) / Math.max(room, 1))
+      const s = i & 1 ? -1 : 1, out = (i < 2 ? hx : hz) * s, room = PLAY_LIMIT - (i < 2 ? body.x : body.z) * s - (wideTurn ? 100 : 30)
+      if (out > .02) {
+        const lateral = (i < 2 ? -hz : hx) * s, factor = speed / Math.max(room, 1)
+        need = Math.max(need, factor * (1 - Math.abs(lateral)))
+        // At a corner, one turn can initially carry the aircraft toward the other boundary.
+        left = Math.max(left, factor * (1 - lateral))
+        right = Math.max(right, factor * (1 + lateral))
+      }
       if (room < 480 && out > -.35) clear = false
     }
     const inward = -(hx * body.x + hz * body.z) / dist
-    if (!turning && need > comfort) { turning = Math.cos(body.heading) * body.x + Math.sin(body.heading) * body.z > 0 ? -1 : 1; emit('toast', { text: 'Edge of the valley: turning back' }) }
+    if (!turning && (wideTurn ? Math.min(left, right) : need) > comfort) {
+      turning = wideTurn ? (left < right ? -1 : 1) : (Math.cos(body.heading) * body.x + Math.sin(body.heading) * body.z > 0 ? -1 : 1)
+      emit('toast', { text: 'Edge of the valley: turning back' })
+    }
     if (turning && clear && inward > .3) turning = 0
+    if (wideTurn) need = turning < 0 ? left : right
     return turning * clamp(Math.max(need, comfort), 0, 1.1)
   }
   function keepInside() {

@@ -3,7 +3,7 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from '../ui/App.jsx'
-import { HOUSE, HOME_AIRFIELD, AIRPORT } from '../core/mapData.js'
+import { HOUSE, HOME_AIRFIELD, AIRPORT, PLACES } from '../core/mapData.js'
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const CLEAR = { level: 0, status: 'clear', evade: 0, busted: 0 }
@@ -18,7 +18,7 @@ const VEHICLES = [
   { id: 'plane', name: 'Light plane', kind: 'plane', x: HOME_AIRFIELD.planeSlot.x, z: HOME_AIRFIELD.planeSlot.z }, { id: 'plane2', name: 'Airport plane', kind: 'plane', x: AIRPORT.planeSlot.x, z: AIRPORT.planeSlot.z },
 ]
 const CAR = { name: '458 Italia', speed: 64, limit: 70, over: false, gear: 3, rpm: .52, boost: .8, health: 100, handbrake: false }
-const BASE = { mode: 'foot', place: 'Home', time: '18:40', cash: 12450, camera: 'chase', fps: 58, quality: 'medium', prompt: null, wanted: CLEAR, car: null, air: null }
+const BASE = { mode: 'foot', place: 'Home', time: '18:40', cash: 12450, camera: 'chase', fps: 58, quality: 'medium', prompt: null, wanted: CLEAR, car: null, air: null, desk: { suvs: 6, police: 4, guards: 8 } }
 
 export default async ({ params }) => {
   localStorage.removeItem('deadly-descent-open')
@@ -35,14 +35,29 @@ export default async ({ params }) => {
     if (kind === 'bright') { ctx.fillStyle = 'rgba(236, 242, 246, .82)'; ctx.fillRect(0, 0, w, h) }
   }
   const phase = value => { calls.push(value); on.onPhase(value) }
+  const updateHud = patch => { hud = { ...hud, ...patch }; on.onHud(hud) }
   async function createGame(element, handlers) {
     canvas = element; on = handlers; backdrop(); on.onProgress(.64, 'Building Marlow Town'); on.onHud(hud)
     await loaded
     const log = name => (...args) => calls.push([name, ...args].join(' '))
+    const setEscort = active => { if (hud.escort?.can) updateHud({ escort: { ...hud.escort, on: active } }) }
+    const autoDrive = destination => {
+      const place = typeof destination === 'string' ? PLACES.find(item => item.id === destination) : destination
+      updateHud({ auto: place ? { on: true, name: place.name, left: Math.hypot(state.x - place.x, state.z - place.z) } : null })
+    }
+    const onKey = event => {
+      if (event.repeat || calls.findLast(item => /^(playing|paused|ready)$/.test(item)) !== 'playing') return
+      if (event.code === 'KeyT') on.onEvent({ type: 'desk' })
+      if (event.code === 'KeyG') setEscort(!hud.escort?.on)
+    }
+    window.addEventListener('keydown', onKey)
     setTimeout(() => phase('ready'))
     return {
       start: () => phase('playing'), pause: () => phase('paused'), resume: () => phase('playing'), setQuality: log('quality'), setMuted: log('muted'), setVolume: log('volume'), setPaint: log('paint'),
-      setTimeOfDay: log('time'), goHome: log('home'), setControl: log('control'), setWaypoint(x, z) { calls.push('waypoint'); state = { ...state, waypoint: x === null ? null : { x, z } } }, getMapState: () => state, cars: CARS, destroy() {},
+      setTimeOfDay: log('time'), goHome: log('home'), setControl: log('control'),
+      setWaypoint(x, z) { calls.push('waypoint'); state = { ...state, waypoint: x === null ? null : { x, z } } }, getMapState: () => state, cars: CARS,
+      setEscort, setDesk: patch => updateHud({ desk: { ...hud.desk, ...patch } }), autoDrive, getPlaces: () => PLACES,
+      destroy() { window.removeEventListener('keydown', onKey) },
     }
   }
   const host = document.body.appendChild(document.createElement('div'))
@@ -55,8 +70,11 @@ export default async ({ params }) => {
   /** Puts the interface in play with this HUD and position. */
   async function play(next, position = {}, { back = '', hints = false } = {}) {
     if (!document.querySelector('.dd-hud, .dd-title')) await ready()
+    if (document.querySelector('.dd-desk')) await key('Escape', 'Escape')
     if (!hints) localStorage.setItem('deadly-descent-open', JSON.stringify({ hints: { foot: 1, car: 1, heli: 1, plane: 1 } }))
-    hud = { ...BASE, ...next }; state = { ...state, police: [], waypoint: null, mode: hud.mode, ...position }
+    const mode = next.mode || BASE.mode
+    const escort = mode === 'foot' ? null : { can: true, on: mode !== 'car', kind: mode }
+    hud = { ...BASE, escort, ...next }; state = { ...state, police: [], waypoint: null, mode, ...position }
     if (calls.findLast(item => /^(playing|paused|ready)$/.test(item)) !== 'playing') phase('playing')
     backdrop(back); on.onHud(hud); await wait(1500); on.onHud(hud)
   }
@@ -71,6 +89,12 @@ export default async ({ params }) => {
       title: ready,
       foot: () => play({ prompt: { key: 'F', text: 'Drive 458 Italia' } }, { x: HOUSE.spawn.x, z: HOUSE.spawn.z, heading: Math.PI }, { hints: true }),
       car: () => play({ mode: 'car', place: 'Valley Road', car: CAR }, { x: 60, z: 294, heading: 1.2, waypoint: { x: 540, z: 1370 } }),
+      desk: async () => {
+        await play({ mode: 'car', place: 'Valley Road', car: CAR }, { x: 60, z: 294, waypoint: { x: 540, z: 1370 } })
+        await key('KeyT', 't')
+      },
+      footDesk: async () => { await play({}); await key('KeyT', 't') },
+      chauffeur: () => play({ mode: 'car', place: 'Valley Road', car: CAR, camera: 'cabin', auto: { on: true, name: 'Valley International', left: 2400 } }),
       snow: async () => {
         await play({ mode: 'car', place: 'Col de la Mort', car: { ...CAR, speed: 88, limit: 60, over: true, handbrake: true } }, { x: -180, z: -1520, heading: 1.5 }, { back: 'bright' })
         for (const cash of [25, 50]) on.onEvent({ type: 'nearMiss', cash })
@@ -84,7 +108,7 @@ export default async ({ params }) => {
       heli: () => play({ mode: 'heli', place: 'Mirror Lake', air }, { x: -520, z: 300, heading: -.6, waypoint: { x: -180, z: -1520 } }, { back: 'air', hints: true }),
       plane: () => play({ mode: 'plane', place: 'Valley International', air: { ...air, name: 'Light plane', speed: 96, altitude: 118, climb: -6.2, throttle: .3, stall: true, health: 82 } }, { x: 300, z: 1500, heading: 1.2 }, { back: 'bright' }),
       parked: () => play({ mode: 'plane', place: 'Home Airfield', prompt: { key: 'F', text: 'Get out' }, air: { ...air, name: 'Light plane', speed: 0, altitude: 0, climb: 0, throttle: 0, onGround: true } }, { x: -790, z: 836, heading: 3.14 }),
-      pause: () => pause(), garage: () => pause('Garage'), settings: () => pause('Settings'), controls: () => pause('Controls'), credits: async () => { await pause('Credits'); await wait(400) },
+      pause: () => pause(), garage: () => pause('Garage'), settings: () => pause('Settings'), security: () => pause('Security'), controls: () => pause('Controls'), credits: async () => { await pause('Credits'); await wait(400) },
       map: async () => { await play({ mode: 'car', place: 'Valley Road', car: CAR }, { x: 60, z: 294, heading: 1.2, waypoint: { x: 540, z: 1370 }, police: police.slice(0, 2) }); await openMap() },
       mapHome: async () => { await play({}, { x: HOUSE.spawn.x, z: HOUSE.spawn.z, heading: Math.PI }); await openMap(); await click('Home'); for (let i = 0; i < 4; i++) document.querySelector('[aria-label="Zoom in"]').click(); await wait(400) },
       cost: async () => {
@@ -118,6 +142,14 @@ export default async ({ params }) => {
         await key('Escape'); check('Esc again resumes', !document.querySelector('.dd-menu')); check('the game never saw those keys', !seen.length)
         await key('KeyM', 'm'); check('M opens the map', !!document.querySelector('.dd-map'))
         await key('KeyM', 'm'); check('M closes the map', !document.querySelector('.dd-map') && document.activeElement === document.body)
+        await key('KeyT', 't'); check('T opens the desk in play', !!document.activeElement.closest('.dd-desk') && !document.querySelector('.dd-menu'))
+        const firstPlace = focus()
+        await key('ArrowDown'); check('arrows move through places', focus() !== firstPlace)
+        await key('Enter'); check('Enter starts the ride', !!hud.auto?.on && !document.querySelector('.dd-desk'))
+        await key('KeyT', 't'); check('T cancels the ride', !hud.auto?.on)
+        await key('KeyT', 't'); await key('Enter'); await key('KeyA', 'a'); check('steering cancels the ride', !hud.auto?.on)
+        await click('Take me there'); seen.length = 0
+        await key('KeyW', 'w'); await key('Escape'); check('desk keys stay out of the game', !seen.length && !document.querySelector('.dd-menu, .dd-desk'))
         const list = !!document.querySelector('.dd-hints'); await key('KeyK', 'k'); check('K toggles the controls list', list !== !!document.querySelector('.dd-hints')); await key('KeyK', 'k'); check('and back', list === !!document.querySelector('.dd-hints'))
         await key('KeyM', 'm')
         const canvas = document.querySelector('.dd-map-canvas'), spot = { clientX: innerWidth * .6, clientY: innerHeight * .47, pointerId: 1, bubbles: true }

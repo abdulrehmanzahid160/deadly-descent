@@ -20,6 +20,8 @@ export const ENGINES = {
   heli: { idle: 0, red: 390, air: true, pulses: even(6, [1, .84, .92]), layers: [[390, 6]], width: [.0042], jitter: .0025, uneven: .16, rasp: 0, swish: .55, tail: 74, body: [[95, .8, 1], [260, .9, 6], [900, .8, 4]], dark: 900, bright: 2600, drive: 1.2, intake: .5, crackle: 0, whine: [500, 2650, .008], level: .27 },
   // A six-cylinder boxer with a two-blade propeller, whose tips beat twice per turn.
   plane: { idle: 600, red: 2650, air: true, pulses: even(6, [1, .85, .95, .8]), layers: [[1800, 28]], width: [.014], jitter: .003, uneven: .2, rasp: .12, blades: 4, spool: .42, body: [[120, .8, 1], [420, 1, 6], [1250, 1, 4]], dark: 800, bright: 4200, drive: 1.5, intake: .45, crackle: 0, whine: null, level: .27 },
+  // Jet spool sets the fan pitch; throttle also controls the exhaust roar at a given spool speed.
+  jet: { idle: 2200, red: 9000, air: true, pulses: [], layers: [[6500]], body: [[155, .75, 4], [620, .9, 2]], dark: 1250, bright: 6800, drive: 1.35, intake: .4, crackle: 0, whine: [430, 2650, .14], level: .29 },
 }
 export const engineSpec = type => Object.hasOwn(ENGINES, type) ? ENGINES[type] : ENGINES.sedan
 const unit = v => Number.isFinite(v) ? clamp(v, 0, 1) : 0
@@ -45,6 +47,10 @@ export function engineMix(type, n, load, out = {}) {
   out.low = spec.layers.length < 2 ? 1 : 1 - smoothstep(.22, .62, n)
   out.whineHz = spec.whine ? lerp(spec.whine[0], spec.whine[1], n) : 0
   out.whine = spec.whine ? spec.whine[2] * n * (spec.air ? 1 : load) : 0
+  if (type === 'jet') {
+    out.level = spec.level * smoothstep(0, .4, n) * lerp(.55, 1, n) * lerp(.12, 1, load ** 1.4)
+    out.whineHz = lerp(spec.whine[0], spec.whine[1], n * lerp(.35, 1, load ** .7))
+  }
   return out
 }
 

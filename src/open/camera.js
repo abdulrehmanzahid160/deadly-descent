@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { clamp, lerp, wrapAngle } from './core/noise.js'
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt)
-export const CAMERA_MODES = { foot: ['near', 'far'], car: ['chase', 'far', 'hood', 'cockpit'], heli: ['chase', 'far', 'cockpit'], plane: ['chase', 'far', 'cockpit'] }
+export const CAMERA_MODES = { foot: ['near', 'far'], car: ['chase', 'far', 'hood', 'cockpit'], heli: ['chase', 'far', 'cockpit'], plane: ['chase', 'far', 'cockpit', 'cabin'] }
 
 /** One camera for everything: over the shoulder, behind a vehicle, on the bonnet, in the seat, or orbiting the title screen. */
 export function createCameraRig(camera, { map, colliders }) {
@@ -56,13 +56,14 @@ export function createCameraRig(camera, { map, colliders }) {
       camera.position.copy(position); camera.lookAt(target); applyFov(58, dt, .12)
       return name
     }
-    if (name === 'cockpit' || name === 'hood') {
-      if (name === 'cockpit') seat.set(view.seat.x, view.seat.y, view.seat.z); else seat.set(0, view.hood || 1.02, -(view.hoodZ || .55))
+    if (name === 'cockpit' || name === 'hood' || name === 'cabin') {
+      const eye = name === 'cabin' ? view.cabin : view.seat
+      if (name !== 'hood') seat.set(eye.x, eye.y, eye.z); else seat.set(0, view.hood || 1.02, -(view.hoodZ || .55))
       view.model.updateWorldMatrix(true, false)
       camera.position.copy(view.model.localToWorld(seat))
       euler.set(-rig.lookPitch - .02, -rig.lookYaw, 0)
       camera.quaternion.copy(view.model.quaternion).multiply(turnQuat.setFromEuler(euler))
-      jitter(view.speed); applyFov(name === 'cockpit' ? 68 : 64 + Math.min(12, view.speed * .12), dt, .05)
+      jitter(view.speed); applyFov(name !== 'hood' ? 68 : 64 + Math.min(12, view.speed * .12), dt, .05)
       return name
     }
     const air = view.mode !== 'car', pace = Math.hypot(view.vx, view.vz)
