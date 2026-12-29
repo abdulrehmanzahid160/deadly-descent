@@ -45,10 +45,14 @@ export function ServiceActions({ onDesk, open }) {
   const auto = useHud(hud => !!hud.auto?.on)
   const name = useHud(hud => hud.auto?.name)
   const distance = useHud(hud => Number.isFinite(hud.auto?.left) ? kilometres(hud.auto.left) : '')
+  const landing = useHud(hud => !!hud.landing?.on)
+  const landingName = useHud(hud => hud.landing?.name)
+  const landingDistance = useHud(hud => Number.isFinite(hud.landing?.left) ? kilometres(hud.landing.left) : '')
+  const canLand = useHud(hud => !!hud.landing?.can) && typeof game.setAutoland === 'function'
   const canRide = hasService && mode === 'car' && typeof game.getPlaces === 'function' && typeof game.autoDrive === 'function'
   const canOpen = canRide || (hasDesk && typeof game.setDesk === 'function' && (mode === 'car' || mode === 'foot'))
   const canEscort = escort && typeof game.setEscort === 'function'
-  if (!canEscort && !canOpen && !auto) return null
+  if (!canEscort && !canOpen && !auto && !canLand && !landing) return null
   const count = kind === 'heli' ? '2 helicopters' : kind === 'plane' ? '4 jets'
     : suvs != null && police != null ? `${suvs} ${suvs === 1 ? 'SUV' : 'SUVs'}, ${police} police` : fallback
   const button = touch ? 'dd-touch' : 'dd-link'
@@ -59,10 +63,14 @@ export function ServiceActions({ onDesk, open }) {
         <p>Driving you to {name}{distance && `, ${distance}`}</p>
         {typeof game.autoDrive === 'function' && <button type="button" className={button} aria-keyshortcuts="T" onClick={() => game.autoDrive(null)}>Drive myself {cap('T')}</button>}
       </div>}
+      {landing && <div className="dd-auto"><p>Landing at {landingName}{landingDistance && `, ${landingDistance}`}</p></div>}
       <div className="dd-service-buttons">
         {canEscort && <button type="button" className={`${button} dd-escort`} aria-keyshortcuts="G" onClick={() => game.setEscort(!escorted)}>
           <span>{escorted ? 'Dismiss escort' : 'Escort'} {cap('G')}</span>
           {count && <small>{count}</small>}
+        </button>}
+        {(canLand || landing) && <button type="button" className={button} aria-keyshortcuts="L" onClick={() => game.setAutoland(!landing)}>
+          {landing ? 'Fly myself' : 'Land for me'} {cap('L')}
         </button>}
         {!auto && canOpen && <button type="button" className={button} aria-keyshortcuts="T" aria-haspopup="dialog" aria-expanded={open} onClick={onDesk}>
             {canRide ? 'Take me there' : 'Your security'} {cap('T')}

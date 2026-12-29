@@ -210,7 +210,7 @@ export function createCar({ map, colliders = null, emit = () => {}, dims, tuning
     car.gear = v < .3 && !throttle ? 'N' : gear + 1
     const weak = car.health < 35 ? lerp(.7, 1, car.health / 35) : 1
     const pull = shifting > 0 ? .25 : 1
-    const engineBrake = (1 - throttle) * mass * (.35 + 1.2 * n * Math.sqrt(gears[0] / gears[gear])) * clamp(v / 1.5, 0, 1)
+    const engineBrake = (1 - throttle) * mass * (.95 + 1.2 * n * Math.sqrt(gears[0] / gears[gear])) * clamp(v / 1.5, 0, 1)
     if (handbrake) return 0
     return throttle * enginePush(gear, n) * weak * pull * (car.boosting ? T.boost : 1) - engineBrake
   }
@@ -274,29 +274,36 @@ export function createCar({ map, colliders = null, emit = () => {}, dims, tuning
 
   /** Steering for on/off keys: the input asks for a share of the front grip, not for an angle. The front wheels also turn
    *  into a slide by themselves, as a real caster does, so holding or releasing a key is enough to catch the car. */
+  let held = 0, loose = 0 // How long a steering key has been held, and time left in which the tail may hang out.
   function steering(h, input, forward) {
     const v = Math.abs(forward)
     // Letting go centres the wheel slowly at town speed, so taps can hold a medium bend, and quickly at high speed.
     const quick = input * car.steer < 0 ? 1.9 : Math.abs(input) < Math.abs(car.steer) ? lerp(.8, 1.9, smoothstep(8, 32, v)) : 1
     car.steer = approach(car.steer, input, 3.4 * T.steerRate * quick * lerp(1, .72, clamp(v / 60, 0, 1)) * h)
+    // A key is all or nothing, so a tap asks for part of the grip and only holding it asks for everything. Sticks and the chauffeur steer exactly.
+    const key = input === 0 || Math.abs(input) === 1
+    held = approach(held, input && input * car.steer >= 0 ? 1 : 0, h * (input ? 1.5 : 4))
+    const ask = car.steer * (key ? lerp(1, .64 + .36 * held, smoothstep(7, 15, v)) : 1)
     let angle
     if (forward < -.5) angle = car.steer * Math.atan(Math.min(Math.tan(T.lock), L * 3.2 / (v * v))) // Calm: a car in reverse wants to swap ends.
     else {
       const [a, b] = wheels, s = SURFACES[a.surface], s2 = SURFACES[b.surface], hold = lerp((s.grip + s2.grip) / 2, 1, T.offroad * .8)
       const most = T.grip[0] * hold * (G + T.downforce * v * v / mass), sharpest = v * v * Math.tan(T.lock) / L
-      const want = car.steer * Math.min(most, sharpest)
+      const want = ask * Math.min(most, sharpest)
       const px = Fx * (L / 2 + cgBack), pz = Fz * (L / 2 + cgBack) // Front axle from the centre of mass.
       const across = (car.vx + wy * pz) * Rx + car.vy * Ry + (car.vz - wy * px) * Rz
       const follow = lerp(.62, .92, car.drift) * smoothstep(3, 12, v)
       angle = T.peak * slipFor(want / most * lerp(.97, .84, smoothstep(30, 62, v))) + follow * Math.atan2(across, Math.max(3, forward)) + (1 - follow) * Math.atan(L * (v > .5 ? want / (v * v) : car.steer * Math.tan(T.lock) / L))
     }
-    car.steerAngle += (clamp(angle, -T.lock, T.lock) - car.steerAngle) * (1 - Math.exp(-28 * h))
+    car.steerAngle += (clamp(angle, -T.lock, T.lock) - car.steerAngle) * (1 - Math.exp(-19 * h))
   }
   /** Gentle yaw help, applied as a turning acceleration: damps swinging in normal driving, holds the angle in a drift. */
   function assist(h, input, throttle, handbrake, forward, grounded) {
     const v = Math.hypot(car.vx, car.vz)
     const across = car.vx * Rx + car.vy * Ry + car.vz * Rz, beta = v > 2 ? Math.atan2(across, Math.abs(forward)) : 0
-    const sliding = forward > 4 && grounded > 1 ? smoothstep(.17, .33, Math.abs(beta)) : 0
+    // Only the handbrake starts a drift. Any other slide is caught.
+    if (handbrake) loose = 1.2; else if (car.drift < .05) loose = Math.max(0, loose - h)
+    const sliding = loose > 0 && forward > 4 && grounded > 1 ? smoothstep(.17, .33, Math.abs(beta)) : 0
     car.drift = approach(car.drift, sliding, h * (sliding > car.drift ? 5 : 3))
     if (!grounded || v < 2) return
     const rate = -(wx * Ux + wy * Uy + wz * Uz), swing = clamp(pathRate, -2.5, 2.5) - rate
@@ -307,6 +314,7 @@ export function createCar({ map, colliders = null, emit = () => {}, dims, tuning
       const hold = throttle > .2 ? 1 : .35, into = -Math.sign(beta) * car.steer // 1 = steering into the drift.
       const wish = Math.sign(beta) * (into > .15 ? T.slideAngle * into * hold : into < -.15 ? -.1 : Math.abs(beta) * .6 * hold)
       turn += car.drift * clamp((beta - wish) * 13, -8, 8)
+      if (loose <= 0) turn += smoothstep(.07, .2, Math.abs(beta)) * clamp(beta * 12, -7, 7)
     } else turn += input * 2 * smoothstep(5, 10, v) // The handbrake throws the tail out.
     turn *= clamp(v / 8, 0, 1) * grounded / 4 * h
     wx -= Ux * turn; wy -= Uy * turn; wz -= Uz * turn

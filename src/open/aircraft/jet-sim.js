@@ -1,5 +1,6 @@
 import { clamp, lerp, smoothstep, wrapAngle } from '../core/noise.js'
 import { approach, axis, createAirframe, G } from './airframe.js'
+import { onRunway, speedChange, terrainPath } from './flight-assist.js'
 
 const STEP = 1 / 120
 const CEILING = 1000
@@ -22,7 +23,7 @@ export function createJetSim(spec, { dims, gear }, { map, colliders, emit }) {
   const controls = { pitch: 0, roll: 0, rudder: 0 }
   const pivot = Math.max(gear.radius * 2, dims.wingY)
   Object.assign(body, { type: spec.type, throttle: 0, stall: 0, gear: 0, gearDown: 1, standHeight: pivot, massHeight: pivot, controls })
-  let bank = 0, path = 0, course = 0, hold = null, climbOut = false, recovering = false, looping = false, gearTarget = 1
+  let bank = 0, path = 0, course = 0, hold = null, climbOut = false, loopTime = 0, looping = false, gearTarget = 1
 
   function groundStep(dt, floor, v, brake) {
     const sh = Math.sin(body.heading), ch = Math.cos(body.heading)
@@ -46,7 +47,7 @@ export function createJetSim(spec, { dims, gear }, { map, colliders, emit }) {
     if (rise > .08 && rise / dt > 8) { air.strike(rise / dt, 4, 8, next.nx, next.nz); return }
     body.y += rise
     body.vy = 0
-    if (speed >= spec.rotate && noseUp > .48 && brake < .2) {
+    if (speed >= spec.rotate && noseUp > .48 && brake < .2 && (body.throttle > .2 || controls.pitch > .3)) { // After a touchdown it stays down unless asked.
       body.onGround = false
       body.y += .055
       body.vy = speed * .048
@@ -58,49 +59,47 @@ export function createJetSim(spec, { dims, gear }, { map, colliders, emit }) {
     }
   }
 
-  function flightStep(dt, height, v, brake) {
+  function flightStep(dt, height, v, brake, command, manned) {
     // The controller flies the velocity vector. The mesh banks and pitches around it.
-    const slow = smoothstep(spec.rotate * .91, spec.rotate * .69, v)
-    if (slow > .72) recovering = true
-    if (v > spec.rotate * .98) recovering = false
-    body.stall = lerp(body.stall, recovering ? 1 : slow, ease(dt, 6))
+    const slow = smoothstep(spec.rotate * 1.04, spec.rotate * .78, v)
+    body.stall = lerp(body.stall, slow, ease(dt, 6))
     const climbRoom = smoothstep(CEILING + 12, CEILING - 80, body.y)
-    if (height > 48 || controls.pitch < -.12 || body.throttle < .48) climbOut = false
+    if (height > 48 || Math.abs(controls.pitch) > .12 || command < 0) climbOut = false
     const pitch = controls.pitch
     const ceilingPath = clamp((CEILING - body.y) * .015, -.25, .5)
-    if (spec.loops && !recovering && pitch > .75 && height > 155 && climbRoom > .88 && v > spec.rotate * 1.85) looping = true
+    loopTime = Math.abs(pitch) > .92 ? loopTime + dt : 0
+    if (spec.loops && slow < .01 && loopTime > 2.2 && height > 215 && climbRoom > .88 && v > spec.rotate * 1.55) looping = true
     const edge = air.edgeTurn(Math.hypot(body.vx, body.vz), spec.turn * .61, true)
-    if (edge || recovering || pitch < .45 || body.y > CEILING - 30 || height < 95) looping = false
+    if (edge || slow > .4 || Math.abs(pitch) < .65 || body.y > CEILING - 30 || height < 95) looping = false
     if (looping) {
-      path = wrapAngle(path + spec.pull * pitch * dt * .59)
+      path = wrapAngle(path + .67 * pitch * dt)
       hold = null
     } else {
       if (hold === null) hold = body.y
       const level = clamp((hold - body.y) * .013, -.12, .12)
       let target = level
       if (climbOut) { target = .12; hold = body.y }
-      if (Math.abs(pitch) > .035) { target = pitch * spec.pull; hold = body.y }
-      if (recovering) { target = -.31; hold = body.y }
-      else if (v < spec.rotate) target = Math.min(target, -.07)
-      if (controls.pitch > -.3 && !recovering && v < spec.rotate * 1.35 && body.gearDown > .85) {
-        target = Math.max(target, -(.6 + height * .34) / Math.max(v, 10))
+      if (Math.abs(pitch) > .012) { target = pitch * spec.pull; hold = body.y }
+      if (!manned) target = -.045
+      else target = lerp(target, -.12, slow)
+      target = terrainPath(map, body, height, v, pitch, target)
+      if (height < 7 && pitch > -.72 && v < spec.rotate * 1.33 && body.gearDown > .88) {
+        target = Math.max(target, -(2.6 + height * .32) / Math.max(v, 10))
       }
       if (Math.cos(path) < 0) {
         path = wrapAngle(Math.PI - path)
         course = wrapAngle(course + Math.PI)
         bank = -bank
       }
-      path = approach(path, Math.min(target, ceilingPath), spec.pull * dt * (recovering ? 1.1 : .74))
+      path = lerp(path, Math.min(target, ceilingPath), ease(dt, 2.5))
     }
 
     const askBank = edge ? Math.sign(edge) * Math.min(spec.bank, Math.atan(v * Math.abs(edge) / G)) :
       clamp(controls.roll + controls.rudder * .23, -1, 1) * spec.bank * (1 - slow * .75)
-    bank = approach(bank, askBank, dt * spec.rollRate * Math.min(1, .06 + Math.abs(askBank - bank) * 2.6))
+    bank = approach(bank, askBank, dt * spec.rollRate * Math.min(1, Math.abs(askBank - bank) * 2.7))
     body.yawRate = edge || (Math.sin(bank) * spec.turn + controls.rudder * .08) * smoothstep(spec.rotate * .55, spec.rotate, v)
     course = wrapAngle(course + body.yawRate * dt)
-    const thrust = spec.acceleration * body.engine * body.throttle ** 1.5
-    const drag = spec.acceleration * (v / spec.topSpeed) ** 2 + v * (.013 * (1 - body.throttle) + .009 * brake + .005 * body.gearDown)
-    const speed = Math.max(0, v + (thrust - drag - G * Math.sin(path) * .73) * dt)
+    const speed = Math.max(0, v + speedChange(spec, v, manned ? command : -.25, manned ? brake : 0, manned ? body.engine : .8) * dt)
     const horizontal = speed * Math.cos(path)
     body.vx = Math.sin(course) * horizontal
     body.vz = -Math.cos(course) * horizontal
@@ -117,15 +116,17 @@ export function createJetSim(spec, { dims, gear }, { map, colliders, emit }) {
     if (body.y - lowWheel <= f.y) {
       if (f.water) { air.splash(); return }
       const slope = -(body.vx * f.nx + body.vz * f.nz) / f.ny
+      const linedUp = onRunway(body.x, body.z, body.heading)
       const hard = body.gearDown < .88 || Math.abs(body.roll) > .55 || body.pitch < -.23
       body.y = f.y
-      air.strike(hard ? 12 : Math.max(0, sink + slope) * f.ny, 4.6, 9, f.nx, f.nz)
+      air.strike(hard ? 12 : Math.max(0, sink + slope) * f.ny, linedUp ? 4.6 : 3.8, 9, f.nx, f.nz)
       if (body.crashed) return
       body.vy = 0
       body.onGround = true
       body.vx = Math.sin(body.heading) * Math.abs(horizontal)
       body.vz = -Math.cos(body.heading) * Math.abs(horizontal)
       body.stall = 0
+      body.throttle = 0
       hold = null
     }
   }
@@ -138,19 +139,22 @@ export function createJetSim(spec, { dims, gear }, { map, colliders, emit }) {
       air.keepInside()
       return
     }
-    const brake = input ? Math.max(0, axis(input.brake)) : 1
+    const command = axis(input?.throttle)
+    const brake = input ? Math.max(0, axis(input.brake), body.onGround ? -command : 0) : 1
     body.engine = approach(body.engine, input ? 1 : 0, dt * (input ? .65 : .4))
-    body.throttle = input ? clamp(body.throttle + axis(input.throttle) * .62 * dt, 0, 1) : approach(body.throttle, 0, dt)
-    const damping = ease(dt, 9)
+    const damping = ease(dt, 3.8)
     controls.pitch = lerp(controls.pitch, axis(input?.pitch), damping)
     controls.roll = lerp(controls.roll, axis(input?.roll), damping)
     controls.rudder = lerp(controls.rudder, clamp(axis(input?.rudder) + (body.onGround ? controls.roll : 0), -1, 1), damping)
 
     const floor = air.floorAt(body.x, body.z, body.y, true), height = body.y - floor.y
     const v = Math.hypot(body.vx, body.vy, body.vz)
-    if (height > 60 || (height > 25 && body.vy > .7 && body.throttle > .55)) gearTarget = 0
-    if (body.onGround || (height < 60 && v < spec.rotate * 1.45 && body.vy < 1)) gearTarget = 1
+    if (height > 95 || (height > 25 && body.vy > .7 && command > .55)) gearTarget = 0
+    if (body.onGround || (height < 95 && v < spec.rotate * 1.5 && body.vy < 1)) gearTarget = 1
     body.gearDown = approach(body.gearDown, gearTarget, dt * (gearTarget ? .9 : .72))
+    body.throttle = body.onGround
+      ? clamp(body.throttle + (input ? command * .62 : -1) * dt, 0, 1)
+      : lerp(body.throttle, input ? Math.max(command, .15, smoothstep(spec.rotate * 1.14, spec.rotate * .96, v)) : 0, ease(dt, 5))
     if (body.onGround && height <= .18) groundStep(dt, floor, v, brake)
     else {
       if (body.onGround) {
@@ -158,7 +162,7 @@ export function createJetSim(spec, { dims, gear }, { map, colliders, emit }) {
         course = v > 1 ? Math.atan2(body.vx, -body.vz) : body.heading
         path = Math.atan2(body.vy, Math.hypot(body.vx, body.vz))
       }
-      flightStep(dt, height, v, brake)
+      flightStep(dt, height, v, brake, command, !!input)
     }
     body.x += body.vx * dt
     body.z += body.vz * dt
@@ -186,7 +190,8 @@ export function createJetSim(spec, { dims, gear }, { map, colliders, emit }) {
     bank = path = 0
     course = heading
     gearTarget = 1
-    recovering = looping = climbOut = false
+    looping = climbOut = false
+    loopTime = 0
     hold = null
     air.measure()
   }

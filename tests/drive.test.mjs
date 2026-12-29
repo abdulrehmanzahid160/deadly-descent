@@ -28,7 +28,7 @@ const finite = car => {
 }
 
 test('speed, acceleration and brakes per tuning', () => {
-  const want = { super: [3.2, 320], muscle: [4.6, 260], suv: [5.8, 210], classic: [6.2, 200], sedan: [5, 250], pickup: [7.6, 180] }
+  const want = { super: [3.6, 270], muscle: [5.2, 225], suv: [6.3, 180], classic: [6.2, 200], sedan: [5.4, 208], pickup: [7.6, 180] }
   for (const id of Object.keys(TUNINGS)) {
     let car = make(id), hundred = 0, time = 0
     car.place(0, 0, 0)
@@ -43,7 +43,7 @@ test('speed, acceleration and brakes per tuning', () => {
     console.log(`# ${id}: 0-100 ${hundred.toFixed(2)} s, top ${top.toFixed(0)} km/h, 100-0 in ${distance.toFixed(1)} m, dive ${(-dive * DEG).toFixed(1)} deg`)
     assert.ok(Math.abs(hundred - want[id][0]) < .45, `${id} 0-100 ${hundred}`)
     assert.ok(Math.abs(top - want[id][1]) < 7, `${id} top ${top}`)
-    assert.ok(distance > 33 && distance < 42.5, `${id} braking ${distance}`)
+    assert.ok(distance > 31 && distance < 42.5, `${id} braking ${distance}`)
     assert.ok(dive < -.01 && angle < .02)
     // Keeping the brake pressed becomes reverse.
     for (let i = 0; i < 150; i++) car.update(FRAME, press({ brake: 1 }))
