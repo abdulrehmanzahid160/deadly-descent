@@ -2,7 +2,7 @@
 // To guard another place, add an entry. Metres, headings as everywhere (0 north, PI/2 east).
 //   posts: soldiers who stand, the most important first. patrols: ways that two soldiers walk up and down. towers: each has a soldier on top.
 //   checkpoints: heading is the way in, width the free road; kind 'bar' or 'bollards' (posts that sink into the ground); side: 1 puts the booth on
-//   the right, -1 on the left, 0 leaves it out. walls: concrete blocks left and right of it. vehicles: 'carrier' (8 wheels) or 'scout'.
+//   the right, -1 on the left, 0 leaves it out; gap moves it further out, slim keeps everything in one line. walls: concrete blocks left and right of it. vehicles: 'carrier' (8 wheels) or 'scout'.
 //   battery: the id in BATTERIES whose fights the guns here join in.
 const N = 0, E = Math.PI / 2, S = Math.PI, W = -Math.PI / 2
 const post = (x, z, heading, kind = 'guard') => ({ x, z, heading, kind }), at = (x, z, heading = 0, kind) => kind ? { x, z, heading, kind } : { x, z, heading }
@@ -10,28 +10,28 @@ const post = (x, z, heading, kind = 'guard') => ({ x, z, heading, kind }), at = 
 export const SITES = [
   {
     id: 'mansion', name: 'Your home', x: -760, z: 700, r: 130, battery: 'home',
-    posts: [post(-792.2, 654.8, N, 'gate'), post(-777.4, 654.8, N, 'gate'), post(-766.9, 699.4, N, 'door'), post(-761.1, 699.4, N, 'door'), post(-780.6, 648.4, N, 'gate'), post(-770.8, 743.2, S), post(-757.2, 743.2, S), post(-716.4, 690.4, .8), post(-820.6, 698, E), post(-747, 662.4, -2.4)],
+    posts: [post(-792.2, 654.8, N, 'gate'), post(-777.4, 654.8, N, 'gate'), post(-766.9, 699.4, N, 'door'), post(-761.1, 699.4, N, 'door'), post(-780.6, 648.4, N, 'gate'), post(-770.2, 743.6, S), post(-758.3, 743.6, S), post(-716.4, 690.4, .8), post(-820.6, 698, E), post(-747, 662.4, -2.4)],
     patrols: [[[-691.5, 663.5], [-691.5, 689], [-715.4, 689], [-715.4, 663.5]], [[-774, 654.6], [-692, 654.6]], [[-837.4, 690], [-837.4, 736]]],
     towers: [at(-830.5, 660.5), at(-678.5, 664), at(-678, 738, E), at(-842, 754, W)],
-    checkpoints: [{ x: -787.7, z: 648.6, heading: 2.868, width: 7, kind: 'bar', side: -1, walls: [0, 1] }, { x: -784.9, z: 656.1, heading: S, width: 8.6, kind: 'bollards' }],
-    vehicles: [at(-767, 650.5, W, 'carrier'), at(-690, 697, S, 'scout')], guns: [{ x: -665, z: 726 }, { x: -846, z: 700 }],
-    cameras: [at(-742.4, 654.6, W), at(-836.2, 684, E)], bags: [at(-778.4, 649.4, N)], fences: [],
+    checkpoints: [{ x: -787.7, z: 648.6, heading: 2.868, width: 7, kind: 'bar', side: 1, walls: [1, 0] }, { x: -784.9, z: 656.1, heading: S, width: 8.6, kind: 'bollards' }],
+    vehicles: [at(-767, 650.5, W, 'carrier'), at(-722, 650.8, W, 'scout')], guns: [{ x: -665, z: 726 }, { x: -846, z: 700 }],
+    cameras: [at(-742.4, 652.6, W), at(-836.2, 684, E)], bags: [at(-778.4, 649.4, N)], fences: [],
   },
   {
     id: 'home-airfield', name: 'Home Airfield', x: -745, z: 825, r: 200, battery: 'home',
-    posts: [post(-834.6, 760.4, N, 'gate'), post(-908.4, 803, S, 'door'), post(-871.6, 803, S, 'door'), post(-731.2, 768.4, W), post(-719.6, 834.6, W, 'door'), post(-690, 808, S), post(-558.4, 790, W), post(-841.4, 838, S)],
+    posts: [post(-834.6, 760.4, N, 'gate'), post(-908.4, 803, S, 'door'), post(-871.6, 803, S, 'door'), post(-731.2, 768.4, W), post(-719.6, 834.6, W, 'door'), post(-690, 806.4, S), post(-558.4, 790, W), post(-841.4, 838, S)],
     patrols: [[[-900, 892], [-560, 892]], [[-868, 838], [-846, 838], [-846, 854], [-868, 854], [-868, 838]], [[-556, 776], [-556, 836]]],
     towers: [at(-922, 792, W), at(-551, 806, E), at(-690, 900, S), at(-830, 900, S)],
-    checkpoints: [{ x: -828, z: 757.4, heading: S, width: 10, kind: 'bar', side: 1, walls: [0, 0] }],
+    checkpoints: [{ x: -828, z: 757.2, heading: S, width: 10.8, kind: 'bar', side: 1, gap: 1.1, walls: [0, 0] }],
     vehicles: [at(-857, 846, S, 'carrier'), at(-668, 850, S, 'carrier'), at(-690, 778, S, 'scout')], guns: [{ x: -928, z: 836 }, { x: -545, z: 836 }],
     cameras: [at(-846, 816, S), at(-692, 816, S)], bags: [at(-690, 806.4, S)], fences: [],
   },
   {
     id: 'government', name: 'Government House', x: -220, z: -1730, r: 120, battery: 'capital',
-    posts: [post(-225.2, -1755, S, 'door'), post(-214.8, -1755, S, 'door'), post(-256.2, -1700.6, S, 'gate'), post(-183.8, -1700.6, S, 'gate'), post(-262, -1757.4, S), post(-178, -1757.4, S), post(-267.4, -1693.4, S, 'gate'), post(-172.6, -1693.4, S, 'gate'), post(-280.6, -1709.4, E), post(-159.6, -1712, W)],
+    posts: [post(-225.2, -1752.2, S, 'door'), post(-214.8, -1752.2, S, 'door'), post(-256.2, -1700.6, S, 'gate'), post(-183.8, -1700.6, S, 'gate'), post(-262, -1757.4, S), post(-178, -1757.4, S), post(-268.4, -1700.6, S, 'gate'), post(-171.6, -1700.6, S, 'gate'), post(-280.6, -1709.4, E), post(-159.6, -1712, W)],
     patrols: [[[-252, -1752.6], [-238, -1752.6]], [[-202, -1752.6], [-188, -1752.6]], [[-289, -1779], [-289, -1769], [-264, -1769], [-264, -1779]]],
     towers: [at(-292.6, -1759.6, S), at(-147.6, -1759.6, S)],
-    checkpoints: [{ x: -263, z: -1696, heading: N, width: 7, kind: 'bar', side: -1, walls: [3, 0] }, { x: -177, z: -1696, heading: N, width: 7, kind: 'bar', side: 1, walls: [0, 3] }, { x: -220, z: -1695.8, heading: N, width: 74, kind: 'bollards' }],
+    checkpoints: [{ x: -263, z: -1696, heading: N, width: 7, kind: 'bar', side: -1, slim: true, walls: [3, 0] }, { x: -177, z: -1696, heading: N, width: 7, kind: 'bar', side: 1, slim: true, walls: [0, 3] }, { x: -220, z: -1695.8, heading: N, width: 74, kind: 'bollards' }],
     vehicles: [at(-272, -1756.4, S, 'carrier'), at(-168, -1756.4, S, 'carrier'), at(-281.4, -1757, S, 'scout'), at(-158.6, -1757, S, 'scout')], guns: [{ x: -276, z: -1775 }, { x: -164, z: -1775 }],
     cameras: [at(-259, -1752, S), at(-181, -1752, S)], bags: [], fences: [[-296.4, -1764, -258.4, -1764], [-181.6, -1764, -143.8, -1764]],
   },
