@@ -4,7 +4,7 @@ import { useGame } from './store.js'
 import { around, clampToCircle, groupMarkers, placeBox, project } from './mapView.js'
 import { formatDistance } from './format.js'
 
-const RANGE = { foot: 105, car: 190, heli: 430, plane: 560 } // Metres from the centre to the rim.
+const RANGE = { foot: 105, car: 190, boat: 260, heli: 430, plane: 560 } // Metres from the centre to the rim.
 const FONT = "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', Arial, sans-serif"
 
 export default function MiniMap() {

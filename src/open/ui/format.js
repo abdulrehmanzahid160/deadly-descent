@@ -35,7 +35,7 @@ const COMBO_WINDOW = 5000
 export const nextCombo = (previous, now) => ({ count: previous && now - previous.at <= COMBO_WINDOW ? previous.count + 1 : 1, at: now })
 
 const signed = value => value ? `${value > 0 ? '+' : ''}${formatCash(value)}` : ''
-const VEHICLE = { car: 'Your car is wrecked', heli: 'The helicopter is down', plane: 'The plane is down' }
+const VEHICLE = { car: 'Your car is wrecked', boat: 'Your boat is wrecked', heli: 'The helicopter is down', plane: 'The plane is down' }
 
 /** Turns a game event into something to show: { slot: 'toast'|'pop'|'banner', tone, title, detail } or null. */
 export function describeEvent(event, combo) {

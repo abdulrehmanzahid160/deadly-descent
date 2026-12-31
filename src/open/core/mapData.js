@@ -156,6 +156,13 @@ export const VILLA = {
   helipad: { x: -1660, z: 1444, r: 9, heading: Math.PI / 2 },
   door: { x: -1612, z: 1478, heading: Math.PI },
 }
+/** A wooden jetty in front of the villa, from the sand into the water. */
+export const VILLA_JETTY = { x: -1640, z0: 1591, z1: 1652 }
+/** The player's speedboats, each beside a jetty with its bow to the open sea. */
+export const BOATS = [
+  { id: 'boat-marina', name: 'Speedboat', x: -766.9, z: 1671.3, heading: Math.PI },
+  { id: 'boat-villa', name: 'Villa speedboat', x: -1636.9, z: 1645.5, heading: Math.PI },
+]
 export const BEACH_GARAGES = [
   garage('beach', 'Beach Garage', -1462, 1400, Math.PI / 2, [-1452, 1376]),
   { ...garage('villa', 'Villa Garage', -1573, 1484, 0, [-1660, 1444]), helipad: VILLA.helipad },

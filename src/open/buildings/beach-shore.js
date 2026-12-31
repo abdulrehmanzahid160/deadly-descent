@@ -1,5 +1,5 @@
 // What stands in the water at Port Amara: the pier with its wheel, the marina with yachts, and the breakwater with a small light.
-import { AMARA } from '../core/mapData.js'
+import { AMARA, VILLA_JETTY } from '../core/mapData.js'
 import { P, DARK, WARM, lit, glassMat, put, barRail } from './kit.js'
 import { GLOW } from './mesh.js'
 import { bench, streetLamp } from './props.js'
@@ -124,4 +124,15 @@ function breakwater(plan, w, r) {
   })
 }
 
-export function buildShore(plan, w, r) { pier(plan, w); marina(plan, w); breakwater(plan, w, r) }
+/** The villa's own jetty, where the second speedboat lies. */
+function villaJetty(plan, w) {
+  const { x, z0, z1 } = VILLA_JETTY, sea = plan.map.sea.y
+  w.at(plan.zone('villa-jetty', { x, z: (z0 + z1) / 2, near: 170, far: 3400 }), x, sea, 0, 0, () => {
+    w.both(() => { w.box(DECK, -1.3, 1.12, z0, 1.3, 1.45, z1, 'b'); w.box(DECK, -2.6, 1.12, z1 - 4.2, -1.3, 1.45, z1, 'b') }); walkway(w, -1.3, z0, 1.3, z1, .3, 1.45); walkway(w, -2.6, z1 - 4.2, -1.3, z1, .3, 1.45)
+    for (let z = z0 + 3; z < z1; z += 8) for (const s of [-1, 1]) w.noCast(() => { w.cyl(TIMBER, s * 1.18, -4, 1.12, z, .13, .13, 7); if (z > z0 + 12) w.cyl(P.flat(0xe9e7e1), s * 1.42, -4, 2.5, z, .11, .11, 7) })
+    for (let z = z0 + 9; z < z1; z += 16) { w.noCast(() => { w.box(WHITE, -1.2, 1.45, z - .1, -1, 2.15, z + .1, 'b'); w.box(lit(0xffe2b0, 4), -1.18, 2.15, z - .08, -1.02, 2.3, z + .08, '') }); w.glow(-1.1, 2.25, z, 1.1, 0xffe2b0) }
+    w.in(-2, 1.45, z1 - 2.1, Math.PI / 2, () => bench(w))
+  })
+}
+
+export function buildShore(plan, w, r) { pier(plan, w); marina(plan, w); breakwater(plan, w, r); villaJetty(plan, w) }

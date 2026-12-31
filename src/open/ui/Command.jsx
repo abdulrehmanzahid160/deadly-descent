@@ -58,7 +58,7 @@ function DecisionPage({ gov }) {
 }
 
 function TargetList({ targets, value, onPick }) {
-  return <ul className="dd-options">{targets.map(target => <li key={target.id}><button type="button" className="dd-place" aria-pressed={value === target.id} onClick={() => onPick(target.id)}>
+  return <ul className="dd-options">{targets.map(target => <li key={target.id}><button type="button" className="dd-place" aria-pressed={Array.isArray(value) ? value.includes(target.id) : value === target.id} onClick={() => onPick(target.id)}>
     <span>{target.name}</span><small>{target.kind}, {Math.round(estimate(target, 20).distance)} km</small>
   </button></li>)}</ul>
 }
@@ -78,20 +78,21 @@ function SimulationPage({ gov }) {
 }
 
 function LaunchPage({ gov }) {
-  const { game: { government } } = useGame(), [target, setTarget] = useState(null), [power, setPower] = useState('medium'), [turned, setTurned] = useState([false, false]), [code, setCode] = useState('')
-  const field = useRef(null), ready = target && turned[0] && turned[1] && code === gov.code
+  const { game: { government } } = useGame(), [targets, setTargets] = useState([]), [power, setPower] = useState('medium'), [turned, setTurned] = useState([false, false]), [code, setCode] = useState('')
+  const field = useRef(null), ready = targets.length && turned[0] && turned[1] && code === gov.code
   useEffect(() => { if (turned[0] && turned[1]) field.current?.focus() }, [turned])
   if (gov.phase === 'countdown') return <div className="dd-countdown" role="alert"><p>Launching at {gov.target}</p><b>{gov.left}</b><button type="button" className="dd-action is-danger" onClick={() => government.abort()}>Call it off</button></div>
-  if (gov.phase === 'result' && gov.result) return <Report lines={gov.result} again="Done" onClose={() => { government.clear(); setTarget(null); setTurned([false, false]); setCode('') }} />
+  if (gov.phase === 'result' && gov.result) return <Report lines={gov.result} again="Done" onClose={() => { government.clear(); setTargets([]); setTurned([false, false]); setCode('') }} />
   return <>
     <p>This is real. Only enemy bases and test sites can be hit. Missiles: <b>{SUPPLY.toLowerCase()}</b>.</p>
-    <h3>1. Target</h3><TargetList targets={REAL} value={target} onPick={setTarget} />
+    <h3>1. Targets, one or more</h3><TargetList targets={REAL} value={targets} onPick={id => setTargets(list => list.includes(id) ? list.filter(item => item !== id) : [...list, id])} />
+    <button type="button" className="dd-link" onClick={() => setTargets(list => list.length === REAL.length ? [] : REAL.map(target => target.id))}>{targets.length === REAL.length ? 'Choose none' : 'Choose all of them'}</button>
     <h3>2. Size</h3><Size value={power} onPick={setPower} />
     <h3>3. Turn both keys</h3>
     <div className="dd-choice dd-keys" role="group" aria-label="Launch keys">{['Your key', "The general's key"].map((name, i) => <button key={name} type="button" aria-pressed={turned[i]} onClick={() => setTurned(list => list.map((on, k) => k === i ? !on : on))}><i aria-hidden="true" />{name}<small>{turned[i] ? 'Turned' : 'Locked'}</small></button>)}</div>
     <h3>4. Code</h3>
     <label className="dd-code"><span>Your card says <b>{gov.code}</b></span><input ref={field} inputMode="numeric" maxLength={4} autoComplete="off" aria-label="Launch code" placeholder="••••" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} /></label>
-    <button type="button" className="dd-action is-danger" aria-disabled={!ready} onClick={() => { if (ready) { government.launch(target, power, code); setCode('') } }}>Launch</button>
+    <button type="button" className="dd-action is-danger" aria-disabled={!ready} onClick={() => { if (ready) { government.launch(targets, power, code); setCode('') } }}>{targets.length > 1 ? `Launch ${targets.length} missiles` : 'Launch'}</button>
   </>
 }
 

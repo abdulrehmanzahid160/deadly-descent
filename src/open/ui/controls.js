@@ -2,6 +2,7 @@
 export const CONTROLS = [
   { mode: 'foot', title: 'On foot', keys: [[['W', 'A', 'S', 'D'], 'Walk'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['F'], 'Get in, or go inside'], [['J'], 'Call your plane'], [['T'], 'Your security']] },
   { mode: 'car', title: 'Car', keys: [[['W', 'A', 'S', 'D'], 'Drive'], [['Space'], 'Handbrake'], [['Shift'], 'Boost'], [['C'], 'Camera'], [['H'], 'Horn, or siren in a state car'], [['R'], 'Reset the car'], [['F'], 'Get out'], [['G'], 'Escort'], [['T'], 'Take me there'], [['V'], 'Front or back seat (with escort)']] },
+  { mode: 'boat', title: 'Speedboat', keys: [[['W', 'S'], 'Faster, slower or back'], [['A', 'D'], 'Steer'], [['Shift'], 'Boost'], [['C'], 'Camera'], [['R'], 'Back to its jetty'], [['F'], 'Get out, at a jetty or a beach']] },
   { mode: 'heli', title: 'Helicopter', keys: [[['Space'], 'Up'], [['Shift'], 'Down'], [['W', 'S'], 'Forward, back'], [['A', 'D'], 'Turn'], [['Q', 'E'], 'Slide'], [['F'], 'Get out, or jump'], [['G'], 'Escort'], [['L'], 'Land for me']] },
   { mode: 'plane', title: 'Plane', keys: [[['W', 'S'], 'Speed up, slow down'], [['\u2191', '\u2193'], 'Pitch'], [['\u2190', '\u2192'], 'Roll'], [['Q', 'E'], 'Rudder'], [['B'], 'Brake'], [['F'], 'Get out, or jump'], [['Space'], 'Fire missile (fighter)'], [['X'], 'Find enemy jets, flares'], [['G'], 'Escort'], [['L'], 'Land for me']] },
 ]
@@ -18,6 +19,7 @@ export const TOUCH_NAMES = ['forward', 'back', 'left', 'right', 'up', 'down', 'a
 export const BUTTONS = {
   foot: [['run', 'Run'], ['jump', 'Jump', 'main']],
   car: [['boost', 'Boost', 'small'], ['handbrake', 'Drift', 'small'], ['back', 'Brake'], ['forward', 'Gas', 'main']],
+  boat: [['boost', 'Boost', 'small'], ['back', 'Slow'], ['forward', 'Gas', 'main']],
   heli: [['down', 'Down'], ['up', 'Up', 'main']],
   plane: [['brake', 'Brake', 'small'], ['back', 'Slow'], ['forward', 'Power', 'main']],
 }

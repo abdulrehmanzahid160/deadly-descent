@@ -10,7 +10,7 @@ export const COUNTDOWN = 3, LIFT = 11, FLIGHT = 7, IMPACT = 15, SIM_FLIGHT = 8
 const CLOUD_STAYS = 420 // Seconds that the real cloud can be seen on the horizon.
 
 /** Rocket smoke: soft puffs that are pushed about on the processor, a few hundred at most. */
-function createSmoke(max = 420) {
+function createSmoke(max = 1500) {
   const position = new Float32Array(max * 3), look = new Float32Array(max * 3), velocity = new Float32Array(max * 3), life = new Float32Array(max), age = new Float32Array(max).fill(1e9), grow = new Float32Array(max)
   const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(position, 3)); geometry.setAttribute('look', new THREE.BufferAttribute(look, 3)); geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5)
   const uniforms = { uScale: { value: 700 }, uDay: { value: 1 } }
@@ -55,9 +55,10 @@ function createMissile() {
 }
 
 export function createStrike({ scene, map, screens, country, audio, camera, renderer, tell }) {
-  const state = { phase: 'idle', real: false, target: null, yield: YIELDS[1], t: 0, silo: 0, result: null }
-  const missile = createMissile(), smoke = createSmoke(), cloud = createCloud({ size: 3600, count: 1500, hazy: .28 }), Y = map.pads.silo.y + .06
-  scene.add(missile.group, smoke.object, cloud.object)
+  const state = { phase: 'idle', real: false, target: null, targets: [], yield: YIELDS[1], t: 0, silo: 0, result: null } // target: the first of the targets.
+  const missiles = [], smoke = createSmoke(), cloud = createCloud({ size: 3600, count: 1500, hazy: .28 }), Y = map.pads.silo.y + .06
+  scene.add(smoke.object, cloud.object)
+  const silo = i => (state.silo + i) % CAPITAL.silos.length, late = i => i * .7 + Math.floor(i / CAPITAL.silos.length) * 1.4, names = () => state.targets.length > 1 ? `${state.targets.length} targets` : state.target.name
   const lid = new THREE.MeshStandardMaterial({ color: 0x5c655f, roughness: .6, metalness: .4 }), stripe = new THREE.MeshStandardMaterial({ color: 0xd8a51f, roughness: .6 }), hatches = CAPITAL.silos.map(({ x, z }) => [-1, 1].map(side => {
     const group = new THREE.Group(), half = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.55, .5, 32, 1, false, side < 0 ? Math.PI : 0, Math.PI), lid), band = new THREE.Mesh(new THREE.BoxGeometry(.4, .02, 6), stripe); half.position.y = .93; band.position.set(side * .75, 1.19, 0); half.castShadow = true
     group.add(half, band); group.position.set(x, Y, z); scene.add(group); return { group, side, x }
@@ -67,18 +68,24 @@ export function createStrike({ scene, map, screens, country, audio, camera, rend
   const hatch = (i, open) => { for (const { group, side, x } of hatches[i]) group.position.x = x + side * open * 3.7 }
   const enter = phase => { state.phase = phase; state.t = 0; tell('phase', phase) }
   const flightTime = () => estimate(state.target, state.yield.kt).flight
-  function start({ target: id, power, real }) {
-    const target = TARGETS.find(item => item.id === id); if (!target || busy() || (real && !country.canLaunch(id))) return false
-    Object.assign(state, { target, yield: YIELDS.find(item => item.id === power) || YIELDS[1], real: !!real, result: null }); beeped = -1
-    screens.show('map'); if (real) { state.silo = country.state.launched % CAPITAL.silos.length; screens.buildSite(target.kind, target.id) }
+  /** target: one id, or a list of ids that are all fired at together. */
+  function start({ target: wanted, power, real }) {
+    const ids = [...new Set([wanted].flat())], targets = ids.map(id => TARGETS.find(item => item.id === id)), [target] = targets
+    if (!ids.length || targets.includes(undefined) || busy() || (real && !ids.every(country.canLaunch))) return false
+    Object.assign(state, { target, targets, yield: YIELDS.find(item => item.id === power) || YIELDS[1], real: !!real, result: null }); beeped = -1
+    screens.show('map'); if (real) { state.silo = country.state.launched % CAPITAL.silos.length; screens.buildSite(target.kind, target.id); while (missiles.length < targets.length) { const missile = createMissile(); scene.add(missile.group); missiles.push(missile) } }
     enter(real ? 'countdown' : 'simulation'); return true
   }
   const busy = () => ['countdown', 'lift', 'flight', 'impact'].includes(state.phase)
   /** Only while the clock is still running. */
-  function abort() { if (state.phase !== 'countdown') return false; enter('idle'); state.target = null; tell('aborted'); return true }
-  function skip() { if (state.phase === 'lift') state.t = LIFT; else if (state.phase === 'flight') state.t = FLIGHT; else if (state.phase === 'impact') state.t = Math.max(state.t, IMPACT) }
+  function abort() { if (state.phase !== 'countdown') return false; enter('idle'); state.target = null; state.targets = []; tell('aborted'); return true }
+  function skip() { if (state.phase === 'lift') state.t = LIFT + late(state.targets.length - 1); else if (state.phase === 'flight') state.t = FLIGHT; else if (state.phase === 'impact') state.t = Math.max(state.t, IMPACT) }
   function finish() {
-    const e = estimate(state.target, state.yield.kt)
+    const e = estimate(state.target, state.yield.kt), { targets } = state
+    if (targets.length > 1) {
+      const base = targets.some(item => item.kind === 'Enemy base')
+      state.result = [`${state.real ? 'IMPACT CONFIRMED' : 'SIMULATION'}: ${targets.length} TARGETS`, targets.map(item => item.name).join(', '), `${state.yield.kt} kilotons each`, base ? 'Bases out of action. Expect an answer from Korvath.' : 'Test sites clear. No people inside the zones.', state.real ? 'The next missiles are already in their silos.' : 'Nothing was fired.']; return
+    }
     state.result = [state.real ? `IMPACT CONFIRMED: ${state.target.name}` : `SIMULATION: ${state.target.name}`, `${state.yield.kt} kilotons, ${Math.round(e.distance)} km away, ${Math.round(flightTime() / 60)} min of flight`, `${e.rings.map((ring, i) => `${i ? ring.name.toLowerCase() : ring.name} ${ring.km.toFixed(1)} km`).join(', ')}`, e.result, state.real ? 'The next missile is already in its silo.' : 'Nothing was fired.']
   }
   function sky(kind) { // The real cloud beyond the mountains.
@@ -90,20 +97,28 @@ export function createStrike({ scene, map, screens, country, audio, camera, rend
     const { phase, t } = state
     if (phase === 'countdown') {
       const left = COUNTDOWN - Math.floor(t); if (left !== beeped) { beeped = left; audio.play('beep', { rate: left <= 3 ? 1.5 : 1 }) }
-      if (t >= COUNTDOWN) { if (!country.launch(state.target.id)) { enter('idle'); return } enter('lift'); audio.play('rocket'); missile.group.visible = smoke.object.visible = true }
+      if (t >= COUNTDOWN) { if (!state.targets.every(target => country.launch(target.id))) { enter('idle'); return } enter('lift'); audio.play('rocket'); smoke.object.visible = true }
     } else if (phase === 'lift') {
-      const { x, z } = CAPITAL.silos[state.silo], fire = t - 2.1, h = fire > 0 ? .5 * 8.5 * fire * fire : 0; hatch(state.silo, smoothstep(.1, 1.7, t))
-      missile.group.position.set(x, Y - 17.6 + h, z); missile.group.rotation.z = -smoothstep(4.5, 11, t) * .12; missile.burn(time, fire > -.35)
-      if (fire > -.4) { const n = Math.min(12, Math.ceil(dt * 150)); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, low = Math.max(0, 1 - h / 60), out = 9 + Math.random() * 15; if (Math.random() < low) smoke.puff(x + Math.cos(a) * 3, Y + .8, z + Math.sin(a) * 3, Math.cos(a) * out, 1 + Math.random() * 4, Math.sin(a) * out, 2.6 + Math.random() * 2, 4 + Math.random() * 3); else smoke.puff(x + (Math.random() - .5) * 1.6, Math.max(Y, Y - 20 + h - Math.random() * 7), z + (Math.random() - .5) * 1.6, (Math.random() - .5) * 3, -9 - Math.random() * 6, (Math.random() - .5) * 3, 1.7 + Math.random(), 5 + Math.random() * 3) } }
-      const top = Y + Math.max(1, h - 4)
-      if (t < 2.6) { eye.set(x + 17, Y + 9 - t * .6, z + 21); aim.set(x, Y + .8, z) } else { eye.set(x + 74, Y + 5.5, z + 66); aim.set(x, Y + 6, z).lerp(new THREE.Vector3(x, top, z), smoothstep(2.6, 5, t)) }
+      const count = state.targets.length, many = count > 1; let top = 0
+      for (let i = 0; i < count; i++) {
+      const missile = missiles[i], { x, z } = CAPITAL.silos[silo(i)], own = t - late(i), fire = own - 2.1, h = fire > 0 ? .5 * 8.5 * fire * fire : 0; if (own < 0) continue
+      if (i < CAPITAL.silos.length) hatch(silo(i), smoothstep(.1, 1.7, own))
+      if (!missile.group.visible) { missile.group.visible = true; if (i) audio.play('rocket', { volume: .7 }) }
+      missile.group.position.set(x, Y - 17.6 + h, z); missile.group.rotation.z = -smoothstep(4.5, 11, own) * .12; missile.burn(time, fire > -.35)
+      if (fire > -.4) { const n = Math.min(12, Math.ceil(dt * 150 / Math.sqrt(count))); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, low = Math.max(0, 1 - h / 60), out = 9 + Math.random() * 15; if (Math.random() < low) smoke.puff(x + Math.cos(a) * 3, Y + .8, z + Math.sin(a) * 3, Math.cos(a) * out, 1 + Math.random() * 4, Math.sin(a) * out, 2.6 + Math.random() * 2, 4 + Math.random() * 3); else smoke.puff(x + (Math.random() - .5) * 1.6, Math.max(Y, Y - 20 + h - Math.random() * 7), z + (Math.random() - .5) * 1.6, (Math.random() - .5) * 3, -9 - Math.random() * 6, (Math.random() - .5) * 3, 1.7 + Math.random(), 5 + Math.random() * 3) } }
+      top += Math.min(h, 420) / count
+      }
+      const { x, z } = CAPITAL.silos[state.silo], fire = t - 2.1; top = Y + Math.max(1, top - 4)
+      if (many) { // From further away, with all silos in the picture.
+        const [a, , , b] = CAPITAL.silos, cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, k = smoothstep(3, 6, t); eye.set(cx + 48 + k * 52, Y + 15 - k * 8, cz + 50 + k * 42); aim.set(cx, Y + 3 + (top - Y) * k, cz)
+      } else if (t < 2.6) { eye.set(x + 17, Y + 9 - t * .6, z + 21); aim.set(x, Y + .8, z) } else { eye.set(x + 74, Y + 5.5, z + 66); aim.set(x, Y + 6, z).lerp(new THREE.Vector3(x, top, z), smoothstep(2.6, 5, t)) }
       const shake = fire > 0 ? .5 * Math.exp(-fire * .5) : 0; eye.x += Math.sin(time * 67) * shake; eye.y += Math.sin(time * 83) * shake
-      shot = { eye, aim, fov: t < 2.6 ? 50 : 46 }
-      if (t >= LIFT) { missile.group.visible = false; smoke.object.visible = false; smoke.clear(); hatch(state.silo, 0); enter('flight') }
+      shot = { eye, aim, fov: many ? 58 : t < 2.6 ? 50 : 46 }
+      if (t >= LIFT + late(count - 1)) { for (const missile of missiles) missile.group.visible = false; smoke.object.visible = false; smoke.clear(); hatches.forEach((_, i) => hatch(i, 0)); enter('flight') }
     } else if (phase === 'flight') { if (t >= FLIGHT) { screens.show('drone'); enter('impact') } }
     else if (phase === 'impact') {
       if (t > FLASH && t - dt <= FLASH) { audio.play('boom'); sky(state.yield); tell('impact') }
-      if (t >= IMPACT) { screens.show('map'); finish(); enter('result'); tell('struck', state.target) }
+      if (t >= IMPACT) { screens.show('map'); finish(); enter('result'); tell('struck', state.targets) }
     } else if (phase === 'simulation' && t >= SIM_FLIGHT + 2.2 && !state.result) { finish(); tell('simulated', state.target) }
     if (smoke.object.visible) smoke.update(dt)
     renderer.getDrawingBufferSize(size); const scale = size.y / (2 * Math.tan(camera.fov * Math.PI / 360)); smoke.uniforms.uScale.value = cloud.uniforms.uScale.value = scale; smoke.uniforms.uDay.value = cloud.uniforms.uDay.value = 1 - night
@@ -111,17 +126,17 @@ export function createStrike({ scene, map, screens, country, audio, camera, rend
   }
   /** What the big map should show now. */
   function view() {
-    const { phase, t, target, real } = state, base = { time, target, real: real && phase !== 'idle', result: state.result, alarm: busy() }
-    if (phase === 'countdown') return { ...base, title: `LAUNCH ORDER  /  ${target.name.toUpperCase()}`, big: { top: 'LAUNCH IN', main: String(Math.max(0, COUNTDOWN - Math.floor(t))).padStart(2, '0'), under: `TARGET ${target.name.toUpperCase()}   SILO ${state.silo + 1}   ${state.yield.kt} KT` } }
+    const { phase, t, target, real } = state, base = { time, target, targets: state.targets, real: real && phase !== 'idle', result: state.result, alarm: busy() }
+    if (phase === 'countdown') return { ...base, title: `LAUNCH ORDER  /  ${names().toUpperCase()}`, big: { top: 'LAUNCH IN', main: String(Math.max(0, COUNTDOWN - Math.floor(t))).padStart(2, '0'), under: state.targets.length > 1 ? `${state.targets.length} MISSILES   ${state.yield.kt} KT EACH` : `TARGET ${target.name.toUpperCase()}   SILO ${state.silo + 1}   ${state.yield.kt} KT` } }
     const from = { size: Math.cbrt(state.yield.kt / 150) * 1.1, list: [0, 1, 2] }
-    if (phase === 'flight' || phase === 'impact') { const u = clamp(t / FLIGHT, 0, 1); return { ...base, title: `MISSILE IN FLIGHT  /  ${target.name.toUpperCase()}`, flight: phase === 'impact' ? 1 : u, left: (1 - u) * flightTime() } }
+    if (phase === 'flight' || phase === 'impact') { const u = clamp(t / FLIGHT, 0, 1); return { ...base, title: `${state.targets.length > 1 ? 'MISSILES' : 'MISSILE'} IN FLIGHT  /  ${names().toUpperCase()}`, flight: phase === 'impact' ? 1 : u, left: (1 - u) * flightTime() } }
     if (phase === 'simulation') { const u = clamp(t / SIM_FLIGHT, 0, 1); return { ...base, title: `SIMULATION  /  ${target.name.toUpperCase()}`, flight: u, left: (1 - u) * flightTime(), rings: u >= 1 ? { ...from, from: time - (t - SIM_FLIGHT) } : null } }
-    if (phase === 'result') return { ...base, title: `STRIKE REPORT  /  ${target.name.toUpperCase()}`, flight: 1, left: 0, rings: { ...from, from: time - 10 } }
+    if (phase === 'result') return { ...base, title: `STRIKE REPORT  /  ${names().toUpperCase()}`, flight: 1, left: 0, rings: { ...from, from: time - 10 } }
     return base
   }
   return {
-    state, start, abort, skip, update, view, busy, get shot() { return shot }, get outside() { return state.phase === 'lift' }, get cloudy() { return !!clouds },
-    clear() { if (!busy()) { state.phase = 'idle'; state.target = null; state.result = null; screens.show('map') } },
-    destroy() { scene.remove(missile.group, smoke.object, cloud.object); missile.dispose(); smoke.dispose(); cloud.dispose(); for (const pair of hatches) for (const { group } of pair) { scene.remove(group); group.traverse(node => node.geometry?.dispose()) } lid.dispose(); stripe.dispose() },
+    state, start, abort, skip, update, view, busy, get shot() { return shot }, get outside() { return state.phase === 'lift' }, get cloudy() { return !!clouds }, get names() { return state.target ? names() : '' },
+    clear() { if (!busy()) { state.phase = 'idle'; state.target = null; state.targets = []; state.result = null; screens.show('map') } },
+    destroy() { scene.remove(smoke.object, cloud.object); for (const missile of missiles) { scene.remove(missile.group); missile.dispose() } smoke.dispose(); cloud.dispose(); for (const pair of hatches) for (const { group } of pair) { scene.remove(group); group.traverse(node => node.geometry?.dispose()) } lid.dispose(); stripe.dispose() },
   }
 }

@@ -1,0 +1,14 @@
+// Launches at every target at once from the war room: node scripts/salvo-shots.mjs. Needs the dev server on 5174.
+import { chromium } from 'playwright'
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 1000, height: 600 } }), errors = [], shot = name => page.screenshot({ path: `artifacts/salvo-${name}.jpg`, type: 'jpeg' })
+page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)) })
+const run = (fn, arg) => page.evaluate(fn, arg), wait = ms => page.waitForTimeout(ms), until = phase => page.waitForFunction(p => window.__open.debug.government.strike.state.phase === p, phase, { timeout: 30000 })
+try {
+  await page.goto('http://127.0.0.1:5174/open.html'); await page.waitForFunction(() => window.__open?.debug?.state.phase === 'ready', null, { timeout: 60000 })
+  const inside = room => page.waitForFunction(r => { const g = window.__open.debug.government; return g.state.where === r && !g.frozen }, room, { timeout: 15000 })
+  await run(() => { const g = window.__open, d = g.debug; g.start(); g.setThreat('peace'); g.setWeather('clear'); d.state.hours = 15; d.standAt(-220, -1757.6, 0); d.rig.snap(0) }); await wait(1500); await run(() => window.__open.debug.government.use()); await inside('office'); await wait(300); await run(() => window.__open.debug.government.go('bunker', true)); await inside('bunker')
+  await run(() => { const d = window.__open.debug; d.walker.place(-220, -1774 + 4.4, 0, 110.5); d.rig.snap(0) }); await wait(900); await run(() => window.__open.debug.government.use()); await wait(900)
+  await page.getByRole('button', { name: 'Choose all of them' }).click(); for (const key of ['Your key', "The general's key"]) await page.getByRole('button', { name: key }).click()
+  await page.getByLabel('Launch code').fill(await run(() => window.__open.debug.government.code())); await shot('panel'); const began = Date.now(); await page.getByRole('button', { name: 'Launch 5 missiles' }).click(); await wait(800); await shot('count')
+  await until('lift'); console.log('countdown', ((Date.now() - began) / 1000).toFixed(1), 's'); await wait(3600); await shot('lift1'); await wait(2400); await shot('lift2'); await wait(2500); await shot('lift3'); await until('flight'); await wait(4000); await shot('flight'); await until('result'); await wait(700); await shot('result'); console.log(((Date.now() - began) / 1000).toFixed(1), 's in all', await run(() => { const { country } = window.__open.debug.government; return { launched: country.state.launched, tension: country.state.tension } }))
+} catch (e) { console.log('FAILED', e.message.slice(0, 400)); await shot('failed') } finally { console.log(errors.length ? errors.slice(0, 6) : 'no errors'); await browser.close() }

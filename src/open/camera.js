@@ -2,12 +2,12 @@ import * as THREE from 'three'
 import { clamp, lerp, wrapAngle } from './core/noise.js'
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt)
-export const CAMERA_MODES = { foot: ['near', 'far'], car: ['chase', 'far', 'hood', 'cockpit'], heli: ['chase', 'far', 'cockpit'], plane: ['chase', 'far', 'cockpit', 'cabin'] }
+export const CAMERA_MODES = { foot: ['near', 'far'], car: ['chase', 'far', 'hood', 'cockpit'], heli: ['chase', 'far', 'cockpit'], boat: ['chase', 'far', 'cockpit'], plane: ['chase', 'far', 'cockpit', 'cabin'] }
 
 /** One camera for everything: over the shoulder, behind a vehicle, on the bonnet, in the seat, or orbiting the title screen. */
 export function createCameraRig(camera, { map, colliders }) {
   const position = new THREE.Vector3(), target = new THREE.Vector3(), seat = new THREE.Vector3(), turnQuat = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ')
-  const rig = { yaw: 0, pitch: .12, lookYaw: 0, lookPitch: 0, shake: 0, modes: { foot: 0, car: 0, heli: 0, plane: 0 }, distance: 5, inside: null }
+  const rig = { yaw: 0, pitch: .12, lookYaw: 0, lookPitch: 0, shake: 0, modes: { foot: 0, car: 0, heli: 0, plane: 0, boat: 0 }, distance: 5, inside: null }
   let time = 0
   /** How far the camera may sit behind its target before a building gets in the way. */
   function clearDistance(x, y, z, dx, dy, dz, distance) {
@@ -66,7 +66,7 @@ export function createCameraRig(camera, { map, colliders }) {
       jitter(view.speed); applyFov(name !== 'hood' ? 68 : 64 + Math.min(12, view.speed * .12), dt, .05)
       return name
     }
-    const air = view.mode !== 'car', pace = Math.hypot(view.vx, view.vz)
+    const air = view.mode !== 'car' && view.mode !== 'boat', pace = Math.hypot(view.vx, view.vz)
     // Look along the travel direction a little, so slides are visible from behind.
     const travel = pace > 6 && view.speed > 0 ? clamp(wrapAngle(Math.atan2(view.vx, -view.vz) - view.heading), -.6, .6) * (air ? .15 : .45) : 0
     rig.yaw = wrapAngle(rig.yaw + wrapAngle(view.heading + travel - rig.yaw) * ease(air ? 3 : 5.5, dt))

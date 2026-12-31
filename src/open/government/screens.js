@@ -51,25 +51,25 @@ export function createScreens() {
     if (raid.result) { g.fillStyle = 'rgba(2,10,15,.88)'; g.fillRect(W - 700, H - 200, 680, 180); g.strokeStyle = raid.hit ? AMBER : GREEN; g.lineWidth = 2; g.strokeRect(W - 700, H - 200, 680, 180); raid.result.forEach((line, i) => text(g, line, W - 676, H - 156 + i * 42, i ? 22 : 32, i ? '#d5eef5' : raid.hit ? AMBER : GREEN, 'left', i ? 500 : 700)) }
     return { title: raid.drill ? 'MISSILE DEFENCE  /  DRILL' : 'MISSILE DEFENCE  /  UNDER ATTACK', tag: 'INTERCEPTORS UNLIMITED' }
   }
-  function drawMap({ time, target, flight, result, rings, title, real, left: seconds, big, alarm, raid, reach, state: fight }) {
+  function drawMap({ time, target, targets = target ? [target] : [], flight, result, rings, title, real, left: seconds, big, alarm, raid, reach, state: fight }) {
     const { g } = main; g.drawImage(back.c, 0, 0)
     const sweep = (time * .18 % 1) * W, shade = g.createLinearGradient(sweep - 160, 0, sweep, 0); shade.addColorStop(0, 'rgba(90,220,250,0)'); shade.addColorStop(1, 'rgba(90,220,250,.09)'); g.fillStyle = shade; g.fillRect(sweep - 160, 0, 160, H)
     for (const t of TARGETS) {
-      const x = px(t.x), y = py(t.z), on = target?.id === t.id, color = t.kind === 'Own city' ? CYAN : t.kind === 'Test site' ? AMBER : RED, s = on ? 13 + Math.sin(time * 6) * 3 : 7
+      const x = px(t.x), y = py(t.z), on = targets.some(item => item.id === t.id), color = t.kind === 'Own city' ? CYAN : t.kind === 'Test site' ? AMBER : RED, s = on ? 13 + Math.sin(time * 6) * 3 : 7
       g.strokeStyle = g.fillStyle = color; g.lineWidth = on ? 3 : 2
       if (t.kind === 'Own city') { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill() } else if (t.kind === 'Test site') { g.beginPath(); g.arc(x, y, s, 0, 7); g.moveTo(x - s - 5, y); g.lineTo(x + s + 5, y); g.moveTo(x, y - s - 5); g.lineTo(x, y + s + 5); g.stroke() } else { g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); if (on) g.stroke(); else g.fill() }
       if (!raid || t.kind !== 'Test site') text(g, t.name, x + 15, y + (t.id === 'town' ? 27 : -9), 23, color)
     }
     const defence = raid ? drawRaid(g, time, raid, reach, fight) : null; if (defence) { title = defence.title; real = !raid.drill && raid.phase !== 'over' }
-    if (target && rings) {
+    if (rings) for (const target of targets) {
       const x = px(target.x), y = py(target.z), k = clamp((time - rings.from) / 1.6, 0, 1)
       rings.list.forEach((ring, i) => { const r = Math.max(5, (14 + i * 22) * rings.size) * smoothstep(0, 1, k * (1 + (2 - i) * .3)); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = ['rgba(255,240,200,.75)', 'rgba(255,110,50,.4)', 'rgba(255,180,70,.18)'][i]; g.fill(); g.strokeStyle = AMBER; g.lineWidth = 1.5; g.stroke() })
     }
-    if (target && flight > 0) {
+    if (flight > 0) for (const target of targets) {
       const high = 60 + Math.hypot(px(target.x) - px(0), py(target.z) - py(0)) * .26
       g.setLineDash([7, 7]); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 40; i++) g.lineTo(...arcPoint(target, i / 40, high)); g.stroke(); g.setLineDash([])
       g.strokeStyle = real ? RED : GREEN; g.lineWidth = 4; g.beginPath(); for (let i = 0; i <= 40; i++) g.lineTo(...arcPoint(target, i / 40 * Math.min(1, flight), high)); g.stroke()
-      if (flight < 1) { const [x, y] = arcPoint(target, flight, high); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 7 + Math.sin(time * 20) * 1.5, 0, 7); g.fill(); text(g, `IMPACT IN ${clock(seconds)}`, x + 16, y - 12, 22, '#fff', x > W - 260 ? 'right' : 'left') }
+      if (flight < 1) { const [x, y] = arcPoint(target, flight, high); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 7 + Math.sin(time * 20) * 1.5, 0, 7); g.fill(); if (target === targets[0]) text(g, `IMPACT IN ${clock(seconds)}`, x + 16, y - 12, 22, '#fff', x > W - 260 ? 'right' : 'left') }
     }
     g.fillStyle = 'rgba(2,10,15,.8)'; g.fillRect(0, 0, W, 46); text(g, title || `STRATEGIC MAP  /  ${COUNTRY.toUpperCase()}`, 22, 32, 24, real ? RED : CYAN); text(g, defence ? defence.tag : real ? 'LIVE' : flight !== undefined ? 'SIMULATION' : 'ALL SYSTEMS READY', W - 22, 32, 22, real ? RED : GREEN, 'right')
     if (big) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H / 2 - 150, W, 290); text(g, big.top, W / 2, H / 2 - 86, 36, AMBER, 'center'); text(g, big.main, W / 2, H / 2 + 78, 178, alarm && time % 1 < .5 ? '#fff' : RED, 'center', 700); text(g, big.under, W / 2, H / 2 + 124, 28, '#fff', 'center') }

@@ -64,7 +64,7 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
   sentries.show(true)
 
   function tell(kind, detail) {
-    if (kind === 'phase') { if (detail === 'lift') showWorld(true); else if (detail === 'flight') showWorld(false); host.refresh() } else if (kind === 'struck') { if (detail.kind === 'Enemy base') defence.provoke(); host.toast(detail.kind === 'Test site' ? `Test finished: ${detail.name}` : `${detail.name} was hit`); newCode(); host.save(); host.refresh() } else if (kind === 'aborted') { host.toast('Launch called off'); newCode() } else if (kind === 'simulated') host.refresh()
+    if (kind === 'phase') { if (detail === 'lift') showWorld(true); else if (detail === 'flight') showWorld(false); host.refresh() } else if (kind === 'struck') { const [first, second] = detail; if (detail.some(target => target.kind === 'Enemy base')) defence.provoke(); host.toast(second ? `All ${detail.length} missiles hit their targets` : first.kind === 'Test site' ? `Test finished: ${first.name}` : `${first.name} was hit`); newCode(); host.save(); host.refresh() } else if (kind === 'aborted') { host.toast('Launch called off'); newCode() } else if (kind === 'simulated') host.refresh()
   }
   function newCode() { code = String(Math.floor(1000 + Math.random() * 9000)) }
   newCode()
@@ -251,13 +251,13 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     endDefence() { defence.clear(); host.refresh() },
     simulate(target, power) { const ok = inBunkerNow() && !defence.active() && strike.start({ target, power, real: false }); host.refresh(); return ok },
     /** Needs the code from the president's card. The target list itself holds only enemy bases and test sites. */
-    launch(target, power, typed) { if (!inBunkerNow() || defence.active() || typed !== code || !country.canLaunch(target)) { audio.play('busted', { volume: .4 }); return false } const ok = strike.start({ target, power, real: true }); host.refresh(); return ok },
+    launch(target, power, typed) { if (!inBunkerNow() || defence.active() || typed !== code || ![target].flat().every(country.canLaunch)) { audio.play('busted', { volume: .4 }); return false } const ok = strike.start({ target, power, real: true }); host.refresh(); return ok },
     abort() { const ok = strike.abort(); host.refresh(); return ok }, skip() { strike.skip() }, clear() { strike.clear(); host.refresh() },
   }
   function hud() {
     const { treasury, mood, tension, taxes, budgets, alert, decision, news } = country.state, income = country.income(), spending = country.spending()
     return {
-      where: state.where, panel: state.panel, cover: state.cover, phase: strike.state.phase, real: strike.state.real, left: strike.state.phase === 'countdown' ? Math.max(0, COUNTDOWN - Math.floor(strike.state.t)) : 0, target: strike.state.target?.name || '', result: strike.state.result, code: state.panel === 'command' ? code : '',
+      where: state.where, panel: state.panel, cover: state.cover, phase: strike.state.phase, real: strike.state.real, left: strike.state.phase === 'countdown' ? Math.max(0, COUNTDOWN - Math.floor(strike.state.t)) : 0, target: strike.names, result: strike.state.result, code: state.panel === 'command' ? code : '',
       treasury, mood, goal: country.moodGoal(), tension, income, spending, taxes: { ...taxes }, budgets: { ...budgets }, alert, decision, news: [...news], protest: country.protest,
       surprise: surprise.hud(), raid: { ...defence.hud(), goal: goal && !state.tower ? { name: goal.name, far: Math.round(Math.hypot(host.at().x - goal.door.x, host.at().z - goal.door.z)) } : null }, watching: events.state.watching ? events.state.id : null, caption: events.caption || captain(), stateOne: state.where === 'cabin' ? { name: planeName, at: host.stateOneAt(), flying: !!state.trip } : null,
     }
