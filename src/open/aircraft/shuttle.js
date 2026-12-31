@@ -4,16 +4,22 @@ import { clamp, wrapAngle } from '../core/noise.js'
 
 const AIR = 950, GLIDE = .075, FAST = 66, TAXI = 9, CURVE = 24, FLARE = 160, ROLL = 430 // Metres before the runway, slope, m/s, m/s, metres, metres, longest landing roll.
 
-/** Way of an arrival. runway: { x, z, length }, along the x axis. stop: { x, z }. It comes in from the far end and turns off right in front of the stand. */
+/** Way of an arrival. runway: { x, z, length, heading }. stop: { x, z }. It comes in from the far end and turns off right in front of the stand.
+ *  Everything is worked out in the runway's own frame, x along it and z to its right, and turned into the world at the end. */
 export function planArrival(runway, stop) {
-  const dir = stop.x < runway.x ? -1 : 1, up = Math.sign(stop.z - runway.z) || -1, turn = stop.x - dir * CURVE, first = runway.x - dir * (runway.length / 2 - 45), touch = Math.abs(turn - first) > ROLL ? turn - dir * ROLL : first
-  const roll = Math.abs(turn - touch), arc = CURVE * Math.PI / 2, last = Math.max(0, Math.abs(stop.z - runway.z) - CURVE), total = AIR + roll + arc + last
+  const { heading = Math.PI / 2 } = runway, sin = Math.sin(heading), cos = Math.cos(heading), away = { x: stop.x - runway.x, z: stop.z - runway.z }, stand = { x: away.x * sin - away.z * cos, z: away.x * cos + away.z * sin }
+  const dir = stand.x < 0 ? -1 : 1, up = Math.sign(stand.z) || -1, turn = stand.x - dir * CURVE, first = -dir * (runway.length / 2 - 45), touch = Math.abs(turn - first) > ROLL ? turn - dir * ROLL : first
+  const roll = Math.abs(turn - touch), arc = CURVE * Math.PI / 2, last = Math.max(0, Math.abs(stand.z) - CURVE), total = AIR + roll + arc + last
   /** Position d metres along the way. */
   function at(d, out = {}) {
-    if (d < AIR + roll) { out.x = touch + dir * (d - AIR); out.z = runway.z; out.heading = dir * Math.PI / 2; const left = AIR - d; out.up = left <= 0 ? 0 : left < FLARE ? left * left / FLARE * GLIDE * .5 : (left - FLARE / 2) * GLIDE; out.pitch = left > 0 ? .02 + .07 * clamp(1 - left / (FLARE * 1.6), 0, 1) : .09 * clamp(1 + left / 70, 0, 1) } else if (d < AIR + roll + arc) {
-      const a = (d - AIR - roll) / CURVE; out.x = turn + dir * Math.sin(a) * CURVE; out.z = runway.z + up * (1 - Math.cos(a)) * CURVE; out.heading = wrapAngle(dir * (Math.PI / 2 + (up > 0 ? a : -a))); out.up = 0; out.pitch = 0
-    } else { out.x = stop.x; out.z = runway.z + up * (CURVE + d - AIR - roll - arc); out.heading = up > 0 ? Math.PI : 0; out.up = 0; out.pitch = 0 }
+    along(d, out)
+    const { x, z } = out; out.x = runway.x + x * sin + z * cos; out.z = runway.z - x * cos + z * sin; out.heading = wrapAngle(out.heading + heading - Math.PI / 2)
     return out
+  }
+  function along(d, out) {
+    if (d < AIR + roll) { out.x = touch + dir * (d - AIR); out.z = 0; out.heading = dir * Math.PI / 2; const left = AIR - d; out.up = left <= 0 ? 0 : left < FLARE ? left * left / FLARE * GLIDE * .5 : (left - FLARE / 2) * GLIDE; out.pitch = left > 0 ? .02 + .07 * clamp(1 - left / (FLARE * 1.6), 0, 1) : .09 * clamp(1 + left / 70, 0, 1) } else if (d < AIR + roll + arc) {
+      const a = (d - AIR - roll) / CURVE; out.x = turn + dir * Math.sin(a) * CURVE; out.z = up * (1 - Math.cos(a)) * CURVE; out.heading = dir * (Math.PI / 2 + (up > 0 ? a : -a)); out.up = 0; out.pitch = 0
+    } else { out.x = stand.x; out.z = up * (CURVE + d - AIR - roll - arc); out.heading = up > 0 ? Math.PI : 0; out.up = 0; out.pitch = 0 }
   }
   /** Speed at d: down to walking pace over the whole length of the landing roll. */
   function speed(d) { if (d < AIR) return FAST; if (d < AIR + roll) { const k = (d - AIR) / Math.max(1, roll - 30); return Math.sqrt(Math.max(TAXI * TAXI, FAST * FAST - (FAST * FAST - TAXI * TAXI) * k)) } return Math.max(.8, Math.min(TAXI, Math.sqrt(Math.max(0, total - d) * 2.4))) }

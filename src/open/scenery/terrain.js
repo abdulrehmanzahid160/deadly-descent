@@ -16,7 +16,7 @@ export function detailHeights(map) {
   // Coarse levels must stay below roads and paved pads, or far roads would be buried.
   for (let j = 0, k = 0; j < side; j++) for (let i = 0; i < side; i++, k++) {
     const x = i * cell - half, z = j * cell - half, r = map.quickRoad(x, z)
-    if ((r && r.dist < r.road.halfWidth + 9) || (z > 530 && map.areas.some(a => Math.abs(x - a.x) < a.hx + cell && Math.abs(z - a.z) < a.hz + cell))) keep[k] = 1
+    if ((r && r.dist < r.road.halfWidth + 9) || ((z > 530 || x < -1440) && map.areas.some(a => Math.abs(x - a.x) < a.hx + cell && Math.abs(z - a.z) < a.hz + cell))) keep[k] = 1
   }
   for (let level = 1; level < LEVELS; level++) {
     const step = 1 << level, across = n / step + 1, coarse = new Float32Array(across * across)

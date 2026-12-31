@@ -11,7 +11,7 @@ export const LAKE = { x: -400, z: 30, rx: 330, rz: 185, y: 16 }
 // Flattened ground. Without a y, the height comes from the natural terrain when the map is built.
 // level: roads are already level this far outside it, so the edge never sticks out of a road that climbs up to it.
 // The estate (mansion in front, private airfield behind it) is a hilltop above the lake.
-const HILL = 106, SNOW = 236
+const HILL = 106, SNOW = 236, BASE = 57.4
 export const PADS = [
   { id: 'house', x: -760, z: 700, hx: 78, hz: 44, blend: 190, y: HILL },
   { id: 'strip', x: -730, z: 828, hx: 370, hz: 84, blend: 190, y: HILL },
@@ -20,6 +20,10 @@ export const PADS = [
   // The capital lies on a snowy shelf between the pass and the high peaks, with its missile silo just west of it.
   { id: 'capital', x: -260, z: -1705, hx: 372, hz: 122, blend: 125, y: SNOW, level: 16 },
   { id: 'silo', x: -748, z: -1722, hx: 40, hz: 36, blend: 55, y: SNOW + 4, level: 8 },
+  // The air base lies between the highway and the western mountains. Two lower strips keep both approaches free of hills.
+  { id: 'base-north', x: -1655, z: -470, hx: 34, hz: 90, blend: 60, y: BASE - 4 },
+  { id: 'base-south', x: -1655, z: 520, hx: 34, hz: 80, blend: 60, y: BASE - 4 },
+  { id: 'base', x: -1575, z: 30, hx: 112, hz: 385, blend: 60, y: BASE },
 ]
 
 // Paved areas that are not roads. Drivable, drawn as slabs AREA_LIFT above their pad.
@@ -66,6 +70,17 @@ export const AREAS = [
   { id: 'battery-town', pad: 'town', x: 329, z: 23, hx: 7, hz: 7.6, surface: 'concrete' },
   { id: 'battery-airport', pad: 'airport', x: 830, z: 1336, hx: 7, hz: 7.6, surface: 'concrete' },
   { id: 'silo-yard', pad: 'silo', x: -748, z: -1722, hx: 30, hz: 26, surface: 'concrete' },
+  { id: 'base-runway', pad: 'base', x: -1655, z: 30, hx: 16, hz: 345, surface: 'asphalt' },
+  { id: 'base-taxiway', pad: 'base', x: -1608, z: 30, hx: 7, hz: 340, surface: 'asphalt' },
+  { id: 'base-taxi-north', pad: 'base', x: -1627, z: -299, hx: 12, hz: 11, surface: 'asphalt' },
+  { id: 'base-taxi-state', pad: 'base', x: -1627, z: -90, hx: 12, hz: 14, surface: 'asphalt' },
+  { id: 'base-taxi-south', pad: 'base', x: -1627, z: 359, hx: 12, hz: 11, surface: 'asphalt' },
+  { id: 'base-apron', pad: 'base', x: -1560.5, z: 24, hx: 40.5, hz: 286, surface: 'concrete' },
+  { id: 'base-halls', pad: 'base', x: -1498.6, z: -157, hx: 21.4, hz: 105, surface: 'concrete' },
+  { id: 'base-factory', pad: 'base', x: -1496, z: 100, hx: 24, hz: 38, surface: 'concrete' },
+  { id: 'base-dock', pad: 'base', x: -1496, z: 152, hx: 24, hz: 14, surface: 'concrete' },
+  { id: 'base-walk', pad: 'base', x: -1510.5, z: -40, hx: 9.5, hz: 3, surface: 'paving' },
+  { id: 'battery-base', pad: 'base', x: -1482, z: -318, hx: 7, hz: 7.6, surface: 'concrete' },
 ]
 
 // The start of the game. The mansion faces north over the lake; the private airfield is behind it, to the south.
@@ -135,6 +150,26 @@ export const CAPITAL = {
   silos: [[-764, -1734], [-740, -1734], [-764, -1712], [-740, -1712]].map(([x, z]) => ({ x, z, r: 3.4 })),
 }
 
+/** The air base between the Valley Highway and the western mountains. Its runway lies north-south, unlike all the others, and its
+ *  buildings stand in a row on the east side, open towards the apron. half, deep, high, bays: see stateHangar(). */
+const BASE_WEST = -Math.PI / 2
+export const AIR_BASE = {
+  name: 'Iron Ridge Air Base',
+  runway: { x: -1655, z: 30, length: 690, width: 32, heading: 0 },
+  hangars: [{ name: 'Fighter Wing', x: -1498, z: -132, half: 22, deep: 18, high: 9.4, bays: [-10, 10] }, { name: 'Transport Wing', x: -1498, z: -84, half: 22, deep: 18, high: 12.6, bays: [0] }],
+  shelters: [-246, -222, -198, -174].map(z => ({ x: -1504, z, half: 8, deep: 13 })), // Each holds one jet.
+  helipad: { x: -1552, z: 262, r: 9, heading: BASE_WEST },
+  command: { x: -1509, z: 2, hx: 7, hz: 21 },
+  factory: { name: 'Missile Factory', x: -1496, z: 100, hx: 22, hz: 36, high: 11 }, // Long side along the apron.
+  barracks: [{ x: -1510, z: 181 }, { x: -1510, z: 208 }],
+  dome: { x: -1494, z: 266 },
+  gate: { x: -1474, z: 235 },
+  // What the player can fly from here, and the jets that only stand there.
+  aircraft: [['fighter', 'Air base jet', -1501, -142], ['fighter', 'Second air base jet', -1504, -222], ['heli', 'Air base helicopter', -1552, 262]]
+    .map(([type, name, x, z], i) => ({ id: `base-${type}-${i}`, type, name, x, z, heading: BASE_WEST })),
+  parked: [{ x: -1501, z: -122 }, { x: -1504, z: -198 }, { x: -1546, z: 180 }, { x: -1546, z: 201 }].map(p => ({ ...p, heading: BASE_WEST })),
+}
+
 /** The president's two planes, State One in the capital and State Two in the hall at home, and the stands where the captain takes them.
  *  own: the plane that lives at that airfield, and its hall. */
 export const STATE_ONE = {
@@ -143,6 +178,7 @@ export const STATE_ONE = {
     { id: 'capital', name: CAPITAL.name, x: -432, z: -1653, runway: CAPITAL.runway, own: { id: 'state-airliner-0', x: -90, z: -1662 } },
     { id: 'home', name: HOME_AIRFIELD.name, x: -822, z: 788, runway: HOME_AIRFIELD.runway, own: { id: 'home-airliner', x: HOME_AIRFIELD.hall.x, z: HOME_AIRFIELD.hall.z } },
     { id: 'airport', name: AIRPORT.name, x: 395, z: 1384, runway: AIRPORT.runway },
+    { id: 'base', name: AIR_BASE.name, x: -1560, z: -90, runway: AIR_BASE.runway, heading: BASE_WEST }, // heading: how it stands after a flight, PI when left out.
   ],
 }
 
@@ -151,6 +187,7 @@ export const TOWERS = [
   { id: 'home', name: 'Home Airfield', x: -710, z: 838, drop: 11, door: { x: -718, z: 838 }, plane: { x: -744, z: 846, heading: Math.PI } },
   { id: 'airport', name: 'Valley International', x: AIRPORT.tower.x, z: AIRPORT.tower.z, drop: 0, door: { x: 730, z: 1324.2 }, plane: { x: 738, z: 1396, heading: -Math.PI / 2 } },
   { id: 'capital', name: 'Whitecrown', x: -304, z: -1640, drop: 11, door: { x: -312, z: -1640 }, plane: { x: -338, z: -1632, heading: 0 } },
+  { id: 'base', name: AIR_BASE.name, x: -1494, z: -40, drop: 9, door: { x: -1502, z: -40 }, plane: { x: -1546, z: -40, heading: BASE_WEST } },
 ]
 
 /** Anti-missile batteries and what they guard. The ids of the airfields match TOWERS. */
@@ -159,6 +196,7 @@ export const BATTERIES = [
   { id: 'town', name: 'Marlow Town', x: 329, z: 23, hx: 7, hz: 7.6, guards: { x: 500, z: 250 } },
   { id: 'airport', name: 'Valley International', x: 830, z: 1336, hx: 7, hz: 7.6, guards: { x: 600, z: 1400 } },
   { id: 'capital', name: 'Whitecrown', x: -761, z: -1701, hx: 9, hz: 3, guards: { x: -260, z: -1560 } },
+  { id: 'base', name: AIR_BASE.name, x: -1482, z: -318, hx: 7, hz: 7.6, guards: { x: -1520, z: 0 } },
 ]
 
 export const PLACES = [
@@ -169,6 +207,7 @@ export const PLACES = [
   { id: 'summit', name: 'Col de la Mort', x: -180, z: -1520, icon: 'summit' },
   { id: 'lake', name: 'Mirror Lake', x: -400, z: 30, icon: 'lake' },
   { id: 'capital', name: 'Whitecrown', x: -220, z: -1712, icon: 'town' },
+  { id: 'base', name: AIR_BASE.name, x: -1535, z: 235, icon: 'airport' },
 ]
 
 // type decides the look. lanes = per direction. Later roads bend to meet earlier ones,
@@ -213,6 +252,10 @@ export const ROADS = [
   {
     id: 'silo-road', name: 'Silo Road', type: 'drive', lanes: 1, laneWidth: 3, median: 0, shoulder: .4, limit: 30, grade: .12, startOn: 'capital-road', follow: .004, traffic: false,
     points: [[-640, -1658], [-668, -1680], [-698, -1704], [-722, -1716]],
+  },
+  {
+    id: 'base-road', name: 'Base Road', type: 'drive', lanes: 1, laneWidth: 3.4, median: 0, shoulder: .4, limit: 30, grade: .11, startOn: 'highway', follow: .004, traffic: false,
+    points: [[-1448, 235], [-1466, 235], [-1492, 235], [-1521.5, 235]],
   },
   {
     id: 'driveway', name: 'Home Drive', type: 'drive', lanes: 1, laneWidth: 2.8, median: 0, shoulder: .2, limit: 30, grade: .115, startOn: 'valley-road', follow: .004, traffic: false,
