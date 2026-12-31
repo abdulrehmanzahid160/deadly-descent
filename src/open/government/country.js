@@ -25,10 +25,12 @@ export const TARGETS = [
   { id: 'capital', name: 'Whitecrown', kind: 'Own city', real: false, x: 0, z: 0 },
 ]
 export const YIELDS = [{ id: 'small', name: 'Small', kt: 20 }, { id: 'medium', name: 'Medium', kt: 150 }, { id: 'large', name: 'Large', kt: 800 }]
-export const MISSILE_COST = 180, MISSILES_MAX = 4, INTERCEPTOR_COST = 20, INTERCEPTORS_MAX = 12, SALARY = 50000
+export const SALARY = 50000
+/** Missiles and interceptors come from the country's own factory at the air base. They never run out and cost nothing. */
+export const SUPPLY = 'Unlimited, from your own factory'
 export const ALERTS = ['Calm', 'Raised', 'High']
 
-/** What each choice does: money (millions), mood (points), tension (points), missiles. */
+/** What each choice does: money (millions), mood (points), tension (points). */
 export const DECISIONS = [
   { id: 'snow', title: 'The pass is snowed in', text: 'Trucks with food are stuck below Whitecrown.', options: [{ text: 'Send every plough', money: -40, mood: 5 }, { text: 'Clear one lane', money: -12, mood: 1 }, { text: 'Wait for the thaw', mood: -7 }] },
   { id: 'jets', title: 'Korvath jets at the border', text: 'Four fighters are flying along our airspace.', options: [{ text: 'Send our own jets up', money: -15, mood: 3, tension: 8 }, { text: 'Warn them on the radio', tension: -2 }, { text: 'Ignore it', mood: -4 }] },
@@ -56,7 +58,7 @@ const taxes = Object.entries(TAXES), budgets = Object.entries(BUDGETS)
 export function createCountry(saved = {}, random = Math.random) {
   const number = (value, usual, least, most) => Number.isFinite(value) ? clamp(value, least, most) : usual
   const state = {
-    treasury: number(saved.treasury, 900, -500, 1e6), mood: number(saved.mood, 64, 0, 100), tension: number(saved.tension, 35, 0, 100), missiles: Math.round(number(saved.missiles, 3, 0, MISSILES_MAX)), interceptors: Math.round(number(saved.interceptors, 8, 0, INTERCEPTORS_MAX)),
+    treasury: number(saved.treasury, 900, -500, 1e6), mood: number(saved.mood, 64, 0, 100), tension: number(saved.tension, 35, 0, 100),
     taxes: Object.fromEntries(taxes.map(([id, tax]) => [id, Math.round(number(saved.taxes?.[id], tax.start, 0, tax.max))])),
     budgets: Object.fromEntries(budgets.map(([id, item]) => [id, Math.round(number(saved.budgets?.[id], item.start, 0, STEPS))])),
     alert: Math.round(number(saved.alert, 0, 0, 2)), launched: Math.round(number(saved.launched, 0, 0, 1e6)), decision: null, news: [],
@@ -104,11 +106,6 @@ export function createCountry(saved = {}, random = Math.random) {
     say(`${state.decision.title}: ${option.text.toLowerCase()}`); state.decision = null; change(option)
     return option
   }
-  function buyMissile() {
-    if (state.missiles >= MISSILES_MAX || state.treasury < MISSILE_COST) return false
-    state.treasury -= MISSILE_COST; state.missiles++; say('A new missile is in its silo.')
-    return true
-  }
   /** The player's own pay out of the treasury. People notice. */
   function paySalary() {
     if (state.treasury < 10) return 0
@@ -116,16 +113,16 @@ export function createCountry(saved = {}, random = Math.random) {
     return SALARY
   }
   /** Only enemy bases and test sites can be struck for real. */
-  const canLaunch = id => state.missiles > 0 && !!TARGETS.find(target => target.id === id)?.real
-  function spendMissile(id) {
+  const canLaunch = id => !!TARGETS.find(target => target.id === id)?.real
+  function launch(id) {
     if (!canLaunch(id)) return false
     const target = TARGETS.find(item => item.id === id), test = target.kind === 'Test site'
-    state.missiles--; state.launched++
+    state.launched++
     change(test ? { mood: -2, tension: 9 } : { mood: -9, tension: 34 }); say(`${test ? 'Test' : 'Strike'}: ${target.name}`)
     return true
   }
-  const save = () => { const { treasury, mood, tension, missiles, interceptors, taxes: rates, budgets: steps, alert, launched } = state; return { treasury: Math.round(treasury * 10) / 10, mood: Math.round(mood), tension: Math.round(tension), missiles, interceptors, taxes: { ...rates }, budgets: { ...steps }, alert, launched } }
-  return { state, update, change, say, income, spending, moodGoal, setTax, setBudget, setAlert, decide, buyMissile, paySalary, canLaunch, spendMissile, save, get protest() { return protest } }
+  const save = () => { const { treasury, mood, tension, taxes: rates, budgets: steps, alert, launched } = state; return { treasury: Math.round(treasury * 10) / 10, mood: Math.round(mood), tension: Math.round(tension), taxes: { ...rates }, budgets: { ...steps }, alert, launched } }
+  return { state, update, change, say, income, spending, moodGoal, setTax, setBudget, setAlert, decide, paySalary, canLaunch, launch, save, get protest() { return protest } }
 }
 
 /** A rough, made-up estimate for the screen: distances in kilometres. */

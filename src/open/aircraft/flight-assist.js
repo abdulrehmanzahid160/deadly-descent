@@ -1,7 +1,7 @@
-import { AIRPORT, CAPITAL, HOME_AIRFIELD } from '../core/mapData.js'
+import { AIR_BASE, AIRPORT, CAPITAL, HOME_AIRFIELD } from '../core/mapData.js'
 import { clamp, smoothstep } from '../core/noise.js'
 
-export const RUNWAYS = [HOME_AIRFIELD, AIRPORT, CAPITAL]
+export const RUNWAYS = [HOME_AIRFIELD, AIRPORT, CAPITAL, AIR_BASE]
 export const approachSpeed = spec => spec.rotate * 1.11
 
 export function onRunway(x, z, heading, extension = 0, beside = 0) {

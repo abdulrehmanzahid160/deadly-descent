@@ -74,7 +74,7 @@ export default function FullMap({ onClose, keysRef }) {
         painter.pill(ctx, group.items, spot.x, spot.y, 22)
       }
       const size = small ? 16 : 21
-      const strips = painter.runways.map(strip => ({ ...project(view, strip.x, strip.z), w: strip.w * view.scale, h: Math.max(9, strip.h * view.scale) }))
+      const strips = painter.runways.map(strip => ({ ...project(view, strip.x, strip.z), w: Math.max(9, strip.w * view.scale), h: Math.max(9, strip.h * view.scale) }))
       for (const { x, y, place } of shown) {
         painter.badge(ctx, place.icon, x, y, RADIUS)
         const label = place.name.toUpperCase()

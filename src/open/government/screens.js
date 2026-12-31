@@ -49,7 +49,7 @@ export function createScreens() {
     const lit = time % 1 < .55
     if (raid.phase === 'warning') { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H / 2 - 120, W, 240); text(g, raid.drill ? 'PRACTICE DRILL' : 'MISSILE WARNING', W / 2, H / 2 - 34, 70, lit ? RED : '#fff', 'center', 700); text(g, `FIRST LAUNCH IN ${raid.left} S`, W / 2, H / 2 + 50, 44, AMBER, 'center') }
     if (raid.result) { g.fillStyle = 'rgba(2,10,15,.88)'; g.fillRect(W - 700, H - 200, 680, 180); g.strokeStyle = raid.hit ? AMBER : GREEN; g.lineWidth = 2; g.strokeRect(W - 700, H - 200, 680, 180); raid.result.forEach((line, i) => text(g, line, W - 676, H - 156 + i * 42, i ? 22 : 32, i ? '#d5eef5' : raid.hit ? AMBER : GREEN, 'left', i ? 500 : 700)) }
-    return { title: raid.drill ? 'MISSILE DEFENCE  /  DRILL' : 'MISSILE DEFENCE  /  UNDER ATTACK', tag: `INTERCEPTORS ${raid.stock}` }
+    return { title: raid.drill ? 'MISSILE DEFENCE  /  DRILL' : 'MISSILE DEFENCE  /  UNDER ATTACK', tag: 'INTERCEPTORS UNLIMITED' }
   }
   function drawMap({ time, target, flight, result, rings, title, real, left: seconds, big, alarm, raid, reach, state: fight }) {
     const { g } = main; g.drawImage(back.c, 0, 0)
@@ -85,7 +85,7 @@ export function createScreens() {
     const { income, spending } = rates
     panel(left, 'THE COUNTRY', [['Treasury', `$${Math.round(state.treasury)}M`, state.treasury / 2000, state.treasury < 0 ? RED : GREEN], ['Each hour', `${income - spending >= 0 ? '+' : '−'}$${Math.abs(Math.round(income - spending))}M`, undefined, income >= spending ? GREEN : RED], ['Mood of the people', `${Math.round(state.mood)}%`, state.mood / 100, state.mood < 35 ? RED : state.mood < 55 ? AMBER : GREEN], ['Tension with Korvath', `${Math.round(state.tension)}%`, state.tension / 100, state.tension > 65 ? RED : AMBER], ['Alert', ALERTS[state.alert], undefined, [GREEN, AMBER, RED][state.alert]]])
     const h = Math.floor(hours), m = Math.floor(hours % 1 * 60), at = shift => `${String((h + shift) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-    panel(right, 'MISSILE FORCE', [['Whitecrown', at(0)], ['Korvath', at(3)], ...Array.from({ length: 4 }, (_, i) => i < 2 ? [`Silo ${i * 2 + 1} and ${i * 2 + 2}`, [0, 1].map(k => i * 2 + k < state.missiles ? 'READY' : 'EMPTY').join('  '), undefined, i * 2 < state.missiles ? GREEN : AMBER] : null).filter(Boolean), ['Radar', time % 2 < 1.7 ? 'SCANNING' : '', undefined, GREEN]])
+    panel(right, 'MISSILE FORCE', [['Whitecrown', at(0)], ['Korvath', at(3)], ['Silos 1 to 4', 'READY', undefined, GREEN], ['Missiles', 'UNLIMITED', undefined, GREEN], ['Radar', time % 2 < 1.7 ? 'SCANNING' : '', undefined, GREEN]])
   }
 
   // ---- The drone picture: a small landscape of its own, drawn into the big screen. ----

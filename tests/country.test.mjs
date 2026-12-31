@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createCountry, estimate, TARGETS, DECISIONS, MISSILES_MAX } from '../src/open/government/country.js'
+import { createCountry, estimate, TARGETS, DECISIONS } from '../src/open/government/country.js'
 
 const run = (country, minutes) => { const events = []; for (let i = 0; i < minutes * 60; i++) { const e = country.update(1); if (e) events.push(e) } return events }
 const never = () => .999
@@ -29,16 +29,18 @@ test('decisions come up one at a time and are carried out', () => {
   for (const d of DECISIONS) assert.equal(d.options.length, 3)
 })
 test('only enemy bases and test sites can be struck for real', () => {
-  const c = createCountry({ missiles: 4 })
+  const c = createCountry()
   for (const target of TARGETS) assert.equal(c.canLaunch(target.id), target.kind !== 'Own city')
-  assert.equal(c.spendMissile('town'), false); assert.equal(c.spendMissile('capital'), false); assert.equal(c.state.missiles, 4)
-  const { tension } = c.state; assert.ok(c.spendMissile('korvath-port')); assert.equal(c.state.missiles, 3); assert.ok(c.state.tension > tension)
-  for (let i = 0; i < 3; i++) c.spendMissile('ice-range')
-  assert.equal(c.canLaunch('ice-range'), false); c.state.treasury = 1000; for (let i = 0; i < 9; i++) c.buyMissile(); assert.equal(c.state.missiles, MISSILES_MAX)
+  assert.equal(c.launch('town'), false); assert.equal(c.launch('capital'), false); assert.equal(c.launch('nowhere'), false); assert.equal(c.state.launched, 0)
+  const { tension } = c.state; assert.ok(c.launch('korvath-port')); assert.ok(c.state.tension > tension)
+})
+test('missiles never run out and cost nothing, even with an old save that had none left', () => {
+  const c = createCountry({ missiles: 0, interceptors: 0, treasury: -100 }); for (let i = 0; i < 25; i++) assert.ok(c.launch('ice-range'))
+  assert.equal(c.state.launched, 25); assert.equal(c.state.treasury, -100); assert.ok(!('missiles' in c.save()) && !('interceptors' in c.save()))
 })
 test('what was saved comes back, and nonsense does not', () => {
   const c = createCountry(); c.setTax('fuel', 40); c.setAlert(2); c.state.treasury = 123.4; const again = createCountry(JSON.parse(JSON.stringify(c.save())))
   assert.equal(again.state.taxes.fuel, 40); assert.equal(again.state.alert, 2); assert.equal(again.state.treasury, 123.4)
-  const odd = createCountry({ treasury: 'x', mood: 900, taxes: { income: NaN }, missiles: -4 }); assert.equal(odd.state.treasury, 900); assert.equal(odd.state.mood, 100); assert.equal(odd.state.taxes.income, 22); assert.equal(odd.state.missiles, 0)
+  const odd = createCountry({ treasury: 'x', mood: 900, taxes: { income: NaN }, launched: -4 }); assert.equal(odd.state.treasury, 900); assert.equal(odd.state.mood, 100); assert.equal(odd.state.taxes.income, 22); assert.equal(odd.state.launched, 0)
 })
 test('estimates grow with the yield', () => { const t = TARGETS[2], a = estimate(t, 20), b = estimate(t, 800); assert.ok(b.rings[0].km > a.rings[0].km * 3 && a.distance > 500 && a.flight > 60) })

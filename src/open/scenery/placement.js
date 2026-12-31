@@ -1,5 +1,5 @@
 // Where everything in the landscape goes. Pure logic: runs in Node, seeded, no Three.js.
-import { AIRPORT, AMARA, CAPITAL, HOME_AIRFIELD, HOUSE, LAKE, PLAY_LIMIT } from '../core/mapData.js'
+import { AIR_BASE, AIRPORT, AMARA, CAPITAL, HOME_AIRFIELD, HOUSE, LAKE, PLAY_LIMIT } from '../core/mapData.js'
 import { seeded, fbm, noise2, ridged, smoothstep, clamp, lerp, wrapAngle } from '../core/noise.js'
 import { coast, sandAt } from '../core/sea.js'
 
@@ -39,15 +39,15 @@ export function createRules(map) {
   function pavedEdge(x, z) {
     const r = map.quickRoad(x, z)
     let d = r ? r.dist - r.road.halfWidth : 40
-    if (z > 530 || z < -1540) for (const area of map.areas) d = Math.min(d, rectDistance(area, x, z))
+    if (z > 530 || z < -1540 || x < -1440) for (const area of map.areas) d = Math.min(d, rectDistance(area, x, z))
     return d
   }
   const padEdge = (x, z) => { let d = 1e9; for (const pad of pads) d = Math.min(d, rectDistance(pad, x, z)); return d }
   /** Aircraft leave and arrive low over these widening strips: { runway, free length past each end }. */
-  const approaches = [{ runway: AIRPORT.runway, free: 950 }, { runway: HOME_AIRFIELD.runway, free: 320 }, { runway: CAPITAL.runway, free: 320 }]
+  const approaches = [{ runway: AIRPORT.runway, free: 950 }, { runway: HOME_AIRFIELD.runway, free: 320 }, { runway: CAPITAL.runway, free: 320 }, { runway: AIR_BASE.runway, free: 420 }]
   const onApproach = (x, z) => approaches.some(({ runway, free }) => {
-    const along = Math.abs(x - runway.x) - runway.length / 2
-    return along > -40 && along < free && Math.abs(z - runway.z) < runway.width / 2 + 32 + Math.max(0, along) * .13
+    const s = Math.sin(runway.heading), c = Math.cos(runway.heading), dx = x - runway.x, dz = z - runway.z, along = Math.abs(dx * s - dz * c) - runway.length / 2
+    return along > -40 && along < free && Math.abs(dx * c + dz * s) < runway.width / 2 + 32 + Math.max(0, along) * .13
   })
   /** The view from the terrace to the lake: how high something may stand here without hiding the water, or Infinity outside it. */
   function sightLine(x, z) {
@@ -268,7 +268,7 @@ export function planPosts(map, rules, rails) {
 // Where a joining road leads: junction 'a' road id + end ('start' or 'end') -> names on the sign.
 const LEADS = {
   'valley-road:start': ['Home', 'Marlow Town'], 'valley-road:end': ['Marlow Town'], 'avenue:start': ['Marlow Town'], 'avenue:end': ['Marlow Town'],
-  'airport-road:start': [AIRPORT.name], 'amara-road:start': [AMARA.name], 'pass:start': ['Col de la Mort'], 'pass:end': ['Col de la Mort'], 'capital-road:start': [CAPITAL.name], 'capital-road:end': [CAPITAL.name], 'driveway:start': ['Home'],
+  'airport-road:start': [AIRPORT.name], 'amara-road:start': [AMARA.name], 'pass:start': ['Col de la Mort'], 'pass:end': ['Col de la Mort'], 'capital-road:start': [CAPITAL.name], 'capital-road:end': [CAPITAL.name], 'driveway:start': ['Home'], 'base-road:start': [AIR_BASE.name],
 }
 
 /** Signs: { x, y, z, heading (the way the reader travels), type, label, lines, size: {w, h}, lift, posts }. */

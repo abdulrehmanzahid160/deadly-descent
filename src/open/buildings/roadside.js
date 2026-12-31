@@ -1,4 +1,4 @@
-﻿import { AIRPORT, HOME_AIRFIELD } from '../core/mapData.js'
+﻿import { AIR_BASE, AIRPORT, HOME_AIRFIELD } from '../core/mapData.js'
 import { seeded } from '../core/noise.js'
 import { alongDistance, createRules, planRails } from '../scenery/placement.js'
 import { DARK, IRON, P, STEEL, WHITE, chimney, doorFill, gable, gableWall, lit, paint, put, shopFill, storey, windowFill } from './kit.js'
@@ -18,7 +18,7 @@ function clear(map, p, margin = 0) {
   const road = map.quickRoad(p.x, p.z)
   return (!road || road.dist >= road.road.halfWidth + SEP + margin) &&
     Object.values(map.pads).every(pad => Math.abs(p.x - pad.x) > pad.hx + margin || Math.abs(p.z - pad.z) > pad.hz + margin) &&
-    [AIRPORT.runway, HOME_AIRFIELD.runway].every(r => Math.abs(p.z - r.z) > r.width / 2 + 75 + margin)
+    [AIRPORT.runway, HOME_AIRFIELD.runway].every(r => Math.abs(p.z - r.z) > r.width / 2 + 75 + margin) && Math.abs(p.x - AIR_BASE.runway.x) > AIR_BASE.runway.width / 2 + 75 + margin
 }
 
 function grid(hx, hz, step, visit) {

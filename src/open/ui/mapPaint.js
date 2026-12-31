@@ -1,5 +1,5 @@
 // Draws the world on a 2D canvas. The minimap and the full map share it, so they always agree.
-import { HOUSE, HOME_AIRFIELD, AIRPORT, CAPITAL, PLACES } from '../core/mapData.js'
+import { HOUSE, HOME_AIRFIELD, AIRPORT, AIR_BASE, CAPITAL, PLACES } from '../core/mapData.js'
 import { ICONS } from './icons.js'
 import { buildShapes, project, reliefPixels, worldTransform } from './mapView.js'
 
@@ -23,8 +23,8 @@ export function createPainter(map) {
   const water = [pathOf(shapes.shore, true), pathOf(shapes.sea, true)], paved = new Path2D(), town = new Path2D(), buildings = new Path2D()
   box(town, map.pads.town); box(town, map.pads.amara)
   for (const area of shapes.areas) box(paved, area)
-  for (const item of [HOUSE.building, HOUSE.garage, HOME_AIRFIELD.hangar, AIRPORT.terminal, ...AIRPORT.hangars, CAPITAL.house]) box(buildings, item)
-  const runways = [HOME_AIRFIELD.runway, AIRPORT.runway, CAPITAL.runway].map(({ x, z, length, width, heading }) => {
+  for (const item of [HOUSE.building, HOUSE.garage, HOME_AIRFIELD.hangar, AIRPORT.terminal, ...AIRPORT.hangars, CAPITAL.house, AIR_BASE.factory, AIR_BASE.command, ...AIR_BASE.hangars.map(h => ({ ...h, hx: h.deep, hz: h.half }))]) box(buildings, item)
+  const runways = [HOME_AIRFIELD.runway, AIRPORT.runway, CAPITAL.runway, AIR_BASE.runway].map(({ x, z, length, width, heading }) => {
     const dx = Math.sin(heading) * length / 2, dz = -Math.cos(heading) * length / 2, path = new Path2D()
     path.moveTo(x - dx, z - dz); path.lineTo(x + dx, z + dz)
     return { path, width, x, z, w: Math.abs(dx) * 2 + width, h: Math.abs(dz) * 2 + width }

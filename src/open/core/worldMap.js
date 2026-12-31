@@ -1,4 +1,4 @@
-import { MAP_SIZE, MAP_HALF, MAP_CELL, LAKE, SEA, AMARA, VILLA, PADS, AREAS, AREA_LIFT, ROADS, DRIVE_SIDE } from './mapData.js'
+import { MAP_SIZE, MAP_HALF, MAP_CELL, LAKE, SEA, AMARA, VILLA, PADS, AREAS, AREA_LIFT, ROADS, DRIVE_SIDE, AIR_BASE } from './mapData.js'
 import { fbm, ridged, smoothstep, lerp, clamp } from './noise.js'
 import { coast, inland, sandAt } from './sea.js'
 
@@ -286,6 +286,7 @@ export function createWorldMap() {
     if (padDistance(pads.strip, x, z) < 30) return 'Home Airfield'
     if (padDistance(pads.town, x, z) < 40) return 'Marlow Town'
     if (padDistance(pads.airport, x, z) < 30) return 'Valley International'
+    if (padDistance(pads.base, x, z) < 6) return AIR_BASE.name
     if (padDistance(pads.silo, x, z) < 20) return 'Silo Field'
     if (padDistance(pads.capital, x, z) < 40) return 'Whitecrown'
     if (padDistance(pads.villa, x, z) < 30) return VILLA.name

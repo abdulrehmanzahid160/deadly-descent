@@ -1,4 +1,4 @@
-﻿import { AREAS, CITY_GARAGES, PLACES, ROADS, STATE_GARAGE } from '../core/mapData.js'
+﻿import { AIR_BASE, AREAS, CITY_GARAGES, PLACES, ROADS, STATE_GARAGE } from '../core/mapData.js'
 import { clamp, lerp, smoothstep, wrapAngle } from '../core/noise.js'
 import { ahead, createNetwork } from './network.js'
 
@@ -21,6 +21,7 @@ function destinations() {
     { id: 'capital', name: 'Government House', ...coords(PLACES.find(p => p.id === 'capital')) },
     { id: STATE_GARAGE.id, name: STATE_GARAGE.name, x: STATE_GARAGE.x + 16, z: STATE_GARAGE.z },
     { id: 'airport', name: 'Commercial airport', x: gate.x, z: area('apron').z - 18 },
+    { id: 'base', name: AIR_BASE.name, x: -1540, z: AIR_BASE.gate.z },
     { id: 'lookout', name: 'Highway lookout', x: lookout[0], z: lookout[1] },
     { id: 'lake', name: 'Mirror Lake', ...coords(PLACES.find(p => p.id === 'lake')) },
     { id: 'home-airfield', name: 'Your airfield', x: apron.x - apron.hx + 20, z: apron.z },

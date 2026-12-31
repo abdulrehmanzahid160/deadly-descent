@@ -7,7 +7,7 @@ import { createWorldMap } from './core/worldMap.js'
 import { createColliders } from './core/colliders.js'
 import { bodyOverlap, resolveContact } from './core/dynamics.js'
 import { clamp, wrapAngle } from './core/noise.js'
-import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES, STATE_GARAGE, CAPITAL, STATE_ONE } from './core/mapData.js'
+import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES, STATE_GARAGE, CAPITAL, STATE_ONE, AIR_BASE } from './core/mapData.js'
 import { createCar, TUNINGS } from './cars/drive.js'
 import { loadPeople } from './person/index.js'
 import { createPedestrians } from './person/pedestrians.js'
@@ -47,7 +47,7 @@ const TRAFFIC = { low: 14, medium: 22, high: 30 }
 const CITY_CARS = [['eclass', 1], ['defender', 2], ['ferrari', 2], ['eclass', 2], ['challenger', 1], ['defender', 1]]
 const AIRCRAFT = [['turboprop', 'TBM turboprop'], ['bizjet', 'Falcon business jet'], ['fighter', 'Mirage fighter jet'], ['fighter2', 'Second Mirage'], ['airliner', 'Boeing 737 airliner']]
 const OFFICIAL = [['limo', STATE_GARAGE.bays[0], 'limo-state'], ['state-suv', STATE_GARAGE.bays[1], 'suv-state'], ['limo', HOUSE.stateSlot, 'limo-home']] // Car, where it stands, and its own name.
-const FLEET = CAPITAL.aircraft // The state's own aircraft in the halls of the capital.
+const FLEET = [...CAPITAL.aircraft, ...AIR_BASE.aircraft] // The state's own aircraft in the halls of the capital and at the air base.
 const DESK = { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6], bodyguards: [0, 6, 4] } // Least, most, and what the player starts with.
 const HOUR = 150 // Real seconds per hour of game time.
 const STATS = {
@@ -222,7 +222,7 @@ export async function createOpenWorld(canvas, callbacks) {
   function landStateOne(stop) {
     const jet = boarded || statePlanes[0], { body } = jet, stand = standOf(jet, stop)
     clearStand(stand, jet)
-    body.place(stand.x, stand.z, Math.PI); body.repair(); jet.awake = 1.5; jet.wrecked = 0; pose(jet)
+    body.place(stand.x, stand.z, stop.heading ?? Math.PI); body.repair(); jet.awake = 1.5; jet.wrecked = 0; pose(jet)
     const car = vehicles.filter(vehicle => vehicle.item?.id === 'limo' && !vehicle.wrecked).sort((a, b) => Math.hypot(b.body.x - stand.x, b.body.z - stand.z) - Math.hypot(a.body.x - stand.x, a.body.z - stand.z))[0]
     if (car) for (const [x, z] of [[-6, -3], [-6, 3], [-8, -6], [-9, 0], [-7, -10], [2, -14]]) { const p = local(body, jet.door.x + x, jet.door.z + z), probe = { x: p.x, y: map.heightAt(p.x, p.z) + .05, z: p.z, heading: body.heading, hl: car.body.hl + .3, hw: car.body.hw + .3, height: 1.5 }; if (!colliders.bodyContact(probe) && !vehicles.some(({ body: b }) => b !== car.body && b !== body && Math.hypot(b.x - p.x, b.z - p.z) < b.hl + car.body.hl)) { car.body.place(p.x, p.z, body.heading); car.body.repair(); car.awake = 1.5; car.wrecked = 0; pose(car); break } }
     const p = local(body, jet.door.x, jet.door.z); return { ...p, y: map.heightAt(p.x, p.z), heading: body.heading - Math.PI / 2 }

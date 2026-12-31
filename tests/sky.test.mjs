@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { createBattle, MISSILES, steer } from '../src/open/aircraft/combat.js'
+import { createBattle, steer } from '../src/open/aircraft/combat.js'
 import { createParachute } from '../src/open/parachute.js'
 import { CAPITAL } from '../src/open/core/mapData.js'
 
@@ -26,8 +26,16 @@ test('a locked jet is shot down, and the battle is won when all are gone', () =>
       fly(body, 1 / 30); if (battle.state.lock >= 1 && !battle.state.missiles.some(m => m.own)) battle.fire(body); if (battle.state.danger) battle.flares(body); battle.update(1 / 30, body)
     }
     assert.ok(!battle.state.on, `still fighting after ${t} s with seed ${seed}`); assert.equal(battle.state.down, 2); assert.deepEqual(seen.at(-2)[0] === 'end' || seen.at(-1)[0] === 'end', true)
-    assert.ok(battle.state.ammo <= MISSILES)
   }
+})
+
+test('the missiles never run out, with a short wait between two shots', () => {
+  const body = jet(), battle = createBattle({ map: flat, random: seeded(5) }); battle.begin(body, 1); const [enemy] = battle.state.enemies; let shots = 0, last = -9
+  for (let t = 0; t < 60; t += 1 / 30) {
+    Object.assign(enemy, { x: 0, z: -600, y: 500, tricks: 99 }); battle.state.missiles.length = 0
+    battle.update(1 / 30, body); if (battle.fire(body)) { assert.ok(t - last > .9); last = t; shots++ }
+  }
+  assert.ok(shots > 45, `${shots} shots`)
 })
 
 test('an enemy missile hits a jet that does nothing, and flares save it', () => {

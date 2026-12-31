@@ -1,7 +1,7 @@
 // Missile defence: Korvath fires at the country, and the player (or the crew) shoots the missiles down. Pure logic, no graphics.
 // Every attack is aimed at buildings that were cleared in time. It costs money and mood, never people.
 import { clamp } from '../core/noise.js'
-import { INTERCEPTOR_COST, INTERCEPTORS_MAX, TARGETS } from './country.js'
+import { TARGETS } from './country.js'
 
 export const GREEN = [.58, .84], REACH = 2.4 // The part of a missile's way where a shot is nearly sure to hit; seconds an interceptor needs.
 const FROM = TARGETS.filter(target => target.kind === 'Enemy base'), CREW = [.6, .72, .85], WARNING = [14, 20, 28], PEACE = 420
@@ -13,7 +13,7 @@ const GOALS = [
 
 /** country: the running country. limit(): seconds until the first launch when the player has a way to go, or null. tell(kind, detail): 'warning', 'attack', 'fired', 'missed', 'down', 'hit', 'over', 'drill over'. */
 export function createDefence({ country, tell = () => {}, random = Math.random, limit = () => null }) {
-  const state = { phase: 'quiet', drill: false, field: false, t: 0, warning: 0, tracks: [], spare: 0, result: null }
+  const state = { phase: 'quiet', drill: false, field: false, t: 0, warning: 0, tracks: [], result: null }
   let look = 20, calm = 90, revenge = 0, end = 0
   const pick = (list, count) => [...list].map(item => ({ item, k: random() })).sort((a, b) => a.k - b.k).slice(0, count).map(({ item }) => item)
 
@@ -29,14 +29,13 @@ export function createDefence({ country, tell = () => {}, random = Math.random, 
   function begin(drill = false, count = 0, field = false) {
     if (active()) return false
     count ||= field ? 5 : drill ? 4 : clamp(3 + Math.floor((country.state.tension - 55) / 14) + (random() < .4 ? 1 : 0), 3, 6)
-    Object.assign(state, { drill, field: !drill || field, t: 0, warning: drill && !field ? 3 : limit() ?? WARNING[country.state.alert], tracks: plan(count), result: null, spare: drill ? 8 : 0, phase: 'warning' }); tell('warning', { drill, count })
+    Object.assign(state, { drill, field: !drill || field, t: 0, warning: drill && !field ? 3 : limit() ?? WARNING[country.state.alert], tracks: plan(count), result: null, phase: 'warning' }); tell('warning', { drill, count })
     return true
   }
-  const stock = () => state.drill && state.phase !== 'quiet' ? state.spare : country.state.interceptors
+  /** There is always another interceptor: the factory fills the launchers again at once. */
   function fire(id, skill = null) {
     const track = state.tracks.find(item => item.id === id)
-    if (state.phase !== 'attack' || track?.status !== 'coming' || stock() <= 0) return false
-    if (state.drill) state.spare--; else country.state.interceptors--
+    if (state.phase !== 'attack' || track?.status !== 'coming') return false
     const { u } = track, chance = skill ?? (u < GREEN[0] ? .12 + .4 * (u / GREEN[0]) ** 2 : u <= GREEN[1] ? .97 : .4)
     Object.assign(track, { status: 'locked', shot: state.t, good: random() < chance }); tell('fired', track)
     return true
@@ -72,17 +71,16 @@ export function createDefence({ country, tell = () => {}, random = Math.random, 
   }
   function clear() { if (active()) return; state.phase = 'quiet'; state.tracks = []; state.result = null; state.drill = state.field = false }
   return {
-    state, update, begin, fire, clear, active, stock,
+    state, update, begin, fire, clear, active,
     /** Korvath thinks about an answer to a real strike on one of its bases. */
     provoke() { if (random() < .75) { revenge = 45 + random() * 60; calm = 0 } },
     /** The player is at the desk: no need to wait for the rest of the time. */
     hurry(seconds = 5) { if (state.phase === 'warning') state.warning = Math.min(state.warning, state.t + seconds) },
     /** Ends a drill, for example when the player leaves. */
     stop() { if (state.drill) { state.phase = 'quiet'; clear() } },
-    buy() { const { state: c } = country; if (c.interceptors >= INTERCEPTORS_MAX || c.treasury < INTERCEPTOR_COST) return false; c.treasury -= INTERCEPTOR_COST; c.interceptors++; return true },
     hud() {
       const { phase, drill, tracks, warning, t, result } = state
-      return { phase, drill, field: state.field, stock: stock(), left: phase === 'warning' ? Math.max(0, Math.ceil(warning - t)) : 0, result, down: tracks.filter(k => k.status === 'down').length, hit: tracks.filter(k => k.status === 'hit' && k.worth).length, coming: tracks.filter(k => !k.ended).length, tracks: tracks.map(({ id, name, worth, u, status, missed, start, flight }) => ({ id, name, worth, u, status, missed, left: Math.max(0, start + flight - (phase === 'attack' ? t : 0)) })) }
+      return { phase, drill, field: state.field, left: phase === 'warning' ? Math.max(0, Math.ceil(warning - t)) : 0, result, down: tracks.filter(k => k.status === 'down').length, hit: tracks.filter(k => k.status === 'hit' && k.worth).length, coming: tracks.filter(k => !k.ended).length, tracks: tracks.map(({ id, name, worth, u, status, missed, start, flight }) => ({ id, name, worth, u, status, missed, left: Math.max(0, start + flight - (phase === 'attack' ? t : 0)) })) }
     },
   }
 }
