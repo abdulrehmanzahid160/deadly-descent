@@ -201,9 +201,16 @@ export function createWorldMap() {
     const a = heights[k], b = heights[k + 1], c = heights[k + side], d = heights[k + side + 1]
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v)
   }
+  // Paved areas by 64 m square, so that a look-up is quick anywhere on the map.
+  const areaCells = new Map()
+  for (const area of areas) for (let i = Math.floor((area.x - area.hx + 4096) / 64); i <= Math.floor((area.x + area.hx + 4096) / 64); i++) for (let j = Math.floor((area.z - area.hz + 4096) / 64); j <= Math.floor((area.z + area.hz + 4096) / 64); j++) {
+    const key = i * 1024 + j
+    if (!areaCells.has(key)) areaCells.set(key, [])
+    areaCells.get(key).push(area)
+  }
   const areaAt = (x, z) => {
-    if (z < 640 || (z > 890 && z < 1280)) return null
-    for (const area of areas) if (Math.abs(x - area.x) <= area.hx && Math.abs(z - area.z) <= area.hz) return area
+    const near = areaCells.get(Math.floor((x + 4096) / 64) * 1024 + Math.floor((z + 4096) / 64))
+    if (near) for (const area of near) if (Math.abs(x - area.x) <= area.hx && Math.abs(z - area.z) <= area.hz) return area
     return null
   }
   /** Drivable ground. Fills out = { y, surface, road, area }. */

@@ -46,3 +46,10 @@ test('colliders and impacts', () => {
   const before = a.vz * a.mass; resolveContact(a, b, bodyOverlap(a, b))
   assert.ok(Math.abs(a.vz * a.mass + b.vz * b.mass - before) < 1); assert.ok(b.vz < -5); assert.ok(Math.abs(b.yawRate) > .05)
 })
+test('every paved area carries what stands on it, anywhere on the map', () => {
+  const world = createWorldMap()
+  for (const area of world.areas) for (const i of [-.95, -.4, 0, .4, .95]) for (const j of [-.95, -.4, 0, .4, .95]) {
+    const ground = world.groundAt(area.x + area.hx * i, area.z + area.hz * j)
+    assert.ok(ground.area && Math.abs(ground.y - ground.area.y) < 1e-6, area.id)
+  }
+})

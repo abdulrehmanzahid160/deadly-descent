@@ -59,6 +59,8 @@ test('road surfaces match the ground and markings stop at junctions', () => {
     triangles += index.length / 3
     for (let i = 0; i < position.length / 3; i++) {
       if (Math.abs(road[i * 4]) > kind[i * 4] / 10 + 1.9) continue
+      const { area, y } = map.groundAt(position[i * 3], position[i * 3 + 2])
+      if (area && position[i * 3 + 1] < y) continue // The road's edge lies hidden under the paving there.
       points++; if (Math.abs(position[i * 3 + 1] - map.heightAt(position[i * 3], position[i * 3 + 2])) > .12) off++
     }
   }
