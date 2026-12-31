@@ -83,12 +83,12 @@ function AirPanel({ children }) {
 
 /** The air battle: how many are left, the lock, and the missile that is coming. */
 function AirBattle() {
-  const { game, touch } = useGame(), can = useHud(hud => !!hud.battle?.can), on = useHud(hud => !!hud.battle?.on), left = useHud(hud => hud.battle?.on?.left ?? 0), ammo = useHud(hud => hud.battle?.on?.ammo ?? 0)
+  const { game, touch } = useGame(), can = useHud(hud => !!hud.battle?.can), on = useHud(hud => !!hud.battle?.on), left = useHud(hud => hud.battle?.on?.left ?? 0), loaded = useHud(hud => !!hud.battle?.on?.loaded)
   const danger = useHud(hud => !!hud.battle?.on?.danger), ready = useHud(hud => !!hud.battle?.on?.ready), locked = useHud(hud => (hud.battle?.on?.lock ?? 0) >= 1), far = useHud(hud => Math.round((hud.battle?.on?.far || 0) / 20) * 20)
   if (!on) return can ? <button type="button" className={`dd-battle-start ${touch ? 'dd-touch' : 'dd-link'}`} onClick={() => game.airBattle('flares')}>Find enemy jets {!touch && <kbd aria-hidden="true">X</kbd>}</button> : null
   return (
     <div className="dd-battle">
-      <p><b>{left}</b> {left === 1 ? 'enemy jet' : 'enemy jets'}<span className="dd-ammo" role="img" aria-label={`${ammo} missiles`}>{[1, 2, 3, 4, 5, 6].map(n => <i key={n} className={n <= ammo ? 'is-on' : ''} />)}</span></p>
+      <p><b>{left}</b> {left === 1 ? 'enemy jet' : 'enemy jets'}<span className={`dd-ammo ${loaded ? 'is-on' : ''}`} role="img" aria-label="Unlimited missiles"><i /><span aria-hidden="true">∞</span></span></p>
       {danger ? <p className="dd-battle-note is-red" role="alert">{ready ? <>Missile! Flares {!touch && <kbd>X</kbd>}</> : 'Missile!'}</p> : locked ? <p className="dd-battle-note is-hot">Locked, {far} m. Fire {!touch && <kbd>Space</kbd>}</p> : far > 0 ? <p className="dd-battle-note">Locking, {far} m</p> : null}
       {touch && <div className="dd-battle-keys"><button type="button" className="dd-touch" onClick={() => game.airBattle('fire')}>Fire</button><button type="button" className="dd-touch" onClick={() => game.airBattle('flares')}>Flares</button></div>}
     </div>

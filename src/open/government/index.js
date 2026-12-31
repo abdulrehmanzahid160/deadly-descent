@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { BATTERIES, CAPITAL, STATE_ONE, TOWERS } from '../core/mapData.js'
 import { clamp } from '../core/noise.js'
-import { ALERTS, BUDGETS, COUNTRY, createCountry, DECISIONS, estimate, EVENTS, INTERCEPTORS_MAX, MISSILE_COST, SPEECHES, STEPS, TARGETS, TAXES, YIELDS } from './country.js'
+import { ALERTS, BUDGETS, COUNTRY, createCountry, DECISIONS, estimate, EVENTS, SPEECHES, STEPS, TARGETS, TAXES, YIELDS } from './country.js'
 import { createBodyguards, createPosts, outsidePosts } from './crew.js'
 import { createDefence, createSurprise, REACH, THREAT } from './defence.js'
 import { createEvents, createSkyFight } from './events.js'
@@ -230,7 +230,6 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     close, use,
     setTax: changed((id, rate) => country.setTax(id, rate)), setBudget: changed((id, step) => country.setBudget(id, step)), setAlert: changed(level => { if (state.where) country.setAlert(level) }),
     decide: changed(index => { if (!state.where) return null; const option = country.decide(index); if (!option) host.toast('Not enough money for that'); return option }),
-    buyMissile: changed(() => { const ok = country.buyMissile(); if (!ok) host.toast(country.state.treasury < MISSILE_COST ? 'Not enough money in the treasury' : 'All silos are full'); return ok }),
     paySalary() { const pay = country.paySalary(); if (pay) host.earn(pay); else host.toast('The treasury is empty'); host.refresh(); return pay },
     /** The captain takes the player to one of STATE_ONE.stops. */
     flyTo(id) {
@@ -247,8 +246,7 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     /** A full exercise from the office: out of the house, and on to the control tower. */
     exercise() { if (state.where !== 'office' || move || defence.active()) return false; go(null, false, () => defence.begin(true, 5, true)); return true },
     drill() { const ok = (inBunkerNow() && !strike.busy() || !!state.tower) && defence.begin(true); if (ok) strike.clear(); host.refresh(); return ok },
-    intercept(id) { const ok = commanding() && !move && defence.fire(id); if (!ok && defence.stock() <= 0) host.toast('No interceptors left'); host.refresh(); return ok },
-    buyInterceptor: changed(() => { const ok = defence.buy(); if (!ok) host.toast(country.state.interceptors >= INTERCEPTORS_MAX ? 'The launchers are full' : 'Not enough money in the treasury'); return ok }),
+    intercept(id) { const ok = commanding() && !move && defence.fire(id); host.refresh(); return ok },
     endDefence() { defence.clear(); host.refresh() },
     simulate(target, power) { const ok = inBunkerNow() && !defence.active() && strike.start({ target, power, real: false }); host.refresh(); return ok },
     /** Needs the code from the president's card. The target list itself holds only enemy bases and test sites. */
@@ -256,11 +254,11 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     abort() { const ok = strike.abort(); host.refresh(); return ok }, skip() { strike.skip() }, clear() { strike.clear(); host.refresh() },
   }
   function hud() {
-    const { treasury, mood, tension, missiles, taxes, budgets, alert, decision, news } = country.state, income = country.income(), spending = country.spending()
+    const { treasury, mood, tension, taxes, budgets, alert, decision, news } = country.state, income = country.income(), spending = country.spending()
     return {
       where: state.where, panel: state.panel, cover: state.cover, phase: strike.state.phase, real: strike.state.real, left: strike.state.phase === 'countdown' ? Math.max(0, COUNTDOWN - Math.floor(strike.state.t)) : 0, target: strike.state.target?.name || '', result: strike.state.result, code: state.panel === 'command' ? code : '',
-      treasury, mood, goal: country.moodGoal(), tension, missiles, income, spending, taxes: { ...taxes }, budgets: { ...budgets }, alert, decision, news: [...news], protest: country.protest,
-      surprise: surprise.hud(), raid: { ...defence.hud(), goal: goal && !state.tower ? { name: goal.name, far: Math.round(Math.hypot(host.at().x - goal.door.x, host.at().z - goal.door.z)) } : null }, interceptors: country.state.interceptors, watching: events.state.watching ? events.state.id : null, caption: events.caption || captain(), stateOne: state.where === 'cabin' ? { name: planeName, at: host.stateOneAt(), flying: !!state.trip } : null,
+      treasury, mood, goal: country.moodGoal(), tension, income, spending, taxes: { ...taxes }, budgets: { ...budgets }, alert, decision, news: [...news], protest: country.protest,
+      surprise: surprise.hud(), raid: { ...defence.hud(), goal: goal && !state.tower ? { name: goal.name, far: Math.round(Math.hypot(host.at().x - goal.door.x, host.at().z - goal.door.z)) } : null }, watching: events.state.watching ? events.state.id : null, caption: events.caption || captain(), stateOne: state.where === 'cabin' ? { name: planeName, at: host.stateOneAt(), flying: !!state.trip } : null,
     }
   }
   return {
@@ -270,4 +268,4 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     destroy() { guards.destroy(); events.destroy(); sparks.destroy(); sentries.destroy(); crowd.destroy(); for (const posts of Object.values(staff)) posts.destroy(); strike.destroy(); rooms.destroy(); screens.destroy(); view.dispose() },
   }
 }
-export const LISTS = { EVENTS, SPEECHES, COUNTRY, TAXES, BUDGETS, STEPS, TARGETS, YIELDS, ALERTS, MISSILE_COST, DECISIONS, estimate }
+export const LISTS = { EVENTS, SPEECHES, COUNTRY, TAXES, BUDGETS, STEPS, TARGETS, YIELDS, ALERTS, DECISIONS, estimate }

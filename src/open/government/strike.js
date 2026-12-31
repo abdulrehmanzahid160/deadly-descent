@@ -70,7 +70,7 @@ export function createStrike({ scene, map, screens, country, audio, camera, rend
   function start({ target: id, power, real }) {
     const target = TARGETS.find(item => item.id === id); if (!target || busy() || (real && !country.canLaunch(id))) return false
     Object.assign(state, { target, yield: YIELDS.find(item => item.id === power) || YIELDS[1], real: !!real, result: null }); beeped = -1
-    screens.show('map'); if (real) { state.silo = country.state.missiles - 1; screens.buildSite(target.kind, target.id) }
+    screens.show('map'); if (real) { state.silo = country.state.launched % CAPITAL.silos.length; screens.buildSite(target.kind, target.id) }
     enter(real ? 'countdown' : 'simulation'); return true
   }
   const busy = () => ['countdown', 'lift', 'flight', 'impact'].includes(state.phase)
@@ -79,7 +79,7 @@ export function createStrike({ scene, map, screens, country, audio, camera, rend
   function skip() { if (state.phase === 'lift') state.t = LIFT; else if (state.phase === 'flight') state.t = FLIGHT; else if (state.phase === 'impact') state.t = Math.max(state.t, IMPACT) }
   function finish() {
     const e = estimate(state.target, state.yield.kt)
-    state.result = [state.real ? `IMPACT CONFIRMED: ${state.target.name}` : `SIMULATION: ${state.target.name}`, `${state.yield.kt} kilotons, ${Math.round(e.distance)} km away, ${Math.round(flightTime() / 60)} min of flight`, `${e.rings.map((ring, i) => `${i ? ring.name.toLowerCase() : ring.name} ${ring.km.toFixed(1)} km`).join(', ')}`, e.result, state.real ? 'Missile spent.' : 'Nothing was fired.']
+    state.result = [state.real ? `IMPACT CONFIRMED: ${state.target.name}` : `SIMULATION: ${state.target.name}`, `${state.yield.kt} kilotons, ${Math.round(e.distance)} km away, ${Math.round(flightTime() / 60)} min of flight`, `${e.rings.map((ring, i) => `${i ? ring.name.toLowerCase() : ring.name} ${ring.km.toFixed(1)} km`).join(', ')}`, e.result, state.real ? 'The next missile is already in its silo.' : 'Nothing was fired.']
   }
   function sky(kind) { // The real cloud beyond the mountains.
     const angle = Math.atan2(state.target.x, -state.target.z), far = 8600; clouds = { t: 0 }; cloud.object.position.set(CAPITAL.house.x + Math.sin(angle) * far, -150, CAPITAL.house.z - Math.cos(angle) * far); cloud.object.scale.setScalar(kind.kt > 500 ? 1.15 : kind.kt > 100 ? .9 : .6)
@@ -90,7 +90,7 @@ export function createStrike({ scene, map, screens, country, audio, camera, rend
     const { phase, t } = state
     if (phase === 'countdown') {
       const left = COUNTDOWN - Math.floor(t); if (left !== beeped) { beeped = left; audio.play('beep', { rate: left <= 3 ? 1.5 : 1 }) }
-      if (t >= COUNTDOWN) { if (!country.spendMissile(state.target.id)) { enter('idle'); return } enter('lift'); audio.play('rocket'); missile.group.visible = smoke.object.visible = true }
+      if (t >= COUNTDOWN) { if (!country.launch(state.target.id)) { enter('idle'); return } enter('lift'); audio.play('rocket'); missile.group.visible = smoke.object.visible = true }
     } else if (phase === 'lift') {
       const { x, z } = CAPITAL.silos[state.silo], fire = t - 2.1, h = fire > 0 ? .5 * 8.5 * fire * fire : 0; hatch(state.silo, smoothstep(.1, 1.7, t))
       missile.group.position.set(x, Y - 17.6 + h, z); missile.group.rotation.z = -smoothstep(4.5, 11, t) * .12; missile.burn(time, fire > -.35)

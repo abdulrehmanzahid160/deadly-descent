@@ -1,6 +1,6 @@
 // The president's panel: money and taxes, decisions, and in the bunker the simulation and the launch.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ALERTS, BUDGETS, COUNTRY, estimate, EVENTS, INTERCEPTOR_COST, INTERCEPTORS_MAX, MISSILE_COST, SPEECHES, STEPS, TARGETS, TAXES, YIELDS } from '../government/country.js'
+import { ALERTS, BUDGETS, COUNTRY, estimate, EVENTS, SPEECHES, STEPS, SUPPLY, TARGETS, TAXES, YIELDS } from '../government/country.js'
 import { STATE_ONE } from '../core/mapData.js'
 import { GREEN } from '../government/defence.js'
 import { useGame, useHud, useOverlayKeys } from './store.js'
@@ -15,7 +15,7 @@ function Meter({ label, value, share, tone = '' }) {
   return <div className={`dd-meter ${tone}`}><span>{label}</span><b>{value}</b>{share !== undefined && <i style={{ '--v': Math.min(1, Math.max(0, share)) }} />}</div>
 }
 
-function CountryPage({ gov, bunker }) {
+function CountryPage({ gov }) {
   const { game: { government } } = useGame(), net = gov.income - gov.spending, drift = gov.goal - gov.mood
   return <>
     <div className="dd-meters">
@@ -38,7 +38,6 @@ function CountryPage({ gov, bunker }) {
     </div>)}
     <div className="dd-command-row">
       <button type="button" className="dd-link" onClick={() => government.paySalary()}>Pay yourself $50,000</button>
-      {bunker && <button type="button" className="dd-link" aria-disabled={gov.missiles >= 4 || gov.treasury < MISSILE_COST} onClick={() => government.buyMissile()}>Buy a missile, {money(MISSILE_COST)} ({gov.missiles} of 4)</button>}
     </div>
   </>
 }
@@ -80,19 +79,19 @@ function SimulationPage({ gov }) {
 
 function LaunchPage({ gov }) {
   const { game: { government } } = useGame(), [target, setTarget] = useState(null), [power, setPower] = useState('medium'), [turned, setTurned] = useState([false, false]), [code, setCode] = useState('')
-  const field = useRef(null), ready = target && turned[0] && turned[1] && code === gov.code && gov.missiles > 0
+  const field = useRef(null), ready = target && turned[0] && turned[1] && code === gov.code
   useEffect(() => { if (turned[0] && turned[1]) field.current?.focus() }, [turned])
   if (gov.phase === 'countdown') return <div className="dd-countdown" role="alert"><p>Launching at {gov.target}</p><b>{gov.left}</b><button type="button" className="dd-action is-danger" onClick={() => government.abort()}>Call it off</button></div>
   if (gov.phase === 'result' && gov.result) return <Report lines={gov.result} again="Done" onClose={() => { government.clear(); setTarget(null); setTurned([false, false]); setCode('') }} />
   return <>
-    <p>This is real. Only enemy bases and test sites can be hit. Missiles ready: <b>{gov.missiles}</b></p>
+    <p>This is real. Only enemy bases and test sites can be hit. Missiles: <b>{SUPPLY.toLowerCase()}</b>.</p>
     <h3>1. Target</h3><TargetList targets={REAL} value={target} onPick={setTarget} />
     <h3>2. Size</h3><Size value={power} onPick={setPower} />
     <h3>3. Turn both keys</h3>
     <div className="dd-choice dd-keys" role="group" aria-label="Launch keys">{['Your key', "The general's key"].map((name, i) => <button key={name} type="button" aria-pressed={turned[i]} onClick={() => setTurned(list => list.map((on, k) => k === i ? !on : on))}><i aria-hidden="true" />{name}<small>{turned[i] ? 'Turned' : 'Locked'}</small></button>)}</div>
     <h3>4. Code</h3>
     <label className="dd-code"><span>Your card says <b>{gov.code}</b></span><input ref={field} inputMode="numeric" maxLength={4} autoComplete="off" aria-label="Launch code" placeholder="••••" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} /></label>
-    <button type="button" className="dd-action is-danger" aria-disabled={!ready} onClick={() => { if (ready) { government.launch(target, power, code); setCode('') } }}>{gov.missiles ? 'Launch' : 'No missile ready'}</button>
+    <button type="button" className="dd-action is-danger" aria-disabled={!ready} onClick={() => { if (ready) { government.launch(target, power, code); setCode('') } }}>Launch</button>
   </>
 }
 
@@ -113,25 +112,24 @@ const FATE = { down: 'Shot down', waiting: 'Not launched yet' }
 function DefencePage({ gov }) {
   const { game: { government } } = useGame(), { raid } = gov
   if (raid.phase === 'over') return <Report lines={raid.result} again="Done" onClose={() => government.endDefence()} />
-  if (raid.phase === 'warning') return <><p className="dd-running">{raid.drill ? 'Practice drill.' : 'Korvath is about to fire.'} First launch in {raid.left} s.</p><p>Press Fire while the marker is in the green part. You have <b>{raid.stock}</b> interceptors. Let the ones go that fall on empty land.</p></>
+  if (raid.phase === 'warning') return <><p className="dd-running">{raid.drill ? 'Practice drill.' : 'Korvath is about to fire.'} First launch in {raid.left} s.</p><p>Press Fire while the marker is in the green part. You have <b>unlimited</b> interceptors. Let the ones go that fall on empty land.</p></>
   if (raid.phase === 'attack') return <>
-    <p>{raid.drill ? 'Practice drill. ' : ''}Interceptors left: <b>{raid.stock}</b></p>
+    <p>{raid.drill ? 'Practice drill. ' : ''}Interceptors: <b>unlimited</b></p>
     <ul className="dd-raid">{raid.tracks.map(track => {
       const ready = track.status === 'coming' && track.u >= GREEN[0] && track.u <= GREEN[1], over = track.status === 'down' || track.status === 'hit'
       return <li key={track.id} className={`is-${track.status} ${ready && track.worth ? 'is-ready' : ''} ${track.worth ? '' : 'is-safe'}`}>
         <span><kbd>{track.id}</kbd> {track.name}<small>{over ? FATE[track.status] || (track.worth ? 'Hit' : 'Fell on empty land') : track.status === 'waiting' ? FATE.waiting : track.status === 'locked' ? 'Interceptor on its way' : track.missed ? 'Missed. Fire again' : track.worth ? `${Math.ceil(track.left)} s, ${money(track.worth)}` : `${Math.ceil(track.left)} s, no damage`}</small></span>
-        <button type="button" className="dd-fire" aria-label={`Fire at missile ${track.id}`} aria-disabled={track.status !== 'coming' || raid.stock <= 0} onClick={() => government.intercept(track.id)}>Fire</button>
+        <button type="button" className="dd-fire" aria-label={`Fire at missile ${track.id}`} aria-disabled={track.status !== 'coming'} onClick={() => government.intercept(track.id)}>Fire</button>
         <i style={{ '--a': GREEN[0], '--b': GREEN[1] }}><b style={{ '--u': track.u }} /></i>
       </li>
     })}</ul>
   </>
   const { tension } = gov
   return <>
-    <p>{tension < 25 ? 'The radar is quiet. Korvath is calm and will not attack.' : tension < 50 ? 'The radar is quiet. An attack is unlikely, but it can happen.' : tension < 65 ? 'Korvath is getting nervous. Keep the interceptors ready.' : 'Korvath may attack at any moment. Lower the tension, or be ready.'}</p>
-    <div className="dd-meters"><Meter label="Interceptors" value={`${gov.interceptors} of ${INTERCEPTORS_MAX}`} tone={gov.interceptors < 4 ? 'is-bad' : 'is-good'} /><Meter label="Tension" value={`${Math.round(tension)}%`} tone={tension >= 60 ? 'is-bad' : ''} /></div>
-    <p className="dd-gap">When missiles come, you fire from the war room or from any control tower. If you do not get there in time, the crew does it. A higher alert gives you more time and makes the crew better.</p>
+    <p>{tension < 25 ? 'The radar is quiet. Korvath is calm and will not attack.' : tension < 50 ? 'The radar is quiet. An attack is unlikely, but it can happen.' : tension < 65 ? 'Korvath is getting nervous. Watch the radar.' : 'Korvath may attack at any moment. Lower the tension, or be ready.'}</p>
+    <div className="dd-meters"><Meter label="Interceptors" value="Unlimited" tone="is-good" /><Meter label="Tension" value={`${Math.round(tension)}%`} tone={tension >= 60 ? 'is-bad' : ''} /></div>
+    <p className="dd-gap">Interceptors come from your own factory at the air base, and never run out. When missiles come, you fire from the war room or from any control tower. If you do not get there in time, the crew does it. A higher alert gives you more time and makes the crew better.</p>
     <button type="button" className="dd-action" onClick={() => government.drill()}>Start a practice drill</button>
-    <div className="dd-command-row"><button type="button" className="dd-link" aria-disabled={gov.interceptors >= INTERCEPTORS_MAX || gov.treasury < INTERCEPTOR_COST} onClick={() => government.buyInterceptor()}>Buy an interceptor, {money(INTERCEPTOR_COST)}</button></div>
   </>
 }
 
