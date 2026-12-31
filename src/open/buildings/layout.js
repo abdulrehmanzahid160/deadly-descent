@@ -8,12 +8,13 @@ import { buildCapital } from './capital.js'
 import { buildAirfields } from './airfields.js'
 import { buildRoadside } from './roadside.js'
 import { buildBeachCity } from './beach-city.js'
+import { buildBeachVilla } from './beach-villa.js'
 
 /** only: list of parts to build (demos and tests); all of them by default. */
 export function planBuildings({ map, colliders, only }) {
   const plan = createPlan({ map, colliders }), w = new Writer(plan)
   Object.assign(plan, { ground: createGround(), sidewalks: [], doors: [], parking: [], fountains: [], flags: [], beacons: [] })
-  const parts = { home: buildHome, airfields: buildAirfields, town: buildTown, capital: buildCapital, batteries: buildBatteries, roadside: buildRoadside, amara: buildBeachCity }
+  const parts = { home: buildHome, airfields: buildAirfields, town: buildTown, capital: buildCapital, batteries: buildBatteries, roadside: buildRoadside, amara: buildBeachCity, villa: buildBeachVilla }
   for (const [name, build] of Object.entries(parts)) if (!only || only.includes(name)) { plan.region = name; build(plan, w) }
   return plan
 }

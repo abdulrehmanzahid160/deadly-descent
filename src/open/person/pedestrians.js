@@ -3,11 +3,12 @@
 import { clamp, wrapAngle } from '../core/noise.js'
 import { createPaths, onRoad } from './sidewalks.js'
 
-const COUNT = { low: 6, medium: 10, high: 14 }, OUTPOST = { low: 1, medium: 2, high: 2 } // town; airport terminal and viewpoint
+const COUNT = { low: 6, medium: 10, high: 14 }, OUTPOST = { low: 1, medium: 2, high: 2 }
 const RADIUS = .34, HIDE = 140, RECYCLE = 155, NEAR = 30, FAR = 132 // Distances from the player at which people come and go.
 const STROLL = 80 // While the player is slow, everybody is kept this close, so the streets around them look busy.
 const KEEP_RIGHT = .45, PERSONAL = .74, RUN = 5.5
 const BUSY = { flee: true, stumble: true }
+const city = zone => zone.id === 'town' || zone.id === 'amara'
 
 export function createPedestrians({ scene, map, colliders, library, sidewalks = [], quality = 'medium', random = Math.random }) {
   const zones = createPaths({ map, sidewalks }), people = [], free = [], cars = [], spare = []
@@ -40,7 +41,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     const p = {
       x, y: ground.y, z, heading, speed: 0, vx: 0, vz: 0, state: 'walk',
       body, zone, loop, i, dir, link: null, pace: between(1, 1.62), offset: KEEP_RIGHT + between(-.18, .22), dodge: 0, clock: 0, turning: 0,
-      rest: zone.id === 'town' ? between(6, 45) : between(2, 10), chat: between(3, 14), nerve: between(.08, .26), face: null, mate: null, talks: false,
+      rest: city(zone) ? between(6, 45) : between(2, 10), chat: between(3, 14), nerve: between(.08, .26), face: null, mate: null, talks: false,
       threat: null, side: 0, stuck: 0, reversed: 0, lean: 0, squeezed: 0, skip: 0, wait: 0, think: random() * .1, frame: random() * .1, away: 0, gone: false,
       want: 0, course: heading, floor: ground.y, hurry: 0, shaken: false, crossing: null, late: 0, fromX: x, fromZ: z,
     }
@@ -67,7 +68,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
   function populate(zone, player) {
     const loop = zone.loops[Math.floor(random() * zone.loops.length)], i = Math.floor(random() * loop.count), dir = random() < .5 ? 1 : -1
     const far = Math.hypot(loop.xs[i] - player.x, loop.zs[i] - player.z)
-    if (loop.road[i] || far > reach || (zone.id === 'town' && far < NEAR) || far < 9) return
+    if (loop.road[i] || far > reach || (city(zone) && far < NEAR) || far < 9) return
     const h = headingAt(loop, i, dir), x = loop.xs[i] + Math.cos(h) * KEEP_RIGHT, z = loop.zs[i] + Math.sin(h) * KEEP_RIGHT
     if (!roomAt(x, z, 4) || inSight(x, z, player.y)) return
     const p = welcome(zone, loop, i, dir, x, z)
@@ -82,7 +83,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     spot.x = x; spot.z = z; spot.y = map.groundAt(x, z, ground).y
     return !colliders.pushCircle(spot, RADIUS + .1)
   }
-  const wanted = zone => (zone.id === 'town' ? COUNT : OUTPOST)[level] ?? COUNT.medium
+  const wanted = zone => (city(zone) ? COUNT : OUTPOST)[level] ?? COUNT.medium
   const population = zone => { let n = 0; for (const p of people) if (p.zone === zone) n++; return n }
 
   // ---- traffic, as the people see it

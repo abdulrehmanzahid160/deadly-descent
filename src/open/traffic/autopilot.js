@@ -1,4 +1,4 @@
-﻿import { AREAS, CITY_GARAGES, PLACES, ROADS, STATE_GARAGE } from '../core/mapData.js'
+﻿import { AREAS, BEACH_GARAGES, CITY_GARAGES, PLACES, ROADS, STATE_GARAGE } from '../core/mapData.js'
 import { clamp, lerp, smoothstep, wrapAngle } from '../core/noise.js'
 import { ahead, createNetwork } from './network.js'
 
@@ -7,6 +7,8 @@ const heading = (a, b) => Math.atan2(b.x - a.x, a.z - b.z)
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const direction = dir => dir < 0 ? Math.PI : 0
 const hold = { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false }
+const garages = [...CITY_GARAGES, ...BEACH_GARAGES]
+const pavedStops = new Set(['home', 'airport', 'home-airfield', STATE_GARAGE.id, ...garages.map(g => g.id)])
 
 function destinations() {
   const area = id => AREAS.find(p => p.id === id)
@@ -15,9 +17,10 @@ function destinations() {
   return [
     { id: 'home', name: 'Home', x: forecourt.x, z: forecourt.z },
     { id: 'town', name: 'Town centre', ...coords(PLACES.find(p => p.id === 'town')) },
-    ...CITY_GARAGES.map(g => ({
+    ...garages.map(g => ({
       id: g.id, name: g.name, x: g.x + Math.sin(g.opensToward) * 10, z: g.z - Math.cos(g.opensToward) * 10,
     })),
+    { ...PLACES.find(p => p.id === 'amara') },
     { id: 'capital', name: 'Government House', ...coords(PLACES.find(p => p.id === 'capital')) },
     { id: STATE_GARAGE.id, name: STATE_GARAGE.name, x: STATE_GARAGE.x + 16, z: STATE_GARAGE.z },
     { id: 'airport', name: 'Commercial airport', x: gate.x, z: area('apron').z - 18 },
@@ -144,7 +147,7 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
     const near = map.nearestRoad(target.x, target.z, 850)
     if (!near) return []
     const { road } = near, result = []
-    const paved = ['home', 'airport', 'home-airfield', STATE_GARAGE.id, ...CITY_GARAGES.map(g => g.id)].includes(target.id)
+    const paved = pavedStops.has(target.id)
     for (const dir of [1, -1]) {
       const s = map.wrapS(road, near.s), entry = pose(road, s, dir, road.lanes - 1)
       if (paved) {
