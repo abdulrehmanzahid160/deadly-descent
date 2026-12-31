@@ -50,7 +50,7 @@ export function createUltra({ map, sparks, places, play = () => {}, random = Mat
     const rest = Math.max(0, time - shot.t); if (target.flight) along(target, Math.min(1, target.u + rest / target.flight), end); else { end.x = target.x + target.vx * rest; end.y = target.y + target.vy * rest; end.z = target.z + target.vz * rest }
     const k = clamp(shot.t / time, 0, 1) ** 1.4, q = 1 - k, a = q * q, b = 2 * q * k, c = k * k // Straight up first, then over to the target.
     at.x = a * start.x + b * mix(start.x, end.x, .1) + c * end.x; at.y = a * start.y + b * mix(start.y, end.y, .8) + c * end.y; at.z = a * start.z + b * mix(start.z, end.z, .1) + c * end.z
-    sparks.glow.add(at.x, at.y, at.z, 0, 0, 0, { life: .07, size: 7, color: [5, 3.8, 2.2] }); trail(shot.last, at, 7, { life: 5, size: 1.6, grow: 6, color: CLEAN })
+    sparks.glow.add(at.x, at.y, at.z, 0, 0, 0, { life: .07, size: 7, color: [5, 3.8, 2.2] }); trail(shot.last, at, 3.2, { life: 4.5, size: 1.5, grow: 5, color: CLEAN })
     if (shot.t < time) return true
     if (target.alive) { target.alive = false; state.down++; sparks.blast(target.x, target.y, target.z, target.flight ? 62 : 44); if (shot.mine) onHit(target) }
     return false
@@ -64,7 +64,7 @@ export function createUltra({ map, sparks, places, play = () => {}, random = Mat
     if ((siren -= dt) <= 0) { siren = 17; play('airraid', { volume: .3 }) }
     for (const m of state.missiles) {
       if (!m.alive) continue
-      m.u = Math.min(1, m.u + dt / m.flight); along(m, m.u, m); sparks.glow.add(m.x, m.y, m.z, 0, 0, 0, { life: .08, size: 10, color: [6, 1.7, .4] }); trail(m.last, m, 9, { life: 5, size: 2.2, grow: 8, color: SMOKE })
+      m.u = Math.min(1, m.u + dt / m.flight); along(m, m.u, m); sparks.glow.add(m.x, m.y, m.z, 0, 0, 0, { life: .08, size: 10, color: [6, 1.7, .4] }); trail(m.last, m, 4.6, { life: 4.5, size: 2.2, grow: 7, color: SMOKE })
       if (!m.taken && left(m) < 1.7 + (m.id % 4) * .25) { shoot(m, focus, false); play('rocket', { volume: .12 }) }
     }
     for (let i = state.shots.length - 1; i >= 0; i--) if (!fly(state.shots[i], dt)) state.shots.splice(i, 1)

@@ -170,8 +170,10 @@ function boardingDoor(hull, air) {
     ? { front: -9.93, back: -9.05, low: 2.80, high: 4.64, x: -1.65, color: y => y > .16 && y < .34 ? 0x287f80 : 0xedece7 }
     : { front: -6.45, back: -5.70, low: 1.64, high: 2.72, x: -.92, color: y => y > .32 && y < .48 ? 0x283f59 : 0xedece7 })
   if (!air) return door
-  const { front, back } = door.userData, port = new THREE.Mesh(new THREE.CircleGeometry(.105, 20), new THREE.MeshPhysicalMaterial({ color: 0x0c151b, roughness: .1, side: THREE.DoubleSide }))
-  port.scale.y = 1.3; port.rotation.y = -Math.PI / 2; port.position.set(door.userData.at(1.05) - .012, 1.05, (back - front) / 2); door.add(port)
+  // The round window is part of the same mesh: a dark tint over the paint.
+  const { front, back } = door.userData, [mesh] = door.children, port = new THREE.CircleGeometry(.105, 20).scale(1, 1.3, 1).rotateY(-Math.PI / 2).translate(door.userData.at(1.05) - .012, 1.05, (back - front) / 2), { count } = port.attributes.position, uv = mesh.geometry.attributes.uv, middle = Math.floor(uv.count / 2)
+  port.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3).fill(.012), 3)); for (let i = 0; i < count; i++) port.attributes.uv.setXY(i, uv.getX(middle), uv.getY(middle))
+  const whole = mergeGeometries([mesh.geometry, port]); mesh.geometry.dispose(); port.dispose(); mesh.geometry = whole
   return door
 }
 
@@ -205,8 +207,8 @@ function panel(hull, name, { front, back, low, high, x: hinge, color, grab = .07
   geometry.computeVertexNormals()
   const painted = skin.every(Boolean)
   let paint
-  if (painted) { paint = hull.material.clone(); paint.side = THREE.DoubleSide } else {
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  geometry.setAttribute('color', new THREE.BufferAttribute(painted ? colors.fill(1) : colors, 3))
+  if (painted) { paint = hull.material.clone(); paint.side = THREE.DoubleSide; paint.vertexColors = true } else {
     paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .32, clearcoat: .78 })
   }
   door.add(new THREE.Mesh(geometry, paint))
