@@ -3,7 +3,7 @@ const HELD = {
   KeyW: 'forward', KeyS: 'back', KeyA: 'left', KeyD: 'right', KeyQ: 'q', KeyE: 'e', KeyB: 'brake', KeyH: 'horn',
   ArrowUp: 'arrowUp', ArrowDown: 'arrowDown', ArrowLeft: 'arrowLeft', ArrowRight: 'arrowRight', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift',
 }
-const PRESSED = { KeyF: 'use', Enter: 'use', KeyC: 'camera', KeyR: 'reset', KeyP: 'pause', Escape: 'pause', KeyG: 'escort', KeyT: 'desk', KeyL: 'land', KeyV: 'seat', KeyX: 'flares' }
+const PRESSED = { KeyF: 'use', Enter: 'use', KeyC: 'camera', KeyR: 'reset', KeyP: 'pause', Escape: 'pause', KeyG: 'escort', KeyT: 'desk', KeyL: 'land', KeyV: 'seat', KeyX: 'flares', KeyJ: 'plane' }
 const TOUCH = { up: 'space', down: 'shift', run: 'shift', jump: 'space', handbrake: 'space', boost: 'shift' }
 const inDesk = event => event.target?.closest?.('[data-game-input-block]')
 

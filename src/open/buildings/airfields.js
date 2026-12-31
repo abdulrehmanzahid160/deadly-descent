@@ -1,6 +1,7 @@
 // Slabs, paint and edge lights of both airfields. The buildings and aircraft on them live in src/open/airports.
 import { AIRPORT, HOME_AIRFIELD } from '../core/mapData.js'
 import { P, paint } from './kit.js'
+import { stateHangar } from '../airports/state-hangar.js'
 import { drawArea, runway, taxiLine, edgeLights, helipad, line } from './slabs.js'
 
 export function buildAirfields(plan, w) {
@@ -11,9 +12,9 @@ export function buildAirfields(plan, w) {
   // ---- Valley International ----
   const y = area('runway').y, r = AIRPORT.runway
   const main = plan.zone('airport-runway', { x: r.x, z: 1500, near: 900, far: 4000, shadow: false })
-  draw(main, ['runway', 'taxiway', 'taxi-west', 'taxi-east'])
+  draw(main, ['runway', 'taxiway', 'taxi-west', 'taxi-east', 'taxi-stand'])
   const apron = plan.zone('airport-apron', { x: 540, z: 1370, near: 700, far: 4000, shadow: false })
-  w.at(apron, 0, 0, 0, 0, () => ['apron', 'airport-gate', 'taxi-mid'].forEach((id, i, all) => drawArea(w, area(id), [...all.slice(0, i), 'taxiway'].map(area))))
+  w.at(apron, 0, 0, 0, 0, () => ['apron', 'airport-gate', 'taxi-mid', 'stand-taxiway'].forEach((id, i, all) => drawArea(w, area(id), [...all.slice(0, i), 'taxiway'].map(area))))
   w.at(main, 0, 0, 0, 0, () => {
     runway(w, { x: r.x, z: r.z, length: r.length, width: r.width, y })
     taxiLine(w, [[240, 1496], [240, 1452], [960, 1452], [960, 1496]], y, 20)
@@ -38,10 +39,11 @@ export function buildAirfields(plan, w) {
   // ---- Home airfield ----
   const hy = area('home-runway').y, hr = HOME_AIRFIELD.runway, slot = HOME_AIRFIELD.planeSlot, hangar = HOME_AIRFIELD.hangar
   const strip = plan.zone('home-strip', { x: hr.x, z: 850, near: 800, far: 4000, shadow: false })
-  draw(strip, ['home-runway', 'home-apron', 'home-taxiway', 'home-tower-apron'])
+  draw(strip, ['home-runway', 'home-apron', 'home-taxiway', 'home-tower-apron', 'home-hall', 'home-hall-taxiway', 'home-stand-taxiway'])
+  const { hall } = HOME_AIRFIELD; w.at(plan.zone('home-hall', { x: hall.x, z: hall.z, near: 380, far: 5000 }), hall.x, hy, hall.z, Math.PI, () => stateHangar(w, hall))
   w.at(strip, 0, 0, 0, 0, () => {
     runway(w, { x: hr.x, z: hr.z, length: hr.length, width: hr.width, y: hy, lights: 46, bars: 3 })
-    taxiLine(w, [[-790, 868], [-790, 802], [slot.x, 796], [slot.x, slot.z]], hy, 10); taxiLine(w, [[-790, 812], [-790, 796], [-752, hangar.z], [-731, hangar.z]], hy, 9)
+    taxiLine(w, [[-790, 868], [-790, 802], [slot.x, 796], [slot.x, slot.z]], hy, 10); taxiLine(w, [[hall.x, 868], [hall.x, hall.z + hall.deep]], hy, 10); taxiLine(w, [[-822, 868], [-822, 788]], hy, 10); taxiLine(w, [[-790, 812], [-790, 796], [-752, hangar.z], [-731, hangar.z]], hy, 9)
     line(w, slot.x - 3.5, slot.z, slot.x + 3.5, slot.z, .28, hy + .013, paint(0xe5b526))
     const blue = []; for (const s of [-1, 1]) for (const z of [820, 832, 844, 855]) blue.push([-790 + s * 8.6, z]); every(-846, -734, 16, x => { if (Math.abs(x + 790) > 12) blue.push([x, 814.6]) }); edgeLights(w, blue, hy)
   })

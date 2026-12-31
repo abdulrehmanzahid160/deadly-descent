@@ -184,7 +184,7 @@ export function buildCapital(plan, w) {
   })
   for (const hall of CAPITAL.halls) w.at(plan.zone(`capital-hall-${hall.x}`, { x: hall.x, z: hall.z, near: 380, far: 6000 }), hall.x, area('capital-halls').y, hall.z, SOUTH, () => stateHangar(w, hall))
   for (const x of [-113, -68.5, -13.5, 34]) place(x, -1641, SOUTH, () => mast(w, { h: 12, pool: 15 }), .06)
-  for (const x of [-105, 40, 76]) w.at(strip, x, area('capital-halls').y, x < 0 ? -1621.5 : -1662, 0, () => flagpole(plan, w, 9))
+  for (const x of [-117, 40, 76]) w.at(strip, x, area('capital-halls').y, x < 0 ? -1621.5 : -1662, 0, () => flagpole(plan, w, 9))
   { const { x, z, drop } = TOWERS[2]; place(x, z, WEST, () => tower(w, drop), .02) }
   for (const x of [-484, -380]) place(x, -1667, SOUTH, () => mast(w, { h: 10, pool: 16 }), .06)
 

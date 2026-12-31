@@ -54,7 +54,8 @@ export function ServiceActions({ onDesk, open }) {
   const canRide = hasService && mode === 'car' && typeof game.getPlaces === 'function' && typeof game.autoDrive === 'function'
   const canOpen = canRide || canLand || (hasDesk && typeof game.setDesk === 'function' && (mode === 'car' || mode === 'foot'))
   const canEscort = escort && typeof game.setEscort === 'function'
-  if (!canEscort && !canOpen && !auto && !canLand && !landing) return null
+  const call = useHud(hud => hud.call ?? null)
+  if (!canEscort && !canOpen && !auto && !canLand && !landing && !call) return null
   const count = kind === 'heli' ? '2 helicopters' : kind === 'plane' ? '4 jets'
     : suvs != null && police != null ? `${suvs} ${suvs === 1 ? 'SUV' : 'SUVs'}, ${police} police` : fallback
   const button = touch ? 'dd-touch' : 'dd-link'
@@ -71,6 +72,7 @@ export function ServiceActions({ onDesk, open }) {
           <span>{escorted ? 'Dismiss escort' : 'Escort'} {cap('G')}</span>
           {count && <small>{count}</small>}
         </button>}
+        {call && !auto && typeof game.callPlane === 'function' && <button type="button" className={button} aria-keyshortcuts="J" onClick={() => game.callPlane()}>Call my plane {cap('J')}</button>}
         {front !== null && typeof game.setSeat === 'function' && <button type="button" className={button} aria-keyshortcuts="V" onClick={() => game.setSeat(!front)}>
           {front ? 'Sit in the back' : 'Take the wheel'} {cap('V')}
         </button>}
@@ -139,6 +141,7 @@ function DeskMenu({ onClose, keysRef }) {
           <h2 id="dd-desk-title" className="dd-display">{flying ? 'Land where?' : driving ? 'Take me there' : 'Your security'}</h2>
           <button type="button" className="dd-link" onClick={onClose}>Close</button>
         </header>
+        {!flying && typeof game.callPlane === 'function' && <button type="button" className="dd-link" onClick={() => { game.callPlane(); onClose() }}>Call my plane to the nearest airport {<kbd aria-hidden="true">J</kbd>}</button>}
         {places.length > 0 && <ul aria-label="Destinations">
           {places.map(({ id, name, distance, target }) => <li key={id}>
             <button type="button" className="dd-place" onClick={() => { if (flying) game.setAutoland(true, target); else game.autoDrive(target); onClose() }}>

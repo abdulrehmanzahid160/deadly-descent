@@ -26,6 +26,7 @@ import { createAutoland, PADS } from './aircraft/autoland.js'
 import { createCombat, REWARD } from './aircraft/combat.js'
 import { createWeather, WEATHER } from './weather.js'
 import { createParachute, JUMP_FROM } from './parachute.js'
+import { createShuttle } from './aircraft/shuttle.js'
 import { createReception } from './aircraft/reception.js'
 import { createJet } from './aircraft/jets.js'
 import { createWingmen } from './aircraft/wingmen.js'
@@ -87,7 +88,7 @@ export async function createOpenWorld(canvas, callbacks) {
   report(.4, 'Rolling out the cars'); await breathe()
   let done = 0
   const step = (promise, label) => promise.then(value => { report(.4 + .5 * ++done / 13, label); return value })
-  const [carGroups, policeModel, trafficModels, people, helicopters, planes, jets, cityGroups, stateGroups, fleet] = await Promise.all([
+  const [carGroups, policeModel, trafficModels, people, helicopters, planes, jets, cityGroups, stateGroups, fleet, ownPlane] = await Promise.all([
     Promise.all(CAR_MODELS.map(item => step(loadCarModel(item.id), item.name))),
     step(loadPoliceModel(), 'Briefing the police'), step(loadTrafficModels(), 'Filling the roads'), step(loadPeople(), 'Waking the town'),
     step(Promise.all([createHelicopter({ map, colliders, emit }), createHelicopter({ map, colliders, emit })]), 'Fuelling the helicopters'),
@@ -96,6 +97,7 @@ export async function createOpenWorld(canvas, callbacks) {
     step(Promise.all(CITY_CARS.map(([id]) => loadCarModel(id))), 'Stocking the city garages'),
     step(Promise.all(OFFICIAL.map(([id]) => loadCarModel(id))), 'Polishing the state cars'),
     step(Promise.all(FLEET.map(({ type }) => type === 'heli' ? createHelicopter({ map, colliders, emit }) : type === 'plane' ? createPlane({ map, colliders, emit }) : createJet(type, { map, colliders, emit }))), 'Opening the state hangars'),
+    createJet('airliner', { map, colliders, emit }),
   ])
   report(.93, 'Opening the garage'); await breathe()
 
@@ -122,6 +124,7 @@ export async function createOpenWorld(canvas, callbacks) {
   addAircraft('plane-airport', 'Airport plane', planes[1], AIRPORT.planeSlot)
   AIRCRAFT.forEach(([id, name], i) => addAircraft(id, name, jets[i], HOME_AIRFIELD.jetSlots[id] || AIRPORT.airlinerSlot, id === 'turboprop' ? 'plane' : 'jet'))
   FLEET.forEach((item, i) => addAircraft(item.id, item.name, fleet[i], item, item.type === 'heli' ? 'heli' : item.type === 'plane' || item.type === 'turboprop' ? 'plane' : 'jet'))
+  addAircraft(STATE_ONE.ids[1], 'State Two', ownPlane, { ...HOME_AIRFIELD.hall, heading: Math.PI }, 'jet')
   const pose = vehicle => vehicle.kind === 'car' ? vehicle.body.applyTo(vehicle.model) : vehicle.body.applyToModel()
   function park(vehicle) { if (vehicle.official) vehicle.body.siren = false; vehicle.body.place(vehicle.slot.x, vehicle.slot.z, vehicle.slot.heading); vehicle.body.repair(); vehicle.awake = 1.5; vehicle.wrecked = 0; pose(vehicle) }
 
@@ -150,7 +153,7 @@ export async function createOpenWorld(canvas, callbacks) {
     scene, renderer, camera, map, colliders, people, walker, rig, audio, saved: saved.country, makeJet: () => createJet('fighter', { map, colliders, emit: () => {} }),
     doors: buildings.doors,
     host: {
-      stateOne: boarding, stateOneAt, landStateOne, chased: () => police.state.status !== 'clear', pilot() { enter(vehicles.find(vehicle => vehicle.id === STATE_ONE.id)) },
+      stateOne: boarding, stateOneAt: () => stateOneAt(), landStateOne, aboard(jet) { boarded = jet }, chased: () => police.state.status !== 'clear', pilot() { enter(boarded || statePlanes[0]) },
       threat: () => state.threat, at: () => current ? current.body : walker, guide(point) { state.waypoint = point ? { x: point.x, z: point.z } : null }, readyPlane,
       setHours(hours) { state.hours = hours }, act(name) { if (name) avatar.play(name); else avatar.stop() }, pixels: () => { renderer.getDrawingBufferSize(pixels); return pixels.y / (2 * Math.tan(camera.fov * Math.PI / 360)) },
       avatar: avatar.object, hour: HOUR, guards: () => desk.bodyguards, night: () => scenery.night, hours: () => state.hours, toast: text => toast(text), event: data => callbacks.onEvent?.(data), save, refresh: () => sendHud(), earn,
@@ -202,26 +205,46 @@ export async function createOpenWorld(canvas, callbacks) {
   const player = { mode: 'foot', body: null, x: 0, y: 0, z: 0, vx: 0, vz: 0, speed: 0, parked: [] }
   const playerView = { mode: 'foot', x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, vx: 0, vz: 0, speed: 0, boost: false, model: null, seat: null, hint: null, length: 0 }
 
-  /** The foot of the stairs of State One while it stands somewhere with nobody at the controls, or null. */
+  let boarded = null
+  /** The foot of the stairs of one of the president's planes while it stands somewhere with nobody at the controls, or null. */
   function boarding() {
-    const jet = vehicles.find(vehicle => vehicle.id === STATE_ONE.id); if (!jet || jet === current || jet.wrecked || jet.away > 0 || !jet.body.onGround || Math.hypot(jet.body.vx, jet.body.vz) > .5) return null
-    const p = local(jet.body, jet.door.x, jet.door.z); return { ...p, y: map.heightAt(p.x, p.z), heading: jet.body.heading - Math.PI / 2 }
+    let best = null, d = 1e9
+    for (const jet of statePlanes) {
+      if (jet === current || jet.wrecked || jet.away > 0 || shuttle.has(jet) || !jet.body.onGround || Math.hypot(jet.body.vx, jet.body.vz) > .5) continue
+      const p = local(jet.body, jet.door.x, jet.door.z), k = Math.hypot(p.x - walker.x, p.z - walker.z); if (k < d) { d = k; best = { ...p, y: map.heightAt(p.x, p.z), heading: jet.body.heading - Math.PI / 2, name: jet.name, jet } }
+    }
+    return best
   }
-  function stateOneAt() { const { body } = vehicles.find(vehicle => vehicle.id === STATE_ONE.id); return STATE_ONE.stops.find(stop => Math.hypot(stop.x - body.x, stop.z - body.z) < 60)?.id || null }
-  /** Puts State One down at a stop, with a state limousine at its stairs. */
+  function stateOneAt(jet = boarded || statePlanes[0]) { const { body } = jet; return STATE_ONE.stops.find(stop => [stop, stop.own].some(p => p && Math.hypot(p.x - body.x, p.z - body.z) < 40))?.id || null }
+  /** Puts the plane the player is in down at a stop, with a state limousine at its stairs. */
   function landStateOne(stop) {
-    const jet = vehicles.find(vehicle => vehicle.id === STATE_ONE.id), { body } = jet
-    for (const other of vehicles) if (other !== jet && Math.hypot(other.body.x - stop.x, other.body.z - stop.z) < 15) park(other)
-    body.place(stop.x, stop.z, stop.heading); body.repair(); jet.awake = 1.5; jet.wrecked = 0; pose(jet)
-    const car = vehicles.filter(vehicle => vehicle.item?.id === 'limo' && !vehicle.wrecked).sort((a, b) => Math.hypot(b.body.x - stop.x, b.body.z - stop.z) - Math.hypot(a.body.x - stop.x, a.body.z - stop.z))[0]
-    if (car) for (const [x, z] of [[-6, -3], [-6, 3], [-8, -6], [-9, 0], [-7, -10]]) { const p = local(body, jet.door.x + x, jet.door.z + z), probe = { x: p.x, y: map.heightAt(p.x, p.z) + .05, z: p.z, heading: body.heading, hl: car.body.hl + .3, hw: car.body.hw + .3, height: 1.5 }; if (!colliders.bodyContact(probe) && !vehicles.some(({ body: b }) => b !== car.body && b !== body && Math.hypot(b.x - p.x, b.z - p.z) < b.hl + car.body.hl)) { car.body.place(p.x, p.z, body.heading); car.body.repair(); car.awake = 1.5; car.wrecked = 0; pose(car); break } }
-    return boarding()
+    const jet = boarded || statePlanes[0], { body } = jet, stand = standOf(jet, stop)
+    clearStand(stand, jet)
+    body.place(stand.x, stand.z, Math.PI); body.repair(); jet.awake = 1.5; jet.wrecked = 0; pose(jet)
+    const car = vehicles.filter(vehicle => vehicle.item?.id === 'limo' && !vehicle.wrecked).sort((a, b) => Math.hypot(b.body.x - stand.x, b.body.z - stand.z) - Math.hypot(a.body.x - stand.x, a.body.z - stand.z))[0]
+    if (car) for (const [x, z] of [[-6, -3], [-6, 3], [-8, -6], [-9, 0], [-7, -10], [2, -14]]) { const p = local(body, jet.door.x + x, jet.door.z + z), probe = { x: p.x, y: map.heightAt(p.x, p.z) + .05, z: p.z, heading: body.heading, hl: car.body.hl + .3, hw: car.body.hw + .3, height: 1.5 }; if (!colliders.bodyContact(probe) && !vehicles.some(({ body: b }) => b !== car.body && b !== body && Math.hypot(b.x - p.x, b.z - p.z) < b.hl + car.body.hl)) { car.body.place(p.x, p.z, body.heading); car.body.repair(); car.awake = 1.5; car.wrecked = 0; pose(car); break } }
+    const p = local(body, jet.door.x, jet.door.z); return { ...p, y: map.heightAt(p.x, p.z), heading: body.heading - Math.PI / 2 }
   }
   /** The state jet is flown to a control tower while the player is on the way there. It stays where it is when the player is close enough to see it. */
   function readyPlane(spot) {
     const jet = ['bizjet', 'turboprop', 'plane-home'].map(id => vehicles.find(vehicle => vehicle.id === id)).find(vehicle => vehicle && vehicle !== current && !vehicle.wrecked && Math.hypot(vehicle.body.x - player.x, vehicle.body.z - player.z) > 60)
     if (!jet || Math.hypot(spot.x - player.x, spot.z - player.z) < 20 || vehicles.some(({ body }) => body !== jet.body && Math.hypot(body.x - spot.x, body.z - spot.z) < 14)) return false
     jet.body.place(spot.x, spot.z, spot.heading); jet.body.repair(); jet.awake = 1.5; jet.wrecked = 0; pose(jet); return true
+  }
+  const shuttle = createShuttle({ map, pose, play: (name, options) => audio.play(name, options) }), statePlanes = STATE_ONE.ids.map(id => vehicles.find(vehicle => vehicle.id === id))
+  const standOf = (jet, stop) => stop.own?.id === jet.id ? stop.own : stop, distanceTo = p => Math.hypot(p.x - player.x, p.z - player.z)
+  const nearestStop = () => [...STATE_ONE.stops].sort((a, b) => Math.min(distanceTo(a), a.own ? distanceTo(a.own) : 1e9) - Math.min(distanceTo(b), b.own ? distanceTo(b.own) : 1e9))[0]
+  const clearStand = (stand, jet) => { for (const other of vehicles) if (other !== jet && other !== current && Math.hypot(other.body.x - stand.x, other.body.z - stand.z) < 15) { shuttle.cancel(other); park(other) } }
+  /** One of the president's planes comes to the airfield that is nearest to the player. */
+  function callPlane() {
+    if (state.phase !== 'playing' || state.busy || government.state.where) return false
+    const stop = nearestStop(), coming = statePlanes.find(jet => shuttle.has(jet)); if (coming) { toast(`${coming.name} is already on its way`); return false }
+    const here = statePlanes.find(jet => jet !== current && !jet.wrecked && jet.body.onGround && stateOneAt(jet) === stop.id)
+    if (here) { state.waypoint = { x: here.body.x, z: here.body.z }; toast(`${here.name} is waiting at ${stop.name}`); return true }
+    const jet = statePlanes.filter(item => item !== current).sort((a, b) => distanceTo(b.body) - distanceTo(a.body))[0], stand = standOf(jet, stop); if (!jet) return false
+    if (current && Math.hypot(current.body.x - stand.x, current.body.z - stand.z) < 24) { toast('Move out of the way of the plane first'); return false }
+    clearStand(stand, jet); jet.away = 0; jet.wrecked = 0; state.waypoint = { x: stand.x, z: stand.z }
+    shuttle.send(jet, stop.runway, stand, () => { if (distanceTo(jet.body) < 2500) toast(`${jet.name} is ready. Go to the stairs to board`) }); toast(`${jet.name} is coming to ${stop.name}`); return true
   }
   function toast(text, extra) { callbacks.onEvent?.({ type: 'toast', text, ...extra }) }
   function earn(amount) { if (amount > 0) audio.play('cash'); state.cash = Math.max(0, state.cash + amount); save() }
@@ -418,6 +441,7 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   function toHome() {
     for (const vehicle of vehicles) vehicle.away = 0
+    shuttle.clear()
     chute.reset(); combat.end(); government.reset(); reception.reset(); backing = null; stopping = false; escort.reset(); wingmen.reset(); autopilot.stop('home'); autoland.stop(); escort.setRoute(null)
     current = null; action = null; state.mode = 'foot'; state.combo = 0; avatar.stop()
     police.reset(); crowd.reset(); vehicles.forEach(park)
@@ -453,6 +477,7 @@ export async function createOpenWorld(canvas, callbacks) {
       else if (name === 'camera') { rig.cycle(state.mode); fitCamera() }
       else if (name === 'escort') setEscort(!escorted())
       else if (name === 'land') { if (autoland.state.on) { setAutoland(false); toast('You have the controls') } else if (current && current.kind !== 'car' && !current.body.onGround) callbacks.onEvent?.({ type: 'desk' }) }
+      else if (name === 'plane') callPlane()
       else if (name === 'flares') airBattle('flares')
       else if (name === 'seat') setSeat(!front)
       else if (name === 'desk') callbacks.onEvent?.({ type: 'desk' })
@@ -496,6 +521,7 @@ export async function createOpenWorld(canvas, callbacks) {
     for (const vehicle of vehicles) {
       const { body } = vehicle, driven = vehicle === current
       if (vehicle.away > 0) { flyHome(vehicle, dt); continue }
+      if (shuttle.has(vehicle)) { shuttle.step(vehicle, dt); continue }
       const sent = driven ? null : reception.drive(vehicle)
       if (!driven && !sent && (vehicle.awake || 0) <= 0 && Math.hypot(body.vx, body.vz) < .05) continue
       vehicle.awake = driven ? 2 : (vehicle.awake || 0) - dt
@@ -636,6 +662,7 @@ export async function createOpenWorld(canvas, callbacks) {
     callbacks.onHud?.({
       threat: state.threat, weather: state.weather, battle: { on: combat.hud(), can: !!fighting() && !combat.busy && !autoland.state.on }, government: government.hud(), mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
       camera: names[rig.modes[state.mode] % names.length], fps: state.fps, quality: state.quality, prompt, wanted: { level, status, evade, busted },
+      call: !government.state.where && (!current || current.kind === 'car') && distanceTo(nearestStop()) < 900 ? nearestStop().name : null,
       escort: { can: !!current || escort.state.on, on: escorted(), kind: current?.kind || 'car', front: riding() ? front : null }, desk: { ...desk }, auto: { on: autopilot.state.on, name: autopilot.state.name, left: autopilot.state.left },
       landing: { ...autoland.state, can: !!current && current.kind !== 'car' && !body.onGround && !body.crashed },
       car: current?.kind === 'car' ? { name: current.name, speed, limit, over: limit !== null && speed > limit + 3, gear: body.gear, rpm: body.rpm, boost: body.boost, health: body.health, handbrake: !!input.held.space } : null,
@@ -675,7 +702,7 @@ export async function createOpenWorld(canvas, callbacks) {
 
   const game = {
     cars: vehicles.filter(vehicle => vehicle.kind === 'car' && !vehicle.city).map(({ id, name, item, color, type }) => ({ id, name, tagline: item.tagline, finishes: item.finishes, color, stats: STATS[type] })),
-    start, pause, resume, setQuality, airBattle,
+    start, pause, resume, setQuality, airBattle, callPlane,
     setWeather(name) { if (name in WEATHER) { state.weather = name; weather.set(name); save(); sendHud() } },
     setThreat(threat) { if (threat in THREAT) { state.threat = threat; save(); sendHud() } },
     setMuted(muted) { state.muted = muted; audio.setMuted(muted) }, setVolume(volume) { audio.setVolume(volume) },
@@ -703,6 +730,6 @@ export async function createOpenWorld(canvas, callbacks) {
     },
   }
   if (import.meta.env?.DEV) window.__open = game
-  if (import.meta.env?.DEV) game.debug = { doors: buildings.doors, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  if (import.meta.env?.DEV) game.debug = { doors: buildings.doors, shuttle, statePlanes, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
   return game
 }

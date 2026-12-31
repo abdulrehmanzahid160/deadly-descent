@@ -60,7 +60,7 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
   }
   const sun = scene.getObjectByName('sun or moon'), hidden = [], roomShot = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 50 }, towerShot = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 60, yaw: Math.PI / 2, pitch: .16 }
   const windowCamera = new THREE.PerspectiveCamera(52, 1024 / 434, .5, 14000)
-  let way = null, move = null, goal = null, howl = 0, wail = 0, alarm = 0, drawn = 0, sides = 0, siren = 0, saveIn = 20, code = '', worldShown = true, time = 0
+  let planeName = 'State One', way = null, move = null, goal = null, howl = 0, wail = 0, alarm = 0, drawn = 0, sides = 0, siren = 0, saveIn = 20, code = '', worldShown = true, time = 0
   sentries.show(true)
 
   function tell(kind, detail) {
@@ -133,7 +133,7 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     if (move || state.panel || strike.busy() || events.state.watching) return null
     if (!state.where) {
       const tower = TOWERS.find(({ door }) => Math.hypot(walker.x - door.x, walker.z - door.z) < 3.4); if (tower && Math.abs(walker.y - map.heightAt(walker.x, walker.z)) < 2) return { id: 'tower', tower, text: 'Go up the control tower' }
-      const jet = host.stateOne(); if (jet && Math.hypot(walker.x - jet.x, walker.z - jet.z) < 3.6) return { id: 'board', jet, text: 'Board State One' }
+      const jet = host.stateOne(); if (jet && Math.hypot(walker.x - jet.x, walker.z - jet.z) < 3.6) return { id: 'board', jet, text: `Board ${jet.name}` }
       const house = nearDoor(); if (house) return { id: 'home', house, text: 'Go inside' }
       const { door } = CAPITAL; return Math.hypot(walker.x - door.x, walker.z - door.z) < DOOR && Math.abs(walker.y - map.pads.capital.y - 1.4) < 1.5 ? { id: 'enter', text: 'Enter the government house' } : null
     }
@@ -149,7 +149,7 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     const at = spot(); if (!at) return !!state.where
     if (at.id === 'board' || at.id === 'home') {
       if (defence.active() && defence.state.field) host.toast('Not now, the country is under attack'); else if (host.chased()) host.toast('Lose the police first')
-      else if (at.id === 'board') go('cabin', false, null, at.jet); else go(HOMES[doors.indexOf(at.house) % HOMES.length], false, null, at.house)
+      else if (at.id === 'board') { host.aboard(at.jet.jet); planeName = at.jet.name; go('cabin', false, null, at.jet) } else go(HOMES[doors.indexOf(at.house) % HOMES.length], false, null, at.house)
     } else if (at.id === 'captain') { state.panel = 'cabin'; audio.play('click'); host.refresh(); host.event({ type: 'panel' }) } else if (at.id === 'land') { state.trip.t = Math.max(state.trip.t, TRIP.down - .01) } else if (at.id === 'cockpit') go(null, false, () => host.pilot())
     else if (at.id === 'tower') climb(at.tower); else if (at.id === 'enter') go('office'); else if (at.id === 'exit') go(null); else if (at.id === 'down') go('bunker', true); else if (at.id === 'up') go('office', true)
     else { state.panel = at.id === 'command' ? 'command' : 'desk'; audio.play('click'); if (state.panel === 'command') strike.clear(); host.refresh(); host.event({ type: 'panel' }) }
@@ -260,11 +260,11 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     return {
       where: state.where, panel: state.panel, cover: state.cover, phase: strike.state.phase, real: strike.state.real, left: strike.state.phase === 'countdown' ? Math.max(0, COUNTDOWN - Math.floor(strike.state.t)) : 0, target: strike.state.target?.name || '', result: strike.state.result, code: state.panel === 'command' ? code : '',
       treasury, mood, goal: country.moodGoal(), tension, missiles, income, spending, taxes: { ...taxes }, budgets: { ...budgets }, alert, decision, news: [...news], protest: country.protest,
-      surprise: surprise.hud(), raid: { ...defence.hud(), goal: goal && !state.tower ? { name: goal.name, far: Math.round(Math.hypot(host.at().x - goal.door.x, host.at().z - goal.door.z)) } : null }, interceptors: country.state.interceptors, watching: events.state.watching ? events.state.id : null, caption: events.caption || captain(), stateOne: state.where === 'cabin' ? { at: host.stateOneAt(), flying: !!state.trip } : null,
+      surprise: surprise.hud(), raid: { ...defence.hud(), goal: goal && !state.tower ? { name: goal.name, far: Math.round(Math.hypot(host.at().x - goal.door.x, host.at().z - goal.door.z)) } : null }, interceptors: country.state.interceptors, watching: events.state.watching ? events.state.id : null, caption: events.caption || captain(), stateOne: state.where === 'cabin' ? { name: planeName, at: host.stateOneAt(), flying: !!state.trip } : null,
     }
   }
   return {
-    get title() { return state.where ? ROOMS[state.where].title || null : null }, state, country, guards, strike, rooms, crowd, events, defence, surprise, sparks, towers: TOWERS, actions, hud, update, shot, spot, use, go, lightRoom, code: () => code,
+    get title() { return state.where === 'cabin' ? planeName : state.where ? ROOMS[state.where].title || null : null }, state, country, guards, strike, rooms, crowd, events, defence, surprise, sparks, towers: TOWERS, actions, hud, update, shot, spot, use, go, lightRoom, code: () => code,
     get frozen() { return !!move || !!state.panel || strike.busy() || events.state.watching }, get indoors() { return !!state.where && !worldShown }, get focus() { if (!strike.outside) return null; const s = CAPITAL.silos[strike.state.silo]; return { x: s.x, y: map.pads.silo.y, z: s.z } },
     reset() { events.reset(); defence.stop(); surprise.stop(); if (goal) host.guide(null); goal = null; state.tower = null; state.trip = null; way = null; if (state.where) { staff[state.where]?.show(false); showWorld(true); state.where = null; rooms.show(null); walker.inside = rig.inside = null } move = null; state.panel = null; state.cover = false; guards.dismiss() },
     destroy() { guards.destroy(); events.destroy(); sparks.destroy(); sentries.destroy(); crowd.destroy(); for (const posts of Object.values(staff)) posts.destroy(); strike.destroy(); rooms.destroy(); screens.destroy(); view.dispose() },

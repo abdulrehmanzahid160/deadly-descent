@@ -182,7 +182,7 @@ export default function Command({ keysRef }) {
   })
   if (watching) return <div className="dd-watch"><button type="button" className="dd-link" onClick={() => game.government.skip()}>Skip <kbd aria-hidden="true">F</kbd></button></div>
   return <section ref={root} className="dd-command" role="dialog" aria-modal="true" aria-labelledby="dd-command-title" tabIndex={-1} data-game-input-block>
-    <header><h2 id="dd-command-title" className="dd-display">{cabin ? 'State One' : tower ? 'Control tower' : bunker ? 'War room' : COUNTRY}</h2>{!locked && <button type="button" className="dd-link" onClick={() => game.government.close()}>{tower ? 'Go down' : cabin ? 'Back' : 'Leave'}</button>}</header>
+    <header><h2 id="dd-command-title" className="dd-display">{cabin ? gov.stateOne?.name || 'State One' : tower ? 'Control tower' : bunker ? 'War room' : COUNTRY}</h2>{!locked && <button type="button" className="dd-link" onClick={() => game.government.close()}>{tower ? 'Go down' : cabin ? 'Back' : 'Leave'}</button>}</header>
     {names.length > 1 && <div className="dd-tabs" role="tablist">{names.map(name => <button key={name} type="button" role="tab" aria-selected={shown === name} aria-disabled={locked || raided} onClick={() => { if (locked || raided) return; if (gov.phase !== 'idle') game.government.clear(); setPage(name) }}>{PAGES[name][0]}{name === 'decisions' && gov.decision && <i aria-label="waiting" />}</button>)}</div>}
     <div className="dd-command-page"><Page gov={gov} bunker={bunker} /></div>
   </section>

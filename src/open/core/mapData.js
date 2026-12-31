@@ -33,6 +33,9 @@ export const AREAS = [
   { id: 'home-apron', pad: 'strip', x: -790, z: 786, hx: 60, hz: 28, surface: 'concrete' },
   { id: 'home-taxiway', pad: 'strip', x: -790, z: 836.5, hx: 8, hz: 23, surface: 'asphalt' },
   { id: 'home-runway', pad: 'strip', x: -730, z: 872, hx: 345, hz: 13, surface: 'asphalt' },
+  { id: 'home-hall', pad: 'strip', x: -883, z: 797, hx: 32.9, hz: 36, surface: 'concrete' },
+  { id: 'home-hall-taxiway', pad: 'strip', x: -890, z: 846, hx: 10, hz: 13, surface: 'asphalt' },
+  { id: 'home-stand-taxiway', pad: 'strip', x: -822, z: 836.5, hx: 9, hz: 22.4, surface: 'asphalt' },
   { id: 'home-apron-east', pad: 'strip', x: -622, z: 806, hx: 62, hz: 32, surface: 'concrete' },
   { id: 'home-taxiway-east', pad: 'strip', x: -622, z: 848.5, hx: 10, hz: 11, surface: 'asphalt' },
   { id: 'home-tower-apron', pad: 'strip', x: -744, z: 846, hx: 17, hz: 13.2, surface: 'concrete' },
@@ -45,6 +48,8 @@ export const AREAS = [
   { id: 'taxi-mid', pad: 'airport', x: 560, z: 1426, hx: 10, hz: 18, surface: 'asphalt' },
   { id: 'taxi-east', pad: 'airport', x: 960, z: 1479, hx: 10, hz: 20, surface: 'asphalt' },
   { id: 'apron', pad: 'airport', x: 540, z: 1370, hx: 210, hz: 40, surface: 'concrete' },
+  { id: 'stand-taxiway', pad: 'airport', x: 395, z: 1426.5, hx: 11, hz: 16.6, surface: 'asphalt' },
+  { id: 'taxi-stand', pad: 'airport', x: 395, z: 1479.5, hx: 11, hz: 18.6, surface: 'asphalt' },
   { id: 'airport-gate', pad: 'airport', x: 500, z: 1310, hx: 28, hz: 21, surface: 'asphalt' },
   { id: 'capital-runway', pad: 'capital', x: -260, z: -1606, hx: 345, hz: 13, surface: 'asphalt' },
   { id: 'capital-taxiway', pad: 'capital', x: -432, z: -1628, hx: 9, hz: 9, surface: 'asphalt' },
@@ -79,6 +84,7 @@ export const HOME_AIRFIELD = {
   name: 'Home Airfield',
   runway: { x: -730, z: 872, length: 690, width: 26, heading: Math.PI / 2 },
   hangar: { x: -712, z: 784, hx: 17, hz: 15, opensToward: -Math.PI / 2 },
+  hall: { name: 'State Two', x: -890, z: 782, half: 20, deep: 18, high: 12.6, bays: [0] }, // The president's own plane, west of the apron.
   planeSlot: { x: -775, z: 784, heading: Math.PI },
   // The collection on the east apron, facing the runway.
   jetSlots: { turboprop: { x: -664, z: 800, heading: Math.PI }, bizjet: { x: -637, z: 802, heading: Math.PI }, fighter: { x: -608, z: 800, heading: Math.PI }, fighter2: { x: -588, z: 800, heading: Math.PI } },
@@ -129,13 +135,14 @@ export const CAPITAL = {
   silos: [[-764, -1734], [-740, -1734], [-764, -1712], [-740, -1712]].map(([x, z]) => ({ x, z, r: 3.4 })),
 }
 
-/** State One: which of the state's aircraft it is, and where it stands after the captain has flown the president somewhere. */
+/** The president's two planes, State One in the capital and State Two in the hall at home, and the stands where the captain takes them.
+ *  own: the plane that lives at that airfield, and its hall. */
 export const STATE_ONE = {
-  id: 'state-airliner-0', name: 'State One',
+  ids: ['state-airliner-0', 'home-airliner'],
   stops: [
-    { id: 'capital', name: CAPITAL.name, x: -90, z: -1662, heading: Math.PI },
-    { id: 'home', name: HOME_AIRFIELD.name, x: -822, z: 788, heading: Math.PI },
-    { id: 'airport', name: AIRPORT.name, x: 395, z: 1384, heading: Math.PI },
+    { id: 'capital', name: CAPITAL.name, x: -432, z: -1653, runway: CAPITAL.runway, own: { id: 'state-airliner-0', x: -90, z: -1662 } },
+    { id: 'home', name: HOME_AIRFIELD.name, x: -822, z: 788, runway: HOME_AIRFIELD.runway, own: { id: 'home-airliner', x: HOME_AIRFIELD.hall.x, z: HOME_AIRFIELD.hall.z } },
+    { id: 'airport', name: AIRPORT.name, x: 395, z: 1384, runway: AIRPORT.runway },
   ],
 }
 
