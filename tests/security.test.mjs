@@ -3,13 +3,16 @@ import assert from 'node:assert/strict'
 import { Group, PerspectiveCamera, Scene } from 'three'
 import { createWorldMap } from '../src/open/core/worldMap.js'
 import { createColliders } from '../src/open/core/colliders.js'
-import { AIRPORT, CAPITAL, CITY_GARAGES, HOME_AIRFIELD, HOUSE, STATE_GARAGE, STATE_ONE, TOWERS } from '../src/open/core/mapData.js'
+import { AIRPORT, BATTERIES, CAPITAL, CITY_GARAGES, HOME_AIRFIELD, HOUSE, STATE_GARAGE, STATE_ONE, TOWERS } from '../src/open/core/mapData.js'
 import { planBuildings } from '../src/open/buildings/layout.js'
+import { LAUNCHER_MUZZLE } from '../src/open/buildings/battery.js'
+import { GUN_MUZZLE } from '../src/open/buildings/security.js'
 import { extendGround } from '../src/open/buildings/ground.js'
 import { planAirports } from '../src/open/airports/plan.js'
 import { buildHomeAirfield } from '../src/open/airports/home-airfield.js'
 import { createGuards } from '../src/open/traffic/guards.js'
-import { SITES } from '../src/open/government/security-sites.js'
+import { createSkyFight } from '../src/open/government/events.js'
+import { gunsOf, launchPoints, SITES } from '../src/open/government/security-sites.js'
 import { createSecurity, planPosts, walk } from '../src/open/government/security.js'
 
 /** The whole world, and which solids belong to the security. */
@@ -62,6 +65,59 @@ test('geometry is finite and small', () => {
   assert.ok(total > 20000 && total < 160000, `${total} triangles`); console.log(`${total} triangles`)
 })
 
+test('new launchers have concrete platforms and solids clear of roads, parking and existing structures', () => {
+  for (const battery of BATTERIES) {
+    assert.ok(battery.more.length >= 1 && battery.more.length <= 2, battery.id)
+    for (const [i, point] of battery.more.entries()) {
+      const id = `battery-${battery.id}-${i + 2}`, area = map.areas.find(a => a.id === id), zone = plan.zones.get(id)
+      assert.ok(zone?.sets.solid && zone.sets.far, id)
+      assert.ok(area && area.x === point.x && area.z === point.z, id)
+      const { x, z, y, hx, hz } = area, r = Math.hypot(hx, hz), bad = [], hit = {}
+      assert.equal(map.heightAt(x, z), y)
+      for (const dx of [.001 - hx, 0, hx - .001]) for (const dz of [.001 - hz, 0, hz - .001]) {
+        assert.equal(map.groundAt(x + dx, z + dz).area?.id, id)
+        assert.ok(Math.abs(map.terrainAt(x + dx, z + dz) - y) < .5, `${id}: unsupported corner`)
+        const road = map.quickRoad(x + dx, z + dz)
+        assert.ok(!road || road.dist > road.road.halfWidth + 1.2, `${id}: beside ${road?.road.id}`)
+      }
+      const launcher = plan.owned.find(s => s.x === x && s.z === z && s.minY === y && s.maxY > y + 4)
+      assert.ok(launcher, id)
+      colliders.query(x, z, r, shape => {
+        const onPlatform = shape.tag === 'prop' && shape.minY >= y && Math.abs(shape.x - x) <= hx - 1 && Math.abs(shape.z - z) <= hz - 1
+        if (!onPlatform && shape.minY < y + 7 && shape.maxY > y && colliders.circleHit(shape, x, z, r, hit)) bad.push(`${id}: ${shape.tag} at ${shape.x}, ${shape.z}`)
+      })
+      for (const slot of [...plan.doors, ...plan.parking, ...air.parking, ...STATE_ONE.stops, HOME_AIRFIELD.planeSlot, AIRPORT.planeSlot, ...Object.values(HOME_AIRFIELD.jetSlots), ...CAPITAL.aircraft, ...TOWERS.map(t => t.plane)]) {
+        if (Math.hypot(slot.x - x, slot.z - z) < r + 5) bad.push(`${id}: stand at ${slot.x}, ${slot.z}`)
+      }
+      none(bad)
+    }
+  }
+})
+
+test('each battery rotates through its launchers, fires a delayed second visual, and uses tracer fire on the last nearby track', () => {
+  for (const battery of BATTERIES) {
+    const smoke = [], glow = [], sky = createSkyFight({ map, near: true, sparks: { smoke: { add: (...a) => smoke.push(a) }, glow: { add: (...a) => glow.push(a) } } })
+    const points = launchPoints(battery), launches = () => smoke.filter(a => a[6].life === 6)
+    const tracers = () => glow.filter(a => Math.hypot(a[3], a[4], a[5]) > 1000)
+    sky.clear(battery)
+    for (let i = 0; i < points.length; i++) {
+      const track = { id: i + 1, flight: 15, u: .5, worth: 1, status: 'locked' }, before = launches().length
+      const another = { id: 99, status: 'waiting' }
+      sky.fired(track); sky.update(.34, [track, another], 2.4, true); assert.equal(launches().length, before + 14)
+      sky.update(.02, [track, another], 2.4, true); assert.equal(launches().length, before + 28)
+      assert.equal(tracers().length, 0)
+      for (let k = 0; k < 2; k++) {
+        const { x, z } = points[(i * 2 + k) % points.length], point = launches()[before + 14 * k]
+        assert.deepEqual(point.slice(0, 3), [x + LAUNCHER_MUZZLE.x, map.heightAt(x, z) + LAUNCHER_MUZZLE.y - 2, z + LAUNCHER_MUZZLE.z])
+      }
+    }
+    const last = { id: 1, flight: 15, u: .65, worth: 1, status: 'locked' }
+    sky.update(.1, [last], 2.4, false); assert.equal(tracers().length, 0)
+    sky.update(.1, [last], 2.4, true); assert.ok(tracers().length > 0, battery.id)
+    assert.ok(tracers().every(a => gunsOf(battery).some(({ x, z }) => a[0] === x + GUN_MUZZLE.x && a[1] === map.heightAt(x, z) + GUN_MUZZLE.y && a[2] === z)))
+  }
+})
+
 test('patrols walk at an even pace, rest at the end and come back', () => {
   const { posts } = planPosts(map); assert.ok(posts.length > 90)
   for (const post of posts.filter(p => p.way)) {
@@ -73,7 +129,7 @@ test('patrols walk at an even pace, rest at the end and come back', () => {
 /** The moving part with dummies instead of people. */
 function run() {
   const scene = new Scene(), camera = new PerspectiveCamera(50, 1.6), dummy = () => ({ object: new Group(), state: {}, avatar: { stop() {}, setMotion() {}, dispose() {} }, salute() { this.greeted = (this.greeted || 0) + 1 }, shadow() {}, update() {} })
-  return { security: createSecurity({ scene, map, people: null, make: dummy }), camera, look(x, z, heading) { camera.position.set(x, map.heightAt(x, z) + 1.7, z); camera.rotation.set(0, -heading, 0); camera.updateMatrixWorld() } }
+  return { security: createSecurity({ scene, map, colliders, people: null, make: dummy }), camera, look(x, z, heading) { camera.position.set(x, map.heightAt(x, z) + 1.7, z); camera.rotation.set(0, -heading, 0); camera.updateMatrixWorld() } }
 }
 const player = (x, z, more) => ({ x, z, y: map.heightAt(x, z), speed: 0, heading: 0, body: null, ...more })
 test('barriers are open in time for a fast car and close again', () => {
@@ -84,6 +140,51 @@ test('barriers are open in time for a fast car and close again', () => {
     for (let d = -100; d < 30; d += v / 30) { body.x = gate.x + s * d; body.z = gate.z - c * d; security.update(1 / 30, player(body.x, body.z, { body, speed: v }), camera); if (Math.abs(d) < 3) assert.ok(gate.open > .95, `${gate.kind} at ${gate.x}, ${gate.z} is ${gate.open.toFixed(2)} open`) }
   }
   security.destroy()
+})
+test('all vehicle sources and a runner can pass the checkpoints, and parked cars leave them closed', () => {
+  const { security, camera } = run(), dt = 1 / 30
+  for (const gate of security.gates) {
+    const s = Math.sin(gate.heading), c = Math.cos(gate.heading), observer = player(gate.x + c * 110, gate.z + s * 110)
+    const body = { x: gate.x - s * 8, z: gate.z + c * 8, y: gate.y, heading: gate.heading, hl: 2.8, hw: 1.2, height: 2.1, vx: 0, vz: 0 }
+    for (let i = 0; i < 90; i++) security.update(dt, observer, camera, [body])
+    assert.equal(gate.open, 0, 'closed beside a parked car')
+    for (const [kind, speed, lane, dir] of [['player', 45, 0, 1], ['escort', 35, -1.5, 1], ['police', 40, 1.5, -1], ['traffic', 30, -1.5, -1], ['runner', 5.6, 0, 1]]) {
+      body.vx = s * speed * dir; body.vz = -c * speed * dir; body.heading = gate.heading + (dir < 0 ? Math.PI : 0)
+      for (let d = -125; d < 20; d += speed * dt) {
+        body.x = gate.x + c * lane + s * d * dir; body.z = gate.z + s * lane - c * d * dir
+        const center = kind === 'player' ? player(body.x, body.z, { body, speed }) : kind === 'runner' ? player(body.x, body.z, { speed }) : observer
+        security.update(dt, center, camera, kind === 'runner' ? [] : [body])
+        if (Math.abs(d) < (kind === 'runner' ? 1 : body.hl + 2)) assert.equal(gate.open, 1, `${kind} at ${gate.x}, ${gate.z}`)
+      }
+      for (let i = 0; i < 115; i++) security.update(dt, observer, camera)
+      assert.equal(gate.open, 0, `closed after ${kind}`)
+    }
+  }
+  security.destroy()
+})
+test('soldiers remain supported and clear of solids and vehicles while stepping aside or patrolling', () => {
+  const dt = 1 / 30, hit = {}
+  for (const site of SITES) {
+    const { security, camera, look } = run(), post = site.posts[0], observer = player(post.x, post.z + 5)
+    const car = { x: post.x, y: 0, z: post.z, heading: Math.PI / 2, hl: 2.5, hw: 1, height: 2, cos: 0, sin: 1, kind: 'box' }
+    look(observer.x, observer.z, post.heading); security.update(dt, observer, camera)
+    assert.ok(security.pool.some(man => man.post?.site === site.id && Math.hypot(man.x - post.x, man.z - post.z) < 1), site.id)
+    for (let i = 0; i < 360; i++) {
+      car.x = post.x + (i < 120 ? (i - 60) / 3 : 0); car.y = map.heightAt(car.x, car.z); car.vx = i < 120 ? 10 : 0
+      const driving = i < 120 ? observer : player(car.x, car.z, { body: car })
+      security.update(dt, driving, camera, [car])
+      for (const man of security.pool) if (man.post) {
+        const { x, y, z } = man
+        if (man.post.kind === 'tower') assert.equal(y, colliders.roofAt(x, z, y))
+        else assert.equal(y, map.heightAt(x, z))
+        colliders.query(x, z, .33, shape => {
+          if (shape.maxY > y + .04 && shape.minY < y + 1.8) assert.ok(!colliders.circleHit(shape, x, z, .33, hit), `${man.post.site}: inside ${shape.tag}`)
+        })
+        if (y + 1.8 > car.y && y < car.y + car.height) assert.ok(!colliders.circleHit({ ...car, hx: car.hw, hz: car.hl }, x, z, .33, hit), `${man.post.site}: inside a car`)
+      }
+    }
+    security.destroy()
+  }
 })
 test('soldiers never appear or vanish close by in view, and they salute', () => {
   const { security, camera, look } = run(); let x = -784, z = 690, seen = new Map()

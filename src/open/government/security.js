@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { BAR, TOWER } from '../buildings/security.js'
 import { clamp, wrapAngle } from '../core/noise.js'
+import { RADIUS } from '../walker.js'
 import { SITES } from './security-sites.js'
 import { boxes, createSoldier, disposeSoldiers } from './soldiers.js'
 
@@ -29,20 +30,29 @@ export function walk(post, map) {
   const s = clamp(u * PACE, 0, way.total), at = back ? way.total - s : s
   let i = 1; while (i < way.lengths.length - 1 && way.lengths[i] < at) i++
   const [ax, az] = way.points[i - 1], [bx, bz] = way.points[i], l = way.lengths[i] - way.lengths[i - 1], k = (at - way.lengths[i - 1]) / l, h = Math.atan2(bx - ax, az - bz) + (back ? Math.PI : 0)
-  post.walking = u < leg; post.heading = h; post.x = ax + (bx - ax) * k + Math.cos(h) * side * .42; post.z = az + (bz - az) * k + Math.sin(h) * side * .42; post.y = map.heightAt(post.x, post.z)
+  const edge = side * (back ? -.42 : .42)
+  post.walking = u < leg; post.heading = h; post.x = ax + (bx - ax) * k + Math.cos(h) * edge; post.z = az + (bz - az) * k + Math.sin(h) * edge; post.y = map.heightAt(post.x, post.z)
   return post
 }
 /** Does somebody want to pass here? A car is let through long before it arrives. body needs x, z, vx, vz. */
 export function wants(gate, body) {
-  const dx = body.x - gate.x, dz = body.z - gate.z, s = Math.sin(gate.heading), c = Math.cos(gate.heading), along = dx * s - dz * c, across = Math.abs(dx * c + dz * s); if (across > gate.width / 2 + 7 + Math.abs(along) * .5) return false
+  if (Math.abs((body.y ?? gate.y) - gate.y) > 3) return false
+  const dx = body.x - gate.x, dz = body.z - gate.z, s = Math.sin(gate.heading), c = Math.cos(gate.heading), along = dx * s - dz * c, across = dx * c + dz * s
+  const turn = (body.heading ?? gate.heading) - gate.heading, a = Math.abs(Math.cos(turn)), b = Math.abs(Math.sin(turn))
+  const length = (body.hl ?? 2.5) * a + (body.hw ?? 1) * b, width = (body.hw ?? 1) * a + (body.hl ?? 2.5) * b
+  if (Math.abs(along) <= length + .75 && Math.abs(across) < gate.width / 2 + width) return true
   const speed = (body.vx || 0) * s - (body.vz || 0) * c, closing = -speed * Math.sign(along)
-  return Math.abs(along) < 10 + Math.max(0, closing) * 2.6
+  if (closing < .15) return false
+  const arrival = Math.max(0, (Math.abs(along) - length) / closing), lateral = (body.vx || 0) * c + (body.vz || 0) * s
+  return arrival < 2.4 && Math.min(Math.abs(across + arrival * lateral), Math.abs(across) - Math.abs(along) * .22) < gate.width / 2 + width + 1.4
 }
 
 /** people: from loadPeople(). make(people): one soldier (tests use a dummy). */
-export function createSecurity({ scene, map, people, make = createSoldier }) {
-  const root = new THREE.Group(), { posts, ways } = planPosts(map), state = { level: 2, count: 0 }, pool = [], eye = new THREE.Vector3(), look = new THREE.Vector3(), to = new THREE.Vector3()
-  let last = null, tick = 0, time = 0, frame = 0
+export function createSecurity({ scene, map, colliders, people, make = createSoldier }) {
+  const root = new THREE.Group(), { posts, ways } = planPosts(map), state = { level: 2, count: 0 }, pool = [], eye = new THREE.Vector3()
+  const view = new THREE.Frustum(), projection = new THREE.Matrix4(), figure = new THREE.Sphere(new THREE.Vector3(), 1.25), direction = new THREE.Vector3(), to = new THREE.Vector3()
+  const ground = {}, hit = {}, box = { kind: 'box' }, nearby = []
+  let started = false, tick = 0, time = 0, frame = 0
   root.name = 'security'; scene.add(root)
 
   // ---- barriers and bollards ----
@@ -62,10 +72,10 @@ export function createSecurity({ scene, map, people, make = createSoldier }) {
   })
   function moveGates(dt, player, bodies) {
     for (const gate of gates) {
-      const d = Math.hypot(player.x - gate.x, player.z - gate.z); gate.group.visible = d < 420; if (d > 420) continue
+      const dx = player.x - gate.x, dz = player.z - gate.z, s = Math.sin(gate.heading), c = Math.cos(gate.heading)
       gate.hold -= dt
-      if (player.body ? wants(gate, player.body) : d < gate.width / 2 + 1 && Math.abs((player.x - gate.x) * Math.sin(gate.heading) - (player.z - gate.z) * Math.cos(gate.heading)) < 2.4) gate.hold = 1.6
-      else for (const body of bodies) if (Math.abs(body.x - gate.x) < 90 && Math.abs(body.z - gate.z) < 90 && Math.abs((body.y ?? gate.y) - gate.y) < 6 && wants(gate, body)) { gate.hold = 1.6; break }
+      if (player.body ? wants(gate, player.body) : Math.abs(dx * c + dz * s) < gate.width / 2 + .5 && Math.abs(dx * s - dz * c) < 7 && Math.abs(player.y - gate.y) < 2) gate.hold = 1.6
+      else for (const body of bodies) if (wants(gate, body)) { gate.hold = 1.6; break }
       const before = gate.open; gate.open = clamp(gate.open + (gate.hold > 0 ? dt / .9 : -dt / 2), 0, 1); if (gate.open === before && gate.set) continue
       gate.set = true; const k = gate.open * gate.open * (3 - 2 * gate.open); for (const arm of gate.arms) arm.rotation.z = OPEN * k; if (gate.row) { gate.row.position.y = -.8 * k; gate.row.visible = k < .99 }
     }
@@ -96,53 +106,99 @@ export function createSecurity({ scene, map, people, make = createSoldier }) {
   }
 
   // ---- soldiers ----
-  const unseen = (x, y, z, d) => d > CLOSE || to.set(x - eye.x, y + 1 - eye.y, z - eye.z).dot(look) < Math.max(-1.5, to.length() * .15)
+  function unseen(x, y, z) {
+    figure.center.set(x, y + .9, z)
+    to.subVectors(figure.center, eye)
+    return to.lengthSq() > (CLOSE + figure.radius) ** 2 || !view.intersectsSphere(figure) && to.dot(direction) < to.length() * .42
+  }
+  function clear(x, y, z, horizon = 0, foot = null) {
+    let blocked = false
+    colliders.query(x, z, RADIUS, shape => {
+      blocked = shape.minY < y + 1.8 && shape.maxY > y + .04 && colliders.circleHit(shape, x, z, RADIUS, hit)
+      return blocked
+    })
+    if (blocked || foot && Math.abs(foot.y - y) < 1.6 && (foot.x - x) ** 2 + (foot.z - z) ** 2 < .72 ** 2) return false
+    for (const body of nearby) {
+      const { hx, hz, cos, sin } = body
+      if (body.y + body.height <= y || body.y >= y + 1.8) continue
+      box.x = body.x + body.vx * horizon / 2; box.z = body.z + body.vz * horizon / 2
+      box.cos = cos; box.sin = sin
+      box.hx = hx + Math.abs(body.vx * cos + body.vz * sin) * horizon / 2
+      box.hz = hz + Math.abs(-body.vx * sin + body.vz * cos) * horizon / 2
+      if (Math.abs(box.x - x) <= box.hx + box.hz + RADIUS && Math.abs(box.z - z) <= box.hx + box.hz + RADIUS && colliders.circleHit(box, x, z, RADIUS, hit)) return false
+    }
+    return true
+  }
+  function freeGround(x, z, horizon, foot) {
+    map.groundAt(x, z, ground)
+    return ground.surface !== 'water' && clear(x, ground.y, z, horizon, foot)
+  }
   function leave(man) { man.post.man = null; man.post = null; man.soldier.object.visible = false }
-  function take(man, post) { Object.assign(man, { post, x: post.x, z: post.z, y: post.y, heading: post.heading, greeted: false, dx: 0, dz: 0, wait: 0 }); post.man = man; man.soldier.state.saluting = man.soldier.state.up = 0; man.soldier.avatar.stop(); pose(man) }
+  function take(man, post) { Object.assign(man, { post, x: post.x, z: post.z, y: post.y, heading: post.heading, greeted: false, wait: 0 }); post.man = man; man.soldier.state.saluting = man.soldier.state.up = 0; man.soldier.avatar.stop(); pose(man) }
   function pose(man) { const { object } = man.soldier; object.position.set(man.x, man.y, man.z); object.rotation.set(0, -man.heading, 0) }
-  /** sudden: the player has just appeared somewhere, so everybody may be placed at once. */
-  function assign(player, sudden) {
+  function assign(player) {
     const { count } = LEVELS[state.level]
     for (const post of posts) { if (post.way && Math.abs(post.x - player.x) < 700 && Math.abs(post.z - player.z) < 700) walk(post, map); post.d = Math.hypot(post.x - player.x, post.z - player.z) }
-    const near = posts.filter(post => post.rank <= state.level && post.d < REACH).sort((a, b) => a.d - b.d), wanted = new Set(near.slice(0, count))
-    for (const man of pool) if (man.post && !wanted.has(man.post) && (sudden || unseen(man.x, man.y, man.z, man.post.d))) leave(man)
-    for (const post of wanted) if (!post.man && (sudden || unseen(post.x, post.y, post.z, post.d))) { const man = pool.find(item => !item.post); if (!man) break; take(man, post) }
-    state.count = pool.filter(man => man.post).length
+    const near = posts.filter(post => post.rank <= state.level && post.d < REACH).sort((a, b) => a.d - b.d)
+    const wanted = new Set(near.filter(post => post.man || clear(post.x, post.y, post.z, .35, !player.body && player)).slice(0, count))
+    for (const man of pool) if (man.post && !wanted.has(man.post) && unseen(man.x, man.y, man.z)) leave(man)
+    let assigned = pool.filter(man => man.post).length
+    for (const post of wanted) if (assigned < count && !post.man && (!started || unseen(post.x, post.y, post.z))) {
+      const man = pool.find(item => !item.post); if (!man) break
+      take(man, post); assigned++
+    }
+    state.count = assigned
   }
-  /** A soldier steps aside for the player and for a car. */
-  function aside(man, dt, player) {
-    const { body } = player, hw = body ? body.hw + .75 : .75, hl = body ? body.hl + .9 : .75, h = body ? body.heading : 0, c = Math.cos(h), s = Math.sin(h), dx = man.x - player.x, dz = man.z - player.z, across = dx * c + dz * s, along = -dx * s + dz * c
-    if (Math.abs(across) < hw && Math.abs(along) < hl && Math.abs(man.y - player.y) < 2.5) { const push = (hw - Math.abs(across)) * (across < 0 ? -1 : 1); man.dx += c * push; man.dz += s * push } else { const k = Math.exp(-.9 * dt); man.dx *= k; man.dz *= k }
+  /** Step away from a vehicle's path while keeping both feet on clear ground. */
+  function move(man, dt, foot) {
+    const { post } = man, k = 1 - Math.exp(-(post.way ? 9 : 5) * dt)
+    let x = man.x + (post.x - man.x) * k, z = man.z + (post.z - man.z) * k
+    if (!freeGround(x, z, .35, foot)) {
+      const safe = freeGround(man.x, man.z, 0, null), hurry = !safe || !freeGround(man.x, man.z, .35, foot)
+      x = man.x; z = man.z
+      if (hurry) search: for (let r = .6; r <= (safe ? 4 : 36); r += r < 4 ? .6 : 2) for (let i = 0; i < 8; i++) {
+        const a = man.heading + i * Math.PI / 4, dx = Math.cos(a), dz = Math.sin(a), px = x + dx * r, pz = z + dz * r
+        if (!freeGround(px, pz, safe ? .35 : 0, foot)) continue
+        const step = safe ? Math.min(r, dt * 3.2) : r
+        if (!freeGround(x + dx * step, z + dz * step, 0, null)) continue
+        x += dx * step; z += dz * step; break search
+      }
+    }
+    man.x = x; man.z = z; man.y = map.heightAt(x, z)
   }
   function drill(man, dt, player, step) {
     const { post, soldier } = man, d = Math.hypot(player.x - man.x, player.z - man.z), close = d < 13 && Math.abs(player.y - man.y) < 4, slow = !player.body || player.speed < 9
     if (post.way) walk(post, map)
-    if (d < 25 && post.kind !== 'tower') aside(man, dt, player); const x0 = man.x, z0 = man.z
-    const k = 1 - Math.exp(-(post.way ? 9 : 5) * dt); man.x += (post.x + man.dx - man.x) * k; man.z += (post.z + man.dz - man.z) * k; man.y = post.y
+    const x0 = man.x, z0 = man.z
+    if (post.kind !== 'tower') move(man, dt, player.body ? null : player)
     const greet = d < (player.body ? 8 : 5.4) && close && slow; if (greet && !man.greeted) { man.greeted = true; soldier.salute() } else if (d > 11) man.greeted = false
     const pause = soldier.state.saluting > 0, walking = post.way && post.walking && !post.way.held
     let aim = post.heading; if (post.kind === 'tower') aim += Math.sin(time * .22 + post.x) * 1.1; else if (close && !walking || pause) aim = Math.atan2(player.x - man.x, man.z - player.z)
     const turn = clamp(wrapAngle(aim - man.heading), -2.6 * dt, 2.6 * dt); man.heading = wrapAngle(man.heading + turn)
     pose(man); man.wait += dt; if (!step) return
-    const speed = walking ? PACE : Math.min(1.5, Math.hypot(man.x - x0, man.z - z0) / Math.max(dt, .001)); soldier.avatar.setMotion(speed > .15 ? speed : 0, { turning: turn / Math.max(dt, .001) }); soldier.update(Math.min(.1, man.wait)); man.wait = 0
+    const speed = Math.min(1.7, Math.hypot(man.x - x0, man.z - z0) / Math.max(dt, .001)); soldier.avatar.setMotion(speed > .15 ? speed : 0, { turning: turn / Math.max(dt, .001) }); soldier.update(Math.min(.1, man.wait)); man.wait = 0
   }
 
   while (pool.length < LEVELS.at(-1).count) { const soldier = make(people); if (!soldier) break; soldier.object.visible = false; root.add(soldier.object); pool.push({ soldier, post: null }) }
   return {
     state, posts, gates, pool,
-    setLevel(level) { state.level = clamp(Math.round(level) || 0, 0, LEVELS.length - 1); last = null },
+    setLevel(level) { state.level = clamp(Math.round(level) || 0, 0, LEVELS.length - 1); tick = 0 },
     /** bodies: every vehicle that a barrier may have to open for. */
     update(dt, player, camera, bodies = [], night = 0) {
-      time += dt; frame++; camera.getWorldPosition(eye); camera.getWorldDirection(look)
-      const sudden = !last || Math.hypot(player.x - last.x, player.z - last.z) > 40 + player.speed * dt * 2; last = { x: player.x, z: player.z }
+      time += dt; frame++; camera.getWorldPosition(eye)
+      nearby.length = 0
+      for (const body of bodies.includes(player.body) || !player.body ? bodies : [...bodies, player.body]) {
+        if (Math.abs(body.x - player.x) > REACH + 60 || Math.abs(body.z - player.z) > REACH + 60 || body.hw == null || body.hl == null) continue
+        nearby.push({ x: body.x, z: body.z, y: body.y ?? map.heightAt(body.x, body.z), height: body.height ?? 2, hx: body.hw, hz: body.hl, cos: Math.cos(body.heading), sin: Math.sin(body.heading), vx: body.vx || 0, vz: body.vz || 0 })
+      }
       for (const way of ways) { way.held = false; for (const post of posts) if (post.way === way && post.man && Math.hypot(player.x - post.man.x, player.z - post.man.z) < (player.body ? player.body.hl + 1.6 : 2)) way.held = true; if (!way.held) way.clock += dt }
-      if (sudden || (tick -= dt) <= 0) { tick = .25; assign(player, sudden) }
+      if ((tick -= dt) <= 0) { tick = .25; camera.getWorldDirection(direction); view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); assign(player) }
       pool.forEach((man, i) => {
         if (!man.post) return
         const d = Math.hypot(eye.x - man.x, eye.y - man.y, eye.z - man.z), every = d < 30 ? 1 : d < CLOSE ? 2 : 4; man.soldier.object.visible = d < REACH + 20; man.soldier.shadow(d < 45)
-        drill(man, dt, player, sudden || (frame + i) % every === 0)
+        drill(man, dt, player, !started || (frame + i) % every === 0)
       })
-      moveGates(dt, player, bodies); sweep(night, eye.x, eye.z)
+      started = true; moveGates(dt, player, bodies); sweep(night, eye.x, eye.z)
     },
     destroy() {
       for (const { soldier } of pool) soldier.avatar.dispose(); for (const gate of gates) gate.row?.dispose(); scene.remove(root); disposeSoldiers()

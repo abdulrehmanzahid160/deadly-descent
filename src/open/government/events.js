@@ -1,9 +1,12 @@
 // State occasions on the square in Whitecrown: a speech from the steps, fireworks over the government house, and a flypast.
 import * as THREE from 'three'
+import { LAUNCHER_MUZZLE } from '../buildings/battery.js'
+import { GUN_MUZZLE } from '../buildings/security.js'
 import { CAPITAL } from '../core/mapData.js'
 import { clamp, lerp, smoothstep } from '../core/noise.js'
 import { EVENTS, SPEECHES } from './country.js'
 import { createPosts } from './crew.js'
+import { gunsOf, launchPoints } from './security-sites.js'
 import { BLUE, GOLD, GREEN, RED, VIOLET, WHITE } from './sparks.js'
 
 const LINE = 4.6, HOUSE_Z = -1755, X = CAPITAL.house.x, FLY = 158, REST = 540
@@ -134,29 +137,70 @@ export function createEvents({ scene, map, people, walker, sparks, audio, countr
 
 /** What an attack looks like from outside: warheads come down from the east, interceptors climb from the yard to meet them. */
 export function createSkyFight({ map, sparks, near: close = false }) {
-  const seen = new Map(), start = { x: 0, y: 0, z: 0 }, centre = { x: 0, z: 0 }, at = new THREE.Vector3(), to = new THREE.Vector3()
-  const course = track => { let c = seen.get(track.id); if (!c) { const spread = (track.id * 2.399) % 1 - .5, near = track.worth ? 1 : 1.6, x = centre.x + (close ? 380 + spread * 300 : 950 + spread * 700) * near, z = centre.z + ((track.id * 1.618) % 1 - .5) * (close ? 500 : 1500), y = map.heightAt(x, z); seen.set(track.id, c = { a: { x: x + 3300, y: y + 2700, z: z + ((track.id * 2.7) % 1 - .5) * (close ? 900 : 1500) }, b: { x, y, z }, spill: 0, rise: null }) } return c }
-  const point = ({ a, b }, u, out) => { const k = clamp((u - .3) / .7, 0, 1); return out.set(lerp(a.x, b.x, k), lerp(a.y, b.y, 1 - (1 - k) ** 1.25), lerp(a.z, b.z, k)) }
+  const seen = new Map(), centre = { x: 0, z: 0 }, at = new THREE.Vector3(), to = new THREE.Vector3()
+  const FOLLOW = .35, TRACER_PERIOD = .085, TRACER_COLOR = [6.5, 4, 1.3]
+  let launchers = [], guns = [], next = 0
+  const course = track => { let c = seen.get(track.id); if (!c) { const spread = (track.id * 2.399) % 1 - .5, near = track.worth ? 1 : 1.6, x = centre.x + (close ? 120 + spread * 240 : 950 + spread * 700) * near, z = centre.z + ((track.id * 1.618) % 1 - .5) * (close ? 500 : 1500), y = map.heightAt(x, z); seen.set(track.id, c = { a: { x: x + (close ? 1800 : 3300), y: y + (close ? 1250 : 2700), z: z + ((track.id * 2.7) % 1 - .5) * (close ? 900 : 1500) }, b: { x, y, z }, spill: 0, volley: null }) } return c }
+  const point = ({ a, b }, u, out) => {
+    const t = clamp((u - .3) / .7, 0, 1), k = close ? 1 - (1 - t) ** 3 : t
+    return out.set(lerp(a.x, b.x, k), lerp(a.y, b.y, 1 - (1 - k) ** 1.25), lerp(a.z, b.z, k))
+  }
+  function launch(drawn) {
+    const start = launchers[next++ % launchers.length]
+    if (drawn) for (let i = 0; i < 14; i++) sparks.smoke.add(start.x, start.y - 2, start.z, (Math.random() - .5) * 9, 1, (Math.random() - .5) * 9, { life: 6, size: 1.4, grow: 6, drag: 1, color: [.8, .8, .8] })
+    return { start, last: start }
+  }
+  function rise(shot, t, reach) {
+    const { start, last } = shot, k = clamp(t / reach, 0, 1), w = k * k * (3 - 2 * k)
+    const x = lerp(start.x, to.x, w * k), y = lerp(start.y, to.y, k ** 1.3), z = lerp(start.z, to.z, w * k)
+    const n = Math.min(14, Math.ceil(Math.hypot(x - last.x, y - last.y, z - last.z) / 5))
+    sparks.glow.add(x, y, z, 0, 0, 0, { life: .08, size: 9, color: [5, 3.6, 1.8] })
+    for (let i = 1; i <= n; i++) sparks.smoke.add(lerp(last.x, x, i / n), lerp(last.y, y, i / n), lerp(last.z, z, i / n), (Math.random() - .5) * 2, -2, (Math.random() - .5) * 2, { life: 8, size: 3, grow: 10, color: [.88, .88, .9] })
+    shot.last = { x, y, z }
+  }
+  function tracerFire(dt, track) {
+    const range = track.status === 'locked' ? 700 : 520
+    for (const gun of guns) {
+      const dx = at.x - gun.x, dy = at.y - gun.y, dz = at.z - gun.z, dist = Math.hypot(dx, dy, dz)
+      if (dist > range || dy < 0 || dist < 1) { gun.wait = 0; continue }
+      for (gun.wait -= dt; gun.wait <= 0; gun.wait += TRACER_PERIOD) {
+        const pace = 1900 / dist, life = dist / 1900, vy = dy * pace, spread = (Math.random() - .5) * 22
+        sparks.glow.add(gun.x, gun.y, gun.z, 0, 0, 0, { life: .07, size: 2.2, grow: .7, color: TRACER_COLOR })
+        for (let i = 0; i < 3; i++) sparks.glow.add(gun.x, gun.y, gun.z, dx * pace, vy + spread, dz * pace + spread, { life, size: 1.4 - i * .28, grow: .65, wait: i * .008, color: TRACER_COLOR })
+      }
+    }
+  }
   return {
     /** battery: one of BATTERIES. Its launchers fire, and the missiles come down near what it guards. */
-    clear(battery) { seen.clear(); Object.assign(centre, battery.guards); start.x = battery.x + 2; start.z = battery.z; start.y = map.heightAt(battery.x, battery.z) + 4.5 },
+    clear(battery) {
+      seen.clear(); Object.assign(centre, battery.guards); next = 0
+      launchers = launchPoints(battery).map(({ x, z }) => ({ x: x + LAUNCHER_MUZZLE.x, y: map.heightAt(x, z) + LAUNCHER_MUZZLE.y, z: z + LAUNCHER_MUZZLE.z }))
+      guns = gunsOf(battery).map(({ x, z }) => ({ x: x + GUN_MUZZLE.x, y: map.heightAt(x, z) + GUN_MUZZLE.y, z, wait: 0 }))
+    },
     /** The middle of everything in the air, for a camera that follows the fight. Returns false when the sky is empty. */
     middle(tracks, out) { let n = 0; out.set(0, 0, 0); for (const track of tracks) if (!track.ended && track.status !== 'waiting' && track.u > .34) { point(course(track), track.u, at); out.add(at); n++ } if (n) out.divideScalar(n); return n > 0 },
-    fired(track) { const c = course(track); c.rise = { t: 0, side: track.id % 2 ? 4.3 : -4.3 }; for (let i = 0; i < 14; i++) sparks.smoke.add(start.x, start.y - 2, start.z + c.rise.side, (Math.random() - .5) * 9, 1, (Math.random() - .5) * 9, { life: 6, size: 1.4, grow: 6, drag: 1, color: [.8, .8, .8] }) },
+    fired(track) { course(track).volley = { first: launch(true), second: null, age: 0, u: track.u } },
     down(track) { point(course(track), track.u, at); sparks.blast(at.x, at.y, at.z, close ? 170 : 130) },
     hit(track) { const { b } = course(track); sparks.blast(b.x, b.y + 4, b.z, track.worth ? 95 : 60, true) },
     /** drawn: false while the player is in a room and the outside is not shown. */
     update(dt, tracks, reach, drawn) {
+      const live = tracks.filter(track => !track.ended)
       for (const track of tracks) {
         if (track.ended || track.status === 'waiting') continue
-        const c = course(track); if (!drawn) { if (c.rise) c.rise.t += dt; continue }
-        if (track.u > .34) { point(c, track.u, at); sparks.glow.add(at.x, at.y, at.z, 0, 0, 0, { life: .09, size: 12, color: [6, 1.7, .4] }); for (c.spill += dt * 34; c.spill > 1; c.spill--) sparks.smoke.add(at.x, at.y, at.z, 0, 0, 0, { life: 7, size: 3, grow: 13, color: [.75, .73, .7] }) }
-        if (track.status !== 'locked') { c.rise = null; continue }
-        if (!c.rise) c.rise = { t: 0, side: 0 }
-        c.rise.t += dt; const k = clamp(c.rise.t / reach, 0, 1); point(c, track.u + (1 - k) * reach / track.flight, to)
-        const w = k * k * (3 - 2 * k), x = lerp(start.x, to.x, w * k), y = lerp(start.y, to.y, k ** 1.3), z = lerp(start.z + c.rise.side, to.z, w * k)
-        const old = c.rise.last || { x: start.x, y: start.y, z: start.z + c.rise.side }, n = Math.min(14, Math.ceil(Math.hypot(x - old.x, y - old.y, z - old.z) / 5)); c.rise.last = { x, y, z }
-        sparks.glow.add(x, y, z, 0, 0, 0, { life: .08, size: 9, color: [5, 3.6, 1.8] }); for (let i = 1; i <= n; i++) sparks.smoke.add(lerp(old.x, x, i / n), lerp(old.y, y, i / n), lerp(old.z, z, i / n), (Math.random() - .5) * 2, -2, (Math.random() - .5) * 2, { life: 8, size: 3, grow: 10, color: [.88, .88, .9] })
+        const c = course(track)
+        if (drawn && track.u > .34) {
+          point(c, track.u, at); sparks.glow.add(at.x, at.y, at.z, 0, 0, 0, { life: .09, size: 12, color: [6, 1.7, .4] })
+          for (c.spill += dt * 34; c.spill > 1; c.spill--) sparks.smoke.add(at.x, at.y, at.z, 0, 0, 0, { life: 7, size: 3, grow: 13, color: [.75, .73, .7] })
+          if (live.length === 1) tracerFire(dt, track)
+        }
+        if (track.status !== 'locked') { c.volley = null; continue }
+        const volley = c.volley ??= { first: launch(drawn), second: null, age: 0, u: track.u }
+        volley.age = Math.max(volley.age + dt, (track.u - volley.u) * track.flight)
+        if (volley.age >= FOLLOW && !volley.second && reach > FOLLOW) volley.second = launch(drawn)
+        if (!drawn) continue
+        point(c, track.u + Math.max(0, reach - volley.age) / track.flight, to)
+        rise(volley.first, volley.age, reach)
+        if (volley.second) rise(volley.second, volley.age - FOLLOW, reach - FOLLOW)
       }
     },
   }
