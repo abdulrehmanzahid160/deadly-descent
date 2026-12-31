@@ -86,7 +86,7 @@ test('barriers are open in time for a fast car and close again', () => {
   security.destroy()
 })
 test('soldiers never appear or vanish close by in view, and they salute', () => {
-  const { security, camera, look } = run(); let x = -784, z = 640, seen = new Map()
+  const { security, camera, look } = run(); let x = -784, z = 690, seen = new Map()
   look(x, z, Math.PI); security.update(1 / 30, player(x, z), camera); assert.ok(security.state.count >= 14, `${security.state.count} soldiers at home`)
   for (let i = 0; i < 3000; i++) {
     const h = Math.PI + Math.sin(i / 200) * 2; x = -784 + Math.sin(i / 300) * 150; z = 690 + Math.sin(i / 210) * 140; look(x, z, h); security.update(1 / 30, player(x, z, { speed: 5 }), camera)

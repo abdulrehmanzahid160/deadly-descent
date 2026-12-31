@@ -81,7 +81,7 @@ export function createSecurity({ scene, map, people, make = createSoldier }) {
   const lampGeometry = boxes([[0x2a2f2c, .44, .44, .4, 0, 0, .1], [0x2a2f2c, .52, .06, .12, 0, -.28, .1], [0xf4f8ff, .36, .36, .02, 0, 0, -.11]])
   const lamps = SITES.flatMap(site => site.towers.map((tower, i) => {
     const y = map.heightAt(tower.x, tower.z) + TOWER.lamp, out = Math.atan2(tower.x - site.x, site.z - tower.z), head = new THREE.Group(), body = new THREE.Mesh(lampGeometry, striped), beam = new THREE.Mesh(beamGeometry, beamMaterial), spot = new THREE.Mesh(spotGeometry, spotMaterial)
-    const h = tower.heading || 0; head.position.set(tower.x + Math.sin(h) * .95, y, tower.z - Math.cos(h) * .95); head.rotation.order = 'YXZ'; beam.scale.set(4.6, 4.6, 62); beam.position.z = -.15; beam.renderOrder = spot.renderOrder = 5; head.add(body, beam); root.add(head, spot)
+    const h = tower.heading || 0; head.position.set(tower.x + Math.sin(h) * .95, y, tower.z - Math.cos(h) * .95); head.rotation.order = 'YXZ'; beam.scale.set(4.6, 4.6, 62); beam.position.z = -.15; beam.renderOrder = spot.renderOrder = 5; head.add(body, beam); root.add(head, spot); head.visible = spot.visible = false
     return { x: tower.x, y, z: tower.z, out, head, beam, spot, phase: i * 1.9 + tower.x }
   }))
   function sweep(night, eyeX, eyeZ) {
