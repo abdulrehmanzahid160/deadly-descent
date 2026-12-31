@@ -40,6 +40,21 @@ export function fuelTruck(w) {
   w.solid(-1.25, -4.5, 1.25, 4.3, 0, 2.7, 'prop')
 }
 
+/** Flatbed with a low steel deck and two cargo stops. */
+export function cargoTruck(w, load) {
+  const frame = P.flat(0x354249)
+  w.box(frame, -.86, .53, -4.7, .86, .78, 5.4, '')
+  cab(w, P.seam(0x637472), 1.18, -5.2, -2.72, .63, 2.85)
+  pairs(w, 1, [-4.06, 2.84, 4.13], .54, .32)
+  beacon(w, .78, 2.85, -3.65)
+  w.box(STEEL, -1.24, .95, -2.6, 1.24, 1.17, 5.35, '')
+  for (const z of [-2.46, 5.14]) w.box(frame, -1.2, 1.17, z, 1.2, 1.48, z + .1, 'b')
+  for (const s of [-1, 1]) w.box(TAIL, s * .96 - .13, .71, 5.38, s * .96 + .13, .85, 5.43, 'n')
+  w.in(0, 1.17, 1.25, 0, load)
+  w.solid(-1.24, -5.2, 1.24, -2.62, 0, 2.85, 'prop')
+  w.solid(-1.24, -2.62, 1.24, 5.44, 0, 2.36, 'prop')
+}
+
 /** Low aircraft tractor. */
 export function tug(w) {
   const m = P.flat(0xe6e8e4, { rough: .6 }), y = P.flat(0xe0ab20, { rough: .6 })
