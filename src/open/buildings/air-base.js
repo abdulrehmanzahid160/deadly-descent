@@ -1,10 +1,42 @@
 // Slabs, paint, lights and the big hangars of the air base. Everything else there lives in src/open/airports/air-base.js.
 import { AIR_BASE } from '../core/mapData.js'
-import { P, paint } from './kit.js'
+import { seeded } from '../core/noise.js'
+import { P, WHITE, doorFill, hip, lit, paint, storey, windowFill } from './kit.js'
+import { bench, planter } from './props.js'
+import { townLettering } from './town-garages.js'
 import { stateHangar } from '../airports/state-hangar.js'
 import { drawArea, edgeLights, helipad, line, runway, taxiLine } from './slabs.js'
 
 const WEST = -Math.PI / 2, IDS = ['runway', 'taxiway', 'taxi-north', 'taxi-state', 'taxi-south', 'apron', 'halls', 'factory', 'dock', 'walk']
+
+/** Where the soldiers live: two floors, the door in the middle of the side that faces the apron. */
+function barracks(w, number, random) {
+  const a = 11, b = 6, H = 3.15, top = H * 2 + .4, wall = P.plaster(0xcfc8ae), trim = P.flat(0x4d5d4b), stone = P.concrete(0x9c9a90), far = n => ({ m: P.farModern(0xcfc8ae), bays: n })
+  const windows = (len, n, floor) => Array.from({ length: n }, (_, i) => ({ x: (i + .5) * len / n - .62, w: 1.24, y: .95, h: 1.6, fill: windowFill({ pic: 'win31', wall, sill: stone, seed: ((i * 37 + number * 23 + floor * 51 + n) % 97) / 97 }) }))
+  const face = (len, n, front) => {
+    const low = windows(len, n, 0); if (front) low[(n - 1) / 2] = { x: len / 2 - .7, w: 1.4, y: .04, h: 2.5, fill: doorFill({ pic: 'doorModern', wall, step: false }) }
+    storey(w, len, 0, H, wall, low, { ground: true, far: far(n) }); storey(w, len, H, top, wall, windows(len, n, 1), { far: far(n) })
+    w.noCast(() => { w.box(trim, 0, H - .1, -.01, len, H + .08, .05, ''); w.box(stone, 0, 0, -.01, len, .45, .05, 'b') })
+  }
+  w.wall(a, -b, -a, -b, len => { face(len, 7, true); w.in(len / 2, 0, 0, 0, () => townLettering(w, 'BARRACKS', H + .62, .06, .055)) }); w.wall(-a, b, a, b, len => face(len, 7)); w.wall(-a, -b, -a, b, len => face(len, 3)); w.wall(a, b, a, -b, len => face(len, 3))
+  hip(w, { a, b, y: top, rise: 2.5, m: P.seam(0x59685a) }); w.solid(-a, -b, a, b, 0, top + .2, 'building')
+  w.both(() => w.box(trim, -1.7, 2.78, -b - 1.5, 1.7, 2.92, -b, '')); w.noCast(() => { for (const s of [-1, 1]) w.cyl(trim, s * 1.55, 0, 2.78, -b - 1.35, .06, .06, 7); w.flat(P.paving(0xd2cec2), -1.4, -b - 4, 1.4, -b, .03) })
+  for (const s of [-1, 1]) { w.in(s * 4.6, 0, -b - 1.1, Math.PI, () => bench(w)); w.in(s * 2.5, 0, -b - .8, 0, () => planter(w, random)) }
+}
+
+/** The long-range radar under its white dome, on a round house of concrete. */
+function radarDome(w) {
+  const R = 5.4, foot = 3.4, centre = foot + 3.2, low = Math.asin(-3.2 / R), shell = P.flat(0xf3f3ee, { rough: .5 }), seam = P.flat(0xb9bdbb), house = P.concrete(0xb4b2a8)
+  const at = (t, k) => { const r = (R + .02) * Math.cos(t); return [Math.sin(k) * r, centre + (R + .02) * Math.sin(t), Math.cos(k) * r] }
+  const curve = (t, k, u, q) => { for (let i = 0; i < 4; i++) w.bar(seam, at(t + (u - t) * i / 4, k + (q - k) * i / 4), at(t + (u - t) * (i + 1) / 4, k + (q - k) * (i + 1) / 4), .035, 4) } // Bent to the shell.
+  w.both(() => { w.cyl(house, 0, 0, foot, 0, 4.55, 4.55, 24); w.lathe(shell, 0, 0, Array.from({ length: 15 }, (_, i) => { const t = low + (Math.PI / 2 - low) * i / 14; return [R * Math.cos(t), centre + R * Math.sin(t)] }), 28) })
+  w.noCast(() => {
+    // The panels: rings that are turned half a step each time, joined to triangles.
+    const rows = 6, n = 11; for (let i = 0; i < rows; i++) { const t = low + (1.42 - low) * i / (rows - 1), u = low + (1.42 - low) * (i + 1) / (rows - 1); for (let j = 0; j < n; j++) { const k = (j + (i % 2) / 2) / n * 6.2832, step = 3.1416 / n; curve(t, k, t, k + step * 2); if (i < rows - 1) { curve(t, k, u, k + step); curve(t, k, u, k - step) } } }
+    w.cyl(P.flat(0x6d7672), 0, foot - .12, foot + .16, 0, 4.7, 4.7, 24); w.box(P.flat(0x3f4a42), -.6, 0, -4.62, .6, 2.2, -4.3, 'b'); w.box(lit(0xffd9a0, 5), -.14, 2.4, -4.66, .14, 2.56, -4.5, ''); w.box(WHITE, 1.5, .2, -4.75, 2.6, 1.5, -4.1, 'b'); w.cyl(P.flat(0xb3241c), 0, centre + R - .05, centre + R + .35, 0, .12, .08, 7)
+  })
+  w.glow(0, 2.5, -4.8, 1.2, 0xffd9a0); w.glow(0, centre + R + .4, 0, 2.6, 0xff3a26, { blink: 1 }); w.post(0, 0, 4.7, centre + R, 'building')
+}
 
 export function buildAirBase(plan, w) {
   const { map } = plan, area = id => map.areas.find(a => a.id === `base-${id}`), { runway: r, hangars, shelters, helipad: pad, parked } = AIR_BASE
@@ -36,5 +68,7 @@ export function buildAirBase(plan, w) {
     // The dock: a bay for each of the missile trucks.
     for (const x of [-1510, -1502, -1494, -1486]) line(w, x, 141, x, 158, .16, up, white)
   })
+  const random = seeded(31); AIR_BASE.barracks.forEach((p, i) => w.at(plan.zone(`base-barracks-${i}`, { x: p.x, z: p.z, near: 230, far: 4000 }), p.x, y, p.z, WEST, () => barracks(w, i + 1, random)))
+  w.at(plan.zone('base-dome', { x: AIR_BASE.dome.x, z: AIR_BASE.dome.z, near: 260, far: 5000 }), AIR_BASE.dome.x, y, AIR_BASE.dome.z, WEST, () => radarDome(w))
   hangars.forEach((hall, i) => w.at(plan.zone(`base-hangar-${i}`, { x: hall.x, z: hall.z, near: 380, far: 5000 }), hall.x, y, hall.z, WEST, () => stateHangar(w, hall)))
 }
