@@ -12,7 +12,7 @@ const GREEN = P.metal(0x4b5745), OLIVE = P.metal(0x5b6350), BLACK = P.metal(0x27
 function watchtower(w) {
   const { floor: f, half: h } = TOWER, corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]], top = f + 2.6
   w.both(() => {
-    for (const [x, z] of corners) w.bar(OLIVE, [x * 1.38, 0, z * 1.38], [x * (h - .12), f, z * (h - .12)], .085, 6)
+    for (const [x, z] of corners) w.bar(OLIVE, [x * 1.38, -.12, z * 1.38], [x * (h - .12), f, z * (h - .12)], .085, 6)
     w.box(BLACK, -h - .1, f - .16, -h - .1, h + .1, f, h + .1, '')
     w.box(GREEN, -h, f, -h, h, f + 1.05, -h + .07, ''); w.box(GREEN, -h, f, -h + .07, -h + .07, f + 1.05, h, ''); w.box(GREEN, h - .07, f, -h + .07, h, f + 1.05, h, ''); w.box(GREEN, -h + .07, f, h - .07, .1, f + 1.05, h, '')
     for (const [x, z] of corners) w.block(BLACK, x * (h - .06), f + 1.05, z * (h - .06), .12, 1.55, .12, 'tb')
@@ -30,7 +30,13 @@ function watchtower(w) {
     w.box(lit(0xffd9a0, 4), -.3, top - .03, -.3, .3, top, .3, 't'); w.glow(0, top - .2, 0, 1.2, WARM); lightPool(w, 0, 0, 5, WARM, .07)
     w.cyl(BLACK, 0, top + .62, top + 1.6, 0, .025, .015, 5); w.glow(0, top + 1.65, 0, 1.1, 0xff4030, { blink: 1 })
   })
-  w.solid(-1.55, -1.55, 1.55, 1.8, 0, top + .5, 'prop')
+  w.solid(-1.55, -1.55, 1.55, 1.82, -.12, f - .16, 'prop') // Legs, cross braces and ladder below the cabin.
+  w.solid(-h - .1, -h - .1, h + .1, h + .1, f - .16, f, 'prop', true)
+  w.solid(-h, -h, h, -h + .07, f, f + 1.05, 'prop')
+  w.solid(-h, -h + .07, -h + .07, h, f, f + 1.05, 'prop')
+  w.solid(h - .07, -h + .07, h, h, f, f + 1.05, 'prop')
+  w.solid(-h + .07, h - .07, .1, h, f, f + 1.05, 'prop')
+  w.solid(-h - .4, -h - .4, h + .4, h + .4, top, top + .1, 'prop', true)
 }
 
 /** A guard hut with glass on all sides. The door is on the right. */
@@ -117,7 +123,7 @@ function scout(w) {
 }
 
 /** Close-range gun: a white radar dome over a bundle of barrels, on a low steel tower. */
-export const GUN_HIGH = 3.6
+export const GUN_MUZZLE = { x: .35 + 1.75 * Math.cos(.3), y: 3.42 + 1.75 * Math.sin(.3) } // East-facing barrels.
 function closeGun(w) {
   w.both(() => {
     w.box(GREY, -1.4, -.5, -1.4, 1.4, .3, 1.4, 'b'); for (const x of [-1, 1]) for (const z of [-1, 1]) w.bar(OLIVE, [x * 1.1, .3, z * 1.1], [x * .75, 2, z * .75], .08, 6)

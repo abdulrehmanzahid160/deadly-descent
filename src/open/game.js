@@ -146,7 +146,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const autoland = createAutoland({ map, occupied: (pad, pilot) => vehicles.some(({ body }) =>
     body !== pilot && Math.abs(body.y - map.heightAt(pad.x, pad.z)) < 8 && Math.hypot(body.x - pad.x, body.z - pad.z) < pad.r + body.hw) })
   const guards = createGuards({ scene, map, colliders, people, makePolice, makeSuv, max: DESK.guards[1] }); guards.setCount(desk.guards)
-  const security = createSecurity({ scene, map, people }); security.setLevel(desk.soldiers) // Soldiers, barriers and searchlights at every guarded place.
+  const security = createSecurity({ scene, map, colliders, people }); security.setLevel(desk.soldiers) // Soldiers, barriers and searchlights at every guarded place.
   const quiet = { map, colliders, emit: () => {} }
   const wingmen = createWingmen({ scene, map, makeHeli: () => createHelicopter(quiet), makeJet: () => createJet('fighter', quiet) })
   const crowd = createPedestrians({ scene, map, colliders, library: people, sidewalks: [...(buildings.sidewalks || []), ...(airports.sidewalks || [])], quality: state.quality })
@@ -581,7 +581,7 @@ export async function createOpenWorld(canvas, callbacks) {
     escort.update(dt, player, scenery.night); wingmen.update(dt, player, scenery.night); guards.update(dt, player, scenery.night)
     flashing.length = 0; if (current?.body.siren) flashing.push(current.body); stateGlow.update(flashing, state.elapsed, scenery.night)
     around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const list of [police.units, escort.units]) for (const unit of list) around.push(unit)
-    crowd.update(dt, player, camera, around); security.update(dt, player, camera, around, scenery.night)
+    crowd.update(dt, player, camera, around)
     if (current?.kind === 'car') tyreEffects(current, dt)
     effects.update(dt)
   }
@@ -640,6 +640,7 @@ export async function createOpenWorld(canvas, callbacks) {
     renderer.getDrawingBufferSize(pixels); weather.update(playing ? dt : 0, camera.position, breeze, { night: scenery.night, scale: pixels.y / (2 * Math.tan(camera.fov * Math.PI / 360)), sheltered: covered() })
     scenery.setWeather(weather.state.cover, weather.state.flash, dt * (weather.wet > .1 ? .12 : -.02)); scenery.setTimeOfDay(state.hours)
     scenery.update(dt, { x: focus.x, y: focus.y ?? map.pads.house.y, z: focus.z }, camera)
+    if (playing && !government.state.where) security.update(dt, player, camera, around, scenery.night)
     effects.setNight(night); buildings.setNight(night); buildings.update(dt, focus, camera); airports.setNight(night); airports.update(dt, focus, camera)
     for (const vehicle of vehicles) {
       // Parked cars and aircraft are too small to see from far away, and cost drawing time.

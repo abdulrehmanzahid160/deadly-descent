@@ -67,6 +67,21 @@ export const SITES = [
     towers: [], checkpoints: [], vehicles: [at(436, 270, N, 'scout'), at(706, 60, .8, 'carrier'), at(704, 446, 2.4, 'scout'), at(300, 60, -.8, 'scout')], guns: [{ x: 309, z: 22 }, { x: 716, z: 452 }],
     cameras: [], bags: [at(701, 65, .8), at(699.4, 441.4, 2.4)], fences: [],
   },
+  {
+    id: 'base', name: 'Iron Ridge Air Base', x: -1530, z: 60, r: 320, battery: 'base',
+    posts: [post(-1477, 243.6, E, 'gate'), post(-1477, 256.4, E, 'gate'), post(-1518.6, 78, W, 'door'), post(-1518.6, 122, W, 'door'), post(-1522, -142, W), post(-1522, -84, W), post(-1518, -210, W), post(-1564, 252, E), post(-1530, 30, W), post(-1530, 160, W)],
+    patrols: [[[-1597, -230], [-1597, 40]], [[-1597, 60], [-1597, 290]], [[-1524, 216], [-1524, 290]]],
+    towers: [at(-1474, 300, E), at(-1474, -290, E), at(-1530, 330, S)], checkpoints: [],
+    vehicles: [at(-1508, 238, E, 'carrier'), at(-1508, 262, E, 'scout'), at(-1580, -278, S, 'carrier')], guns: [{ x: -1482, z: -340 }, { x: -1530, z: 316 }],
+    cameras: [], bags: [], fences: [],
+  },
+  {
+    id: 'villa', name: 'Beach Villa', x: -1612, z: 1486, r: 90, battery: 'airport',
+    posts: [post(-1553, 1456, E, 'gate'), post(-1553, 1468, E, 'gate'), post(-1615, 1476, N, 'door'), post(-1609, 1476, N, 'door'), post(-1640, 1476, N), post(-1648, 1454, E), post(-1636, 1540, S), post(-1588, 1540, S)],
+    patrols: [[[-1660, 1532], [-1660, 1470]], [[-1556, 1500], [-1556, 1536]]],
+    towers: [], checkpoints: [], vehicles: [at(-1562, 1443.4, E, 'carrier'), at(-1630, 1443.4, E, 'scout')], guns: [],
+    cameras: [], bags: [], fences: [],
+  },
 ]
 
 /** Where the interceptors of a battery start: its own launchers, and the ones beside it (more). */
