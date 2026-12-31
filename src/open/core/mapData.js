@@ -162,8 +162,8 @@ export const AIR_BASE = {
   command: { x: -1509, z: 2, hx: 7, hz: 21 },
   factory: { name: 'Missile Factory', x: -1496, z: 100, hx: 22, hz: 36, high: 11 }, // Long side along the apron.
   barracks: [{ x: -1510, z: 181 }, { x: -1510, z: 208 }],
-  dome: { x: -1494, z: 266 },
-  gate: { x: -1474, z: 235 },
+  dome: { x: -1492, z: 276 },
+  gate: { x: -1474, z: 250 }, // Opposite Valley Road, so that the two make one crossing for the traffic.
   // What the player can fly from here, and the jets that only stand there.
   aircraft: [['fighter', 'Air base jet', -1501, -142], ['fighter', 'Second air base jet', -1504, -222], ['heli', 'Air base helicopter', -1552, 262]]
     .map(([type, name, x, z], i) => ({ id: `base-${type}-${i}`, type, name, x, z, heading: BASE_WEST })),
@@ -207,7 +207,7 @@ export const PLACES = [
   { id: 'summit', name: 'Col de la Mort', x: -180, z: -1520, icon: 'summit' },
   { id: 'lake', name: 'Mirror Lake', x: -400, z: 30, icon: 'lake' },
   { id: 'capital', name: 'Whitecrown', x: -220, z: -1712, icon: 'town' },
-  { id: 'base', name: AIR_BASE.name, x: -1535, z: 235, icon: 'airport' },
+  { id: 'base', name: AIR_BASE.name, x: -1535, z: 250, icon: 'airport' },
 ]
 
 // type decides the look. lanes = per direction. Later roads bend to meet earlier ones,
@@ -255,7 +255,7 @@ export const ROADS = [
   },
   {
     id: 'base-road', name: 'Base Road', type: 'drive', lanes: 1, laneWidth: 3.4, median: 0, shoulder: .4, limit: 30, grade: .11, startOn: 'highway', follow: .004, traffic: false,
-    points: [[-1448, 235], [-1466, 235], [-1492, 235], [-1521.5, 235]],
+    points: [[-1448, 250], [-1466, 250], [-1492, 250], [-1521.5, 250]],
   },
   {
     id: 'driveway', name: 'Home Drive', type: 'drive', lanes: 1, laneWidth: 2.8, median: 0, shoulder: .2, limit: 30, grade: .115, startOn: 'valley-road', follow: .004, traffic: false,

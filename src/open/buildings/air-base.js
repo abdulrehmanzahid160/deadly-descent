@@ -32,7 +32,7 @@ export function buildAirBase(plan, w) {
     helipad(w, pad.x, pad.z, pad.r, y, { square: true })
     // A road for cars along the front of the buildings, from the gate to the hangars.
     every(-248, 296, 4, z => { for (const x of [-1533, -1526]) line(w, x, z, x, z + 2.2, .16, up, white) })
-    for (const z of [-234, -210, -186, -108, 60, 140, 164, 194, 222, 248]) every(-1532, -1527.4, 1.1, x => line(w, x, z - 1.6, x, z + 1.6, .5, up, white))
+    for (const z of [-234, -210, -186, -108, 60, 140, 164, 194, 236, 264]) every(-1532, -1527.4, 1.1, x => line(w, x, z - 1.6, x, z + 1.6, .5, up, white))
     // The dock: a bay for each of the missile trucks.
     for (const x of [-1510, -1502, -1494, -1486]) line(w, x, 141, x, 158, .16, up, white)
   })
