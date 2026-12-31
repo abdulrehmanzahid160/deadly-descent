@@ -20,8 +20,8 @@ const box = (path, { x, z, hx, hz }) => path.rect(x - hx, z - hz, hx * 2, hz * 2
 /** Everything that never changes, prepared once. */
 export function createPainter(map) {
   const shapes = buildShapes(map), roads = shapes.roads.map(road => ({ ...road, path: pathOf(road.points, road.closed) }))
-  const shore = pathOf(shapes.shore, true), paved = new Path2D(), town = new Path2D(), buildings = new Path2D()
-  box(town, map.pads.town)
+  const water = [pathOf(shapes.shore, true), pathOf(shapes.sea, true)], paved = new Path2D(), town = new Path2D(), buildings = new Path2D()
+  box(town, map.pads.town); box(town, map.pads.amara)
   for (const area of shapes.areas) box(paved, area)
   for (const item of [HOUSE.building, HOUSE.garage, HOME_AIRFIELD.hangar, AIRPORT.terminal, ...AIRPORT.hangars, CAPITAL.house]) box(buildings, item)
   const runways = [HOME_AIRFIELD.runway, AIRPORT.runway, CAPITAL.runway].map(({ x, z, length, width, heading }) => {
@@ -51,8 +51,8 @@ export function createPainter(map) {
       wash.addColorStop(0, `${fade}00`); wash.addColorStop(1, fade); ctx.fillStyle = wash
       ctx.fillRect(x > 0 ? inner : -edge, z > 0 ? inner : -edge, x ? edge - inner : edge * 2, z ? edge - inner : edge * 2)
     }
-    ctx.fillStyle = '#1d4a59'; ctx.fill(shore)
-    ctx.lineWidth = 1.5 * px; ctx.strokeStyle = '#4d8c9b'; ctx.stroke(shore)
+    ctx.fillStyle = '#1d4a59'; ctx.lineWidth = 1.5 * px; ctx.strokeStyle = '#4d8c9b'
+    for (const shore of water) { ctx.fill(shore); ctx.stroke(shore) }
     ctx.fillStyle = 'rgba(214, 226, 216, .11)'; ctx.fill(town)
     ctx.fillStyle = '#56645d'; ctx.fill(paved)
     // Runways keep a readable width when zoomed out.

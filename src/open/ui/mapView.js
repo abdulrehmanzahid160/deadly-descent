@@ -1,5 +1,6 @@
 // Map geometry without a canvas: projection, simplified road shapes, relief pixels and routes. Runs in Node.
 import { clamp, lerp, smoothstep } from '../core/noise.js'
+import { sandAt, shoreAt } from '../core/sea.js'
 
 /** A view puts world point (x, z) at pixel (px, py), `scale` pixels per metre, with heading `turn` pointing up. */
 export function project(view, x, z, out = {}) {
@@ -81,7 +82,7 @@ export function simplify(points, tolerance) {
 }
 
 const ORDER = { drive: 0, street: 1, road: 2, pass: 3, highway: 4 }
-/** Roads as short point lists (widest last), the shoreline, and the paved areas. */
+/** Roads as short point lists (widest last), the shorelines of the lake and the sea, and the paved areas. */
 export function buildShapes(map) {
   const roads = map.roads.map(road => {
     const points = []
@@ -95,7 +96,11 @@ export function buildShapes(map) {
     while (k < 1.5 && wet(k)) k += .01
     shore.push(lake.x + Math.cos(a) * lake.rx * k, lake.z + Math.sin(a) * lake.rz * k)
   }
-  return { roads, shore, areas: map.areas, half: map.half }
+  // The sea reaches the edge of the map in the west and in the south.
+  const sea = []
+  for (let x = -map.half; x < map.half; x += 16) { const z = shoreAt(x); if (z >= map.half) break; sea.push(x, z) }
+  const east = sea.at(-2); sea.push(east + 16, map.half, -map.half, map.half)
+  return { roads, shore, sea: simplify(sea.slice(0, -4), .5).concat(sea.slice(-4)), areas: map.areas, half: map.half }
 }
 
 /** Shaded relief as RGBA pixels: dark ground lit from the north-west, contour lines, pale summits. */
@@ -109,7 +114,8 @@ export function reliefPixels(map, size) {
     const shade = clamp(.35 + light * .85, .3, 1.7), high = smoothstep(120, 300, h)
     const slope = Math.hypot(gx, gz) * step / CONTOUR, f = h / CONTOUR, line = clamp(1 - Math.abs(f - Math.round(f)) / Math.max(slope, .02) * 1.1, 0, 1) * smoothstep(.02, .06, slope) * 11
     const p = (j * size + i) * 4
-    out[p] = lerp(31, 92, high) * shade + line; out[p + 1] = lerp(46, 104, high) * shade + line; out[p + 2] = lerp(43, 106, high) * shade + line; out[p + 3] = 255
+    const x = i * step - map.half, z = j * step - map.half, sand = z > 1200 ? sandAt(x, z) : 0
+    out[p] = lerp(lerp(31, 92, high), 128, sand) * shade + line; out[p + 1] = lerp(lerp(46, 104, high), 116, sand) * shade + line; out[p + 2] = lerp(lerp(43, 106, high), 84, sand) * shade + line; out[p + 3] = 255
   }
   return out
 }

@@ -27,9 +27,9 @@ export function createGrass({ shared }) {
       vec4 facts = texture2D(uSurface, (at + 2052.) / 4104.); float edge = texture2D(uEdge, at / 4096. + .5).r * 32. - 4.;
       vec4 macro = macroNoise(at), mid = midNoise(at);
       float y = groundHeight(at), away = distance(vec3(at.x, y, at.y), uEye);
-      // None on roads, lawns (facts.z < 0), in woods, on the beach, in snow or on steep ground.
+      // None on roads, lawns (facts.z < 0), on sand (facts.w > 1), in woods, on the beach, in snow or on steep ground.
       float tall = (1. - smoothstep(field * .30, field * .48, away)) * smoothstep(2.3, 3.6, edge + aSeed.z - .5) * step(-.02, facts.z) * (1. - smoothstep(.25, .7, facts.z + (mid.b - .5) * .3))
-        * smoothstep(17.3, 18.4, y) * (1. - smoothstep(150., 182., y)) * step(dot(facts.xy, facts.xy), .3);
+        * smoothstep(17.3, 18.4, y) * (1. - smoothstep(150., 182., y)) * step(dot(facts.xy, facts.xy), .3) * step(facts.w, 1.15);
       vKind = floor(clamp(mid.g * 3.2 - .5 + (aSeed.z - .5) * 1.3, 0., 2.99)); if (fract(aSeed.z * 13.7) < .16 * smoothstep(.42, .68, mid.r)) vKind = 3.;
       float size = .55 + fract(aSeed.z * 5.3) * .55, turn = aSeed.z * 39.;
       vec3 blades = vec3(position.x * cos(turn) - position.z * sin(turn), position.y, position.x * sin(turn) + position.z * cos(turn)) * vec3(1.25, .78, 1.25) * size;

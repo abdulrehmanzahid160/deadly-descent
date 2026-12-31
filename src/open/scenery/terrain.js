@@ -1,6 +1,7 @@
 // The map's ground. One draw call: square patches of a shared grid, placed per instance and shaped by a height texture.
 import * as THREE from 'three'
 import { clamp, lerp, smoothstep } from '../core/noise.js'
+import { sandAt } from '../core/sea.js'
 import { GROUND, instanceAttribute, upload } from './shared.js'
 import { dataTexture } from './textures.js'
 
@@ -53,15 +54,15 @@ function edgeTexture(map) {
   return dataTexture(data, size, size, { format: THREE.RedFormat, wrap: THREE.ClampToEdgeWrapping, mipmaps: false })
 }
 
-/** Normal x and z (half floats, so gentle slopes do not band), forest density (-1 = mown lawn) and a soft hollow shade. */
+/** Normal x and z (half floats, so gentle slopes do not band), forest density (-1 = mown lawn) and a soft hollow shade, plus 2 on sand. */
 function surfaceTexture(map, rules, forest) {
   const { side, heights, cell } = map, data = new Uint16Array(side * side * 4), half = THREE.DataUtils.toHalfFloat
   const at = (i, j) => heights[clamp(j, 0, side - 1) * side + clamp(i, 0, side - 1)]
   for (let j = 0, k = 0; j < side; j++) for (let i = 0; i < side; i++, k += 4) {
     const nx = at(i - 1, j) - at(i + 1, j), nz = at(i, j - 1) - at(i, j + 1), l = Math.hypot(nx, nz, 2 * cell)
     const around = (at(i - 3, j) + at(i + 3, j) + at(i, j - 3) + at(i, j + 3)) / 4 - at(i, j)
-    const lawn = 1 - smoothstep(-3, 9, rules.padEdge(i * cell - map.half, j * cell - map.half))
-    data[k] = half(nx / l); data[k + 1] = half(nz / l); data[k + 2] = half(lerp(forest[j * side + i], -1, lawn)); data[k + 3] = half(1 - .42 * smoothstep(0, 14, around))
+    const x = i * cell - map.half, z = j * cell - map.half, sand = z > 1200 ? sandAt(x, z) : 0, lawn = (1 - smoothstep(-3, 9, rules.padEdge(x, z))) * (1 - sand)
+    data[k] = half(nx / l); data[k + 1] = half(nz / l); data[k + 2] = half(lerp(forest[j * side + i], -1, lawn)); data[k + 3] = half(lerp(1 - .42 * smoothstep(0, 14, around), 3, sand))
   }
   return dataTexture(data, side, side, { type: THREE.HalfFloatType, wrap: THREE.ClampToEdgeWrapping, mipmaps: false })
 }
@@ -104,7 +105,8 @@ export function createTerrain({ map, rules, shared, forest }) {
     colour: `vec4 facts = texture2D(uSurface, (vAt.xz + 2052.) / 4104.);
       vec3 groundNormal = vec3(facts.x, sqrt(max(.02, 1. - dot(facts.xy, facts.xy))), facts.y);
       float edge = texture2D(uEdge, vAt.xz / 4096. + .5).r * 32. - 4.;
-      diffuseColor.rgb = groundColour(vAt, groundNormal, facts.z, edge, distance(vAt, cameraPosition)) * facts.w;`,
+      groundSand = clamp((facts.w - 1.) * .5, 0., 1.);
+      diffuseColor.rgb = groundColour(vAt, groundNormal, facts.z, edge, distance(vAt, cameraPosition)) * min(facts.w, 1.);`,
     surface: 'normal = toView(groundNormal);',
   })
   const mesh = new THREE.Mesh(geometry, material)
