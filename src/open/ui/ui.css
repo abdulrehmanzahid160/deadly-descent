@@ -325,7 +325,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-desk .dd-place { min-height: 2.55em; }
 .is-touch .dd-desk :is(.dd-place, .dd-link) { min-height: 44px; }
 .dd-security { max-width: 25em; display: grid; gap: .45em; }
-.dd-step { display: grid; grid-template-columns: minmax(0, 1fr) auto 2ch auto; gap: .5em; align-items: center; }
+.dd-step { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(2ch, max-content) auto; gap: .5em; align-items: center; }
 .dd-step output { text-align: center; font-variant-numeric: tabular-nums; }
 .dd-step button[aria-disabled='true'] { opacity: .5; cursor: default; }
 .is-touch .dd-step .dd-round { min-height: 44px; min-width: 44px; }

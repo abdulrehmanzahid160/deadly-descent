@@ -6,11 +6,12 @@ const COUNTS = [
   ['police', 'Police cars in the motorcade', 6],
   ['guards', 'Security cars at home', 12],
   ['bodyguards', 'Bodyguards on foot', 6],
+  ['soldiers', 'Soldiers on guard', 2, ['Normal', 'High', 'Highest']],
 ]
 
 const kilometres = metres => `${(Math.max(0, metres) / 1000).toFixed(1)} km`
 
-function Stepper({ field, label, max }) {
+function Stepper({ field, label, max, names }) {
   const { game } = useGame()
   const value = useHud(hud => hud.desk?.[field])
   if (value == null) return null
@@ -22,14 +23,14 @@ function Stepper({ field, label, max }) {
     <div className="dd-step" role="group" aria-label={label}>
       <span>{label}</span>
       <button type="button" className="dd-round" aria-label={`Fewer ${label}`} aria-disabled={value <= 0} onClick={() => step(-1)}>−</button>
-      <output aria-label={label}>{value}</output>
+      <output aria-label={label}>{names ? names[value] : value}</output>
       <button type="button" className="dd-round" aria-label={`More ${label}`} aria-disabled={value >= max} onClick={() => step(1)}>+</button>
     </div>
   )
 }
 
 export function Security() {
-  return <div className="dd-security">{COUNTS.map(([field, label, max]) => <Stepper key={field} field={field} label={label} max={max} />)}</div>
+  return <div className="dd-security">{COUNTS.map(([field, label, max, names]) => <Stepper key={field} field={field} label={label} max={max} names={names} />)}</div>
 }
 
 export function ServiceActions({ onDesk, open }) {
