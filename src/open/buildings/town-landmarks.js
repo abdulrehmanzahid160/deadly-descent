@@ -277,7 +277,7 @@ function clockTower(w) {
   w.solid(-a, -a, a, a, -.35, tip + .8)
 }
 
-function fountain(plan, w) {
+export function fountain(plan, w) {
   const radius = 3.9
   w.both(() => {
     w.lathe(GRANITE, 0, 0, [[radius, 0], [radius, .22], [3.7, .29], [3.65, .72], [3.82, .78], [3.82, .9], [3.46, .9], [3.46, .48]], 28)
