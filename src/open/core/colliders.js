@@ -61,7 +61,7 @@ export function createColliders() {
     for (let pass = 0; pass < 3; pass++) {
       let moved = false
       query(pos.x, pos.z, r, shape => {
-        if (pos.y + height < shape.minY || pos.y > shape.maxY - .05) return
+        if (pos.y + height < shape.minY || pos.y > shape.maxY - .05 || shape.step && shape.maxY < pos.y + .62) return // step: one walks up onto it.
         if (circleHit(shape, pos.x, pos.z, r, hit)) { pos.x += hit.nx * hit.depth; pos.z += hit.nz * hit.depth; moved = touched = true }
       })
       if (!moved) break

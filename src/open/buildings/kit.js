@@ -134,8 +134,8 @@ export function hip(w, { a, b, y, rise, eave = .6, m, t = .18, soffit = P.flat(0
   w.noCast(() => w.box(soffit, -A, y, -B, A, u, B, 't'))
 }
 /** Flat roof with a parapet. */
-export function flatRoof(w, x0, z0, x1, z1, y, { parapet = .5, wall, coping = P.flat(0xc6c4bd), deck = P.gravel(0xb5b1a8), t = .3 } = {}) {
-  w.both(() => w.flat(deck, x0, z0, x1, z1, y))
+export function flatRoof(w, x0, z0, x1, z1, y, { parapet = .5, wall, coping = P.flat(0xc6c4bd), deck = P.gravel(0xb5b1a8), t = .3, hole } = {}) {
+  w.both(() => { if (!hole) w.flat(deck, x0, z0, x1, z1, y); else for (const [a, b, c, d] of [[x0, z0, x1, hole[1]], [x0, hole[3], x1, z1], [x0, hole[1], hole[0], hole[3]], [hole[2], hole[1], x1, hole[3]]]) w.flat(deck, a, b, c, d, y) })
   const o = .06, ring = (a, b, c, d) => { w.both(() => w.box(wall, a, y - .02, b, c, y + parapet, d, 'bt')); w.noCast(() => w.box(coping, a - o, y + parapet, b - o, c + o, y + parapet + .08, d + o, '')) }
   ring(x0, z0, x1, z0 + t); ring(x0, z1 - t, x1, z1); ring(x0, z0 + t, x0 + t, z1 - t); ring(x1 - t, z0 + t, x1, z1 - t)
 }

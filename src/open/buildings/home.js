@@ -4,12 +4,11 @@ import { seeded } from '../core/noise.js'
 import { GLOW } from './mesh.js'
 import { P, DARK, IRON, GRANITE, WARM, lit, glassMat, put, reveal, storey, gable, flatRoof, glassRail } from './kit.js'
 import { lightPool, wallWash, bollardLight, planter, hedge, gardenTree, tuft, boulder, steps, umbrella, handrail } from './props.js'
-import { inside, glassWall, room, sofa, table, floorLamp, pendants, plantPot, shelves, bed, stair, chandelier, lounger, daySofa, firePit, pergola } from './luxury.js'
+import { glassWall, around, sofa, table, lounger, daySofa, firePit, pergola } from './luxury.js'
+import { F, C1, L2, C2, R2, E, RISE, DOOR, WELL, mansionRooms, mansionSolids } from './mansion.js'
 import { drawArea, helipad, line, ringMark } from './slabs.js'
 
 const STONE = P.rubble(0xf4ede2), TIMBER = P.boards(0xb07b4e), METAL = P.seam(0x474d52), PALE = P.plaster(0xece7dd), LIME = P.ashlar(0xddd4c4), PAVE = P.paving(0xd4cbbc), BEAM = P.beam(0x8d6440), SOFFIT = P.boards(0xa8744a)
-const F = .45, C1 = 4.35, L2 = 4.75, C2 = 7.8, R2 = 8.2 // Floor, ceiling, upper floor, its ceiling, roof deck.
-const E = 8.9, RISE = 3.7 // Eaves and gable of the entrance hall.
 
 // Walls by compass side; fn gets the length and a converter from frame coordinates to the position along the wall.
 const north = (w, x0, x1, z, fn) => w.wall(x1, z, x0, z, l => fn(l, x => x1 - x))
@@ -36,10 +35,11 @@ export function buildHome(plan, w) {
   floor.polished = true; plan.polished = { ceiling: 3.6, half: [8.9, 3.9], cell: 1.75 }
 
   buildGarage(w, garage, floor, Y)
-  w.at(rooms, -750, Y, 714, 0, () => furnish(w, random))
-  w.at(house, -750, Y, 714, 0, () => { buildHall(w); buildWings(w, random); buildGallery(w); buildTerraces(w, random) })
+  w.at(rooms, -750, Y, 714, 0, () => mansionRooms(w, random))
+  w.at(house, -750, Y, 714, 0, () => { buildHall(w); buildWings(w, random); buildGallery(w); buildTerraces(w, random); mansionSolids(w) })
   // Walkable heights of steps and terraces (world coordinates).
   slab(-772, 699.7, -756, 705, F); slab(-770.5, 699.34, -757.5, 699.7, F); slab(-770.5, 698.98, -757.5, 699.34, .3); slab(-770.5, 698.62, -757.5, 698.98, .15)
+  slab(-782, 705, -718, 725, F, 'concrete'); slab(-798.3, 710, -782, 720.4, F, 'concrete') // The floors of the house and of the gallery.
   slab(-782, 723, -713, 740, F); slab(-718, 712, -687, 731, F); slab(-713, 694, -687, 712, F); slab(-755, 702.4, -723, 706, F)
   slab(-769, 740, -759, 740.36, .3); slab(-769, 740.36, -759, 740.72, .15); slab(-713.36, 700, -713, 706, .3); slab(-713.72, 700, -713.36, 706, .15)
 
@@ -77,21 +77,21 @@ function buildGarage(w, zone, floor, Y) {
       // West wall: stone with a light wash from above; east side: glass to the gallery.
       w.quad(shown(P.rubble, 0xf4ede2, .6), [-X, 0, Z], [-X, 0, -Z], [-X, H, -Z], [-X, H, Z], { shade: [.6, .6, 1.15, 1.15] })
       w.box(P.flat(0xfff0d4, { glow: 4, mode: always }), -X, H - .05, -Z + .3, -X + .05, H - .01, Z - .3, 'wt')
-      w.frame([0, 0, 1], [0, 1, 0], [-1, 0, 0], X, 0, -Z, 0, () => glassWall(w, 0, Z * 2, 0, H, { n: 4, z: .08 }))
+      w.frame([0, 0, 1], [0, 1, 0], [-1, 0, 0], X, 0, -Z, 0, () => glassWall(w, 0, Z * 2, 0, H, { n: 4, z: .08, gap: 1 }))
     })
     north(w, -X, X, Z, len => backWall(w, len, H, shown))
     // Outer shell. The roof reaches over the front as a deep canopy.
-    w.both(() => { w.box(STONE, -X - .5, -.3, -Z - 1.8, -X, H, Z + .4, 'te'); w.box(PALE, -X, -.3, Z, X + 16.8, H, Z + .4, 'tn') })
+    w.both(() => { w.box(STONE, -X - .5, -.3, -Z - 1.8, -X, H, Z + .4, 'te'); w.box(PALE, -X, -.3, Z, X + 16.3, H, Z + .4, 'tn') })
     w.noCast(() => w.quad(STONE, [-X, 0, -Z], [-X, 0, -Z - 1.8], [-X, H, -Z - 1.8], [-X, H, -Z]))
-    plate(w, -X - 1.1, -Z - 2.4, X + 16.8, Z + 1, H, .62)
+    plate(w, -X - 1.1, -Z - 2.4, X + 16.3, Z + 1, H, .62)
     for (let i = 0; i < 9; i++) downlight(w, -8.6 + i * 2.15, H, -Z - 1.1)
     // Roof garden.
-    w.noCast(() => w.flat(P.deck(0xa98660), -X - .6, -Z - 1.9, X + 16.8, Z + .5, H + .635)); w.farOnly(() => w.flat(P.deck(0xa98660), -X - .6, -Z - 1.9, X + 16.8, Z + .5, H + .66))
-    north(w, -X - .8, X + 16.6, -Z - 2.1, len => glassRail(w, 0, len, H + .62, 0)); west(w, -X - .8, -Z - 2.1, Z + .7, len => glassRail(w, 0, len, H + .62, 0)); south(w, -X - .8, X + 16.6, Z + .7, len => glassRail(w, 0, len, H + .62, 0))
+    w.noCast(() => w.flat(P.deck(0xa98660), -X - .6, -Z - 1.9, X + 16.3, Z + .5, H + .635)); w.farOnly(() => w.flat(P.deck(0xa98660), -X - .6, -Z - 1.9, X + 16.3, Z + .5, H + .66))
+    north(w, -X - .8, X + 16.1, -Z - 2.1, len => glassRail(w, 0, len, H + .62, 0)); west(w, -X - .8, -Z - 2.1, Z + .7, len => glassRail(w, 0, len, H + .62, 0)); south(w, -X - .8, X + 16.1, Z + .7, len => glassRail(w, 0, len, H + .62, 0))
     const r = seeded(77); for (const x of [-8, -2, 4, 10, 16, 22]) w.in(x, H + .62, Z - .4, 0, () => planterBox(w, 0, 0, 3.4, .8, .55, r))
     w.in(3, H + .63, -2, 0, () => { sofa(w, 0, 1.2, 0, 3, 0xd9d2c4, P.fabric(0xd9d2c4)); sofa(w, -2.4, -.6, Math.PI / 2, 2.2, 0xd9d2c4, P.fabric(0xd9d2c4)); w.block(P.concrete(0x8c8880), 0, 0, -.4, 1.4, .36, .8) })
-    w.solid(-X - .5, -Z - 1.8, -X, Z + .4, -1, H + .62); w.solid(-X - .5, Z, X, Z + .4, -1, H + .62); w.solid(X, -Z, X + .16, Z, -1, H + .62)
-    w.solid(-X, Z - .62, X, Z, 0, 1, 'prop'); w.solid(-X - 1.1, -Z - 2.4, X + 16.8, Z + 1, H, H + .62, 'building', true)
+    w.solid(-X - .5, -Z - 1.8, -X, Z + .4, -1, H + .62); w.solid(-X - .5, Z, X, Z + .4, -1, H + .62); w.solid(X, -Z, X + .16, -2.2, -1, H + .62); w.solid(X, 0, X + .16, Z, -1, H + .62)
+    w.solid(-X, Z - .62, X, Z, 0, 1, 'prop'); w.solid(-X - 1.1, -Z - 2.4, X + 16.3, Z + 1, H, H + .62, 'building', true)
     west(w, -X - .5, -Z - 1.8, Z + .4, len => { for (const x of [2, 5.5, 9]) if (x < len) wallWash(w, x, 1.5, 1.6, 2.2) })
   })
 }
@@ -125,7 +125,7 @@ function buildHall(w) {
   const x0 = -22, x1 = -6, c = -14, front = -9, back = 11, k = RISE / 8, y = x => E + RISE - Math.abs(x - c) * k
   const gableGlass = () => {
     // Wall frame of the gable end, 16 m wide with its middle at 8.
-    storey(w, 16, F, E, LIME, [{ x: 1, w: 14, y: 0, h: E - F, fill: (q, h) => { reveal(q, LIME, 0, 0, h.w, h.h, .4); glassWall(q, 0, h.w, 0, h.h, { n: 7, rails: [3.1, 5.9], z: -.2, t: .1 }) } }])
+    storey(w, 16, F, E, LIME, [{ x: 1, w: 14, y: 0, h: E - F, fill: (q, h) => { reveal(q, LIME, 0, 0, h.w, h.h, .4); glassWall(q, 0, h.w, 0, h.h, { n: 7, rails: [3.1, 5.9], z: -.2, t: .1, gap: 3 }) } }])
     w.noCast(() => {
       const g = glassMat(0x6f8a92, .1); w.quad(g, [1, E, -.25], [15, E, -.25], [8, E + 7 * k, -.25], [8, E + 7 * k, -.25], { n: [0, 0, 1] })
       for (const x of [-6, -4, -2, 0, 2, 4, 6]) w.box(DARK, 8 + x - .05, E, -.34, 8 + x + .05, E + (7 - Math.abs(x)) * k, -.17, 'nbt')
@@ -134,7 +134,8 @@ function buildHall(w) {
     w.box(BEAM, .3, E - .22, -.1, 15.7, E + .1, .12, 'n')
   }
   north(w, x0, x1, front, gableGlass); south(w, x0, x1, back, gableGlass)
-  for (const [side, x] of [[west, x0], [east, x1]]) side(w, x, front, back, len => { w.both(() => w.pane(LIME, 0, 0, len, E, 0)) })
+  // Side walls, with the doorways to the wings on both floors.
+  for (const [side, x, names] of [[west, x0, ['library', 'study', '+master']], [east, x1, ['living', 'lounge', '+landingN', '+landingS']]]) side(w, x, front, back, (len, at) => w.both(() => storey(w, len, 0, E, LIME, names.map(name => { const up = name[0] === '+', [a, b] = DOOR[up ? name.slice(1) : name].map(at); return { x: Math.min(a, b), w: Math.abs(b - a), y: up ? L2 : F, h: 2.5, fill() {} } }).sort((p, q) => p.x - q.x))))
   w.farOnly(() => { north(w, x0, x1, front, () => w.pane(P.farModern(0xd8cfc0), 0, 0, 16, E, 0, { uv: [0, 0, 5, 3] })); south(w, x0, x1, back, () => w.pane(P.farModern(0xd8cfc0), 0, 0, 16, E, 0, { uv: [0, 0, 5, 3] })) })
   w.in(c, 0, -.75, Math.PI / 2, () => gable(w, { a: 10, b: 8, y: E, rise: RISE, eave: 1.5, verge: 3.75, m: METAL, soffit: SOFFIT, edge: P.seam(0x33383c), t: .34 }))
   // Portico: stone piers, timber posts, truss.
@@ -149,13 +150,13 @@ function buildHall(w) {
   for (const s of [-1, 1]) { w.bar(BEAM, [c + s * 5.4, E, zc], [c + s * 1.2, y(c + 1.2) - .3, zc], .15, 4); w.bar(BEAM, [c + s * 3.2, E, zc], [c + s * 3.2, y(c + 3.2) - .2, zc], .13, 4) }
   for (const x of [-19.4, -14, -8.6]) for (const z of [-11.4, -10]) downlight(w, x, y(x) - .02, z)
   // Doors: bronze pair in the glass front, with lanterns.
-  w.box(P.beam(0x5b3d28), c - 1.5, F, front - .16, c - .03, F + 3, front + .1, 'b'); w.box(P.beam(0x5b3d28), c + .03, F, front - .16, c + 1.5, F + 3, front + .1, 'b')
-  w.noCast(() => { for (const s of [-1, 1]) { w.box(P.metal(0xcaa66a), c + s * .22 - .03, F + .7, front - .28, c + s * .22 + .03, F + 2.4, front - .22, ''); for (let i = 0; i < 5; i++) w.box(P.beam(0x4a3020), c + s * .8 - .55, F + .3 + i * .54, front - .19, c + s * .8 + .5, F + .72 + i * .54, front - .16, 's') } for (const s of [-1, 1]) { w.block(DARK, c + s * 2.4, F + 2, front - .3, .26, .6, .26, ''); w.block(lit(0xffd59a, 6), c + s * 2.4, F + 2.06, front - .3, .28, .46, .28); w.glow(c + s * 2.4, F + 2.3, front - .5, 2, WARM) } })
+  // They stand open: one walks straight in.
+  for (const s of [-1, 1]) { const x = c + s * 1.06; w.box(P.beam(0x5b3d28), Math.min(x, x + s * .1), F, front - 1.22, Math.max(x, x + s * .1), F + 2.96, front - .16, 'b'); w.noCast(() => { for (let i = 0; i < 5; i++) w.box(P.beam(0x4a3020), Math.min(x, x - s * .03), F + .3 + i * .54, front - 1.12, Math.max(x, x - s * .03), F + .72 + i * .54, front - .26, ''); w.box(P.metal(0xcaa66a), x - s * .06 - .02, F + .7, front - 1.1, x - s * .06 + .02, F + 2.4, front - 1.04, '') }); w.solid(Math.min(x, x + s * .1), front - 1.22, Math.max(x, x + s * .1), front, F, F + 3) }
+  w.noCast(() => { for (const s of [-1, 1]) { w.block(DARK, c + s * 2.4, F + 2, front - .3, .26, .6, .26, ''); w.block(lit(0xffd59a, 6), c + s * 2.4, F + 2.06, front - .3, .28, .46, .28); w.glow(c + s * 2.4, F + 2.3, front - .5, 2, WARM) } })
   // Platform and steps.
   w.both(() => w.box(LIME, x0, -.2, -14.3, x1, F, front, 'bs')); steps(w, -20.5, -7.5, -15.38, 3, { m: LIME }); w.noCast(() => { w.flat(PAVE, x0, -14.3, x1, front, F + .008); for (let i = 0; i < 2; i++) w.box(lit(0xffd59a, 2.4), -20.4, .1 + i * .15, -15.39 + i * .36, -7.6, .125 + i * .15, -15.38 + i * .36, 'sewtb') })
   lightPool(w, c, -12, 7, WARM, F + .03); lightPool(w, c, -17.5, 7, WARM, .09, 4)
   const r = seeded(12); for (const x of [-21, -7]) w.in(x, 0, -15.6, 0, () => planter(w, r, { s: 1.1, tall: 2.7, tub: P.concrete(0x55575a) }))
-  w.solid(x0, front, x1, back, 0, E); w.solid(-16, -12, -12, 9, E, E + RISE)
 }
 
 // ---- west wing, long east wing with a floating timber storey, roof pavilion ----
@@ -163,48 +164,43 @@ function buildWings(w, random) {
   // West wing: stone below, timber above.
   const windows = (list, wall, opt) => list.map(([a, b, y, h]) => ({ x: a, w: b - a, y, h, fill: glazed(wall, opt) }))
   north(w, -32, -22, -8, () => { storey(w, 10, 0, L2, STONE, windows([[1.2, 4.4, 1, 2.9], [5.6, 8.8, 1, 2.9]], STONE), { ground: true, far: { m: P.farModern(0xb9ad9a), bays: 3 } }); storey(w, 10, L2, R2 + .6, TIMBER, windows([[1, 9, .5, 2.5]], TIMBER, { n: 5, r: .5 }), { far: { m: P.farModern(0x9a6d48), bays: 3 } }) })
-  south(w, -32, -22, 9, () => { storey(w, 10, 0, L2, STONE, windows([[1, 9, F, 3.4]], STONE, { n: 4 }), { ground: true, far: { m: P.farModern(0xb9ad9a), bays: 3 } }); storey(w, 10, L2, R2 + .6, TIMBER, windows([[1.4, 4.4, .1, 2.7], [5.6, 8.6, .1, 2.7]], TIMBER, { n: 2 }), { far: { m: P.farModern(0x9a6d48), bays: 3 } }) })
-  west(w, -32, -8, 9, () => { storey(w, 17, 0, L2, STONE, [], { ground: true, far: { m: STONE, bays: 6 } }); storey(w, 17, L2, R2 + .6, TIMBER, windows([[3, 4.2, .4, 2.6], [8, 9.2, .4, 2.6], [12.8, 14, .4, 2.6]], TIMBER, { n: 1 }), { far: { m: P.farPlain(0x9a6d48), bays: 5 } }) })
+  south(w, -32, -22, 9, () => { storey(w, 10, 0, L2, STONE, windows([[1, 9, F, 3.4]], STONE, { n: 4, gap: 2 }), { ground: true, far: { m: P.farModern(0xb9ad9a), bays: 3 } }); storey(w, 10, L2, R2 + .6, TIMBER, windows([[1.4, 4.4, .1, 2.7], [5.6, 8.6, .1, 2.7]], TIMBER, { n: 2 }), { far: { m: P.farModern(0x9a6d48), bays: 3 } }) })
+  west(w, -32, -8, 9, () => { storey(w, 17, 0, L2, STONE, [{ x: DOOR.gallery[0] + 8, w: 1.4, y: F, h: 2.5, fill() {} }], { ground: true, far: { m: STONE, bays: 6 } }); storey(w, 17, L2, R2 + .6, TIMBER, windows([[3, 4.2, .4, 2.6], [8, 9.2, .4, 2.6], [12.8, 14, .4, 2.6]], TIMBER, { n: 1 }), { far: { m: P.farPlain(0x9a6d48), bays: 5 } }) })
   flatRoof(w, -32, -8, -22, 9, R2, { wall: TIMBER, parapet: .6, coping: METAL, deck: P.gravel(0xbab4a8) })
-  room(w, -31.7, -7.5, -22.2, 1, F, C1, { open: 'n' }); room(w, -31.7, 1, -22.2, 8.6, F, C1, { open: 's' }); room(w, -31.7, -7.4, -22.2, 1, L2, C2, { open: 'n' }); room(w, -31.7, 1, -22.2, 8.6, L2, C2, { open: 's' })
-  w.solid(-32, -8, -22, 9, 0, R2, 'building', true)
-
   // Ground floor of the east wing: long glass front between stone.
   north(w, -6, 26, -8, (len, at) => {
-    const g = { n: 9, rails: [], r: .35 }
+    const g = { n: 9, rails: [], r: .35, gap: 1 }
     storey(w, len, 0, L2, STONE, [{ x: at(25), w: 5.6, y: F, h: C1 - F, fill: glazed(STONE, { n: 3 }) }, { x: at(17), w: 20.4, y: F, h: C1 - F, fill: glazed(STONE, g) }], { ground: true, far: { m: P.farModern(0xb9ad9a), bays: 9 } })
   })
-  south(w, -6, 26, 9, (len, at) => storey(w, len, 0, L2, STONE, [{ x: at(-3.4), w: 20.4, y: F, h: C1 - F, fill: glazed(STONE, { n: 9 }) }, { x: at(19), w: 5.6, y: F, h: C1 - F, fill: glazed(STONE, { n: 3 }) }], { ground: true, far: { m: P.farModern(0xb9ad9a), bays: 9 } }))
+  south(w, -6, 26, 9, (len, at) => storey(w, len, 0, L2, STONE, [{ x: at(-3.4), w: 20.4, y: F, h: C1 - F, fill: glazed(STONE, { n: 9, gap: 4 }) }, { x: at(19), w: 5.6, y: F, h: C1 - F, fill: glazed(STONE, { n: 3 }) }], { ground: true, far: { m: P.farModern(0xb9ad9a), bays: 9 } }))
   // Upper floor: a deep frame that floats 1.9 m over the terrace, with sliding louvre screens.
   const fz = -9.9, bz = 10.6, a = -6, b = 26, frame = P.plaster(0xf1ede5)
-  w.both(() => { w.box(frame, a, L2 - .42, fz, b, L2, bz, ''); w.box(frame, a, C2, fz, b, R2, bz, ''); w.box(frame, a, L2, fz, a + .4, C2, bz, 'tb'); w.box(frame, b - .4, L2, fz, b, C2, bz, 'tb') })
+  w.both(() => { around([a, fz, b, bz], WELL, (p, q, r, s) => { w.box(frame, p, L2 - .42, q, r, L2, s, ''); w.box(frame, p, C2, q, r, R2, s, '') }); let z = fz; for (const [p, q] of [DOOR.landingN, DOOR.landingS, [bz, bz]]) { w.box(frame, a, L2, z, a + .4, C2, p, 'tb'); if (q > p) w.box(frame, a, L2 + 2.5, p, a + .4, C2, q, 't'); z = q } w.box(frame, b - .4, L2, fz, b, C2, bz, 'tb') })
   w.noCast(() => { for (const [z0, z1] of [[fz + .15, -8.02], [9.02, bz - .15]]) w.quad(SOFFIT, [a, L2 - .425, z0], [b, L2 - .425, z0], [b, L2 - .425, z1], [a, L2 - .425, z1], { shade: .85 }); w.quad(SOFFIT, [a + .4, C2 - .005, fz + .1], [b - .4, C2 - .005, fz + .1], [b - .4, C2 - .005, -8], [a + .4, C2 - .005, -8], { shade: .9 }) })
   for (let i = 0; i < 8; i++) { downlight(w, -3.6 + i * 3.9, L2 - .43, -8.9); downlight(w, -3.6 + i * 3.9, C2 - .01, -8.9); downlight(w, -3.6 + i * 3.9, L2 - .43, 9.8) }
-  const upper = (len, at) => {
-    storey(w, len, L2, C2, TIMBER, [[-4.6, 3.2], [4.2, 12.6], [13.6, 16.6], [19.8, 24.6]].map(([p, q]) => { const s = Math.min(at(p), at(q)); return { x: s, w: q - p, y: .06, h: C2 - L2 - .12, fill: glazed(TIMBER, { r: .16 }) } }).sort((p, q) => p.x - q.x), { far: { m: P.farModern(0x9a6d48), bays: 9 } })
+  const upper = gap => (len, at) => {
+    storey(w, len, L2, C2, TIMBER, [[-4.6, 3.2], [4.2, 12.6], [13.6, 16.6], [19.8, 24.6]].map(([p, q]) => { const s = Math.min(at(p), at(q)); return { x: s, w: q - p, y: .06, h: C2 - L2 - .12, fill: glazed(TIMBER, { r: .16, ...(p === 4.2 ? { n: 4, gap } : {}) }) } }).sort((p, q) => p.x - q.x), { far: { m: P.farModern(0x9a6d48), bays: 9 } })
   }
-  north(w, a + .4, b - .4, -8, upper); south(w, a + .4, b - .4, 9, upper)
+  north(w, a + .4, b - .4, -8, upper(2)); south(w, a + .4, b - .4, 9, upper(1))
   north(w, a + .4, b - .4, fz + .12, len => { glassRail(w, 0, len, L2, 0); for (const x of [1.4, 9.8, 13, 27]) { w.box(DARK, x, L2 + .04, .16, x + 1.9, C2 - .04, .2, ''); for (let i = 0; i < 9; i++) w.box(TIMBER, x + .06 + i * .205, L2 + .08, .13, x + .17 + i * .205, C2 - .08, .24, 'nbt') } })
   south(w, a + .4, b - .4, bz - .12, len => glassRail(w, 0, len, L2, 0))
   // Stone chimney tower that ties the storeys together.
   w.both(() => w.box(STONE, 17, 0, -8.5, 19.4, 13.4, -5.4, 'b')); w.box(METAL, 16.85, 13.4, -8.65, 19.55, 13.56, -5.25, ''); w.box(DARK, 17.6, 13.56, -7.6, 18.8, 14, -6.3)
   north(w, 17, 19.4, -8.52, () => { wallWash(w, 1.2, 2, 1.8, 3.4); wallWash(w, 1.2, 9.6, 1.6, 3) })
-  flatRoof(w, a, fz, b, bz, R2, { wall: frame, parapet: .12, coping: METAL, deck: P.deck(0xb08d68), t: .3 })
+  flatRoof(w, a, fz, b, bz, R2, { wall: frame, parapet: .12, coping: METAL, deck: P.deck(0xb08d68), t: .3, hole: WELL })
   north(w, a + .2, b - .2, fz + .3, len => glassRail(w, 0, len, R2 + .12, 0)); south(w, a + .2, b - .2, bz - .3, len => glassRail(w, 0, len, R2 + .12, 0)); east(w, b - .3, fz + .3, bz - .3, len => glassRail(w, 0, len, R2 + .12, 0))
-  w.solid(-6, -8, 26, 9, 0, L2 - .4); w.solid(a, fz, b, bz, L2 - .42, R2, 'building', true); w.solid(17, -8.5, 19.4, -5.4, 0, 13.5)
   // Roof pavilion: glass on all sides under a thin plate.
   const p0 = 2, p1 = 17, q0 = -4.6, q1 = 6.6, py = R2 + .02, ph = 2.85
-  room(w, p0 + .1, q0 + .1, p1 - .1, q1 - .1, py, py + ph, { open: 'nsew' })
-  north(w, p0, p1, q0, len => glassWall(w, 0, len, py, py + ph, { n: 6 })); south(w, p0, p1, q1, len => glassWall(w, 0, len, py, py + ph, { n: 6 })); west(w, p0, q0, q1, len => glassWall(w, 0, len, py, py + ph, { n: 4 })); w.both(() => w.box(STONE, p1 - .3, py, q0 + 1, p1, py + ph, q1, 'bt'))
+  north(w, p0, p1, q0, len => glassWall(w, 0, len, py, py + ph, { n: 6 })); south(w, p0, p1, q1, len => glassWall(w, 0, len, py, py + ph, { n: 6 })); west(w, p0, q0, q1, len => glassWall(w, 0, len, py, py + ph, { n: 4 })); w.both(() => w.box(STONE, p1 - .3, py, q0 + 1.3, p1, py + ph, q1, 'bt'))
   w.farOnly(() => w.box(P.farModern(0x8d8a84), p0, py, q0, p1, py + ph, q1, 'bt'))
-  plate(w, p0 - 1.7, q0 - 1.9, p1 + 1.2, q1 + 1.9, py + ph, .34, { strip: 'nse' }); w.solid(p0, q0, p1, q1, py, py + ph + .34, 'building', true)
+  plate(w, p0 - 1.7, q0 - 1.9, p1 + 1.2, q1 + 1.9, py + ph, .34, { strip: 'nse' })
   for (const [x, z] of [[-3.6, -7.6], [-3.6, 6], [21.6, -7.6], [21.6, 8]]) w.in(x, R2 + .02, z, 0, () => planterBox(w, 0, 0, 2.6, .9, .6, random))
   w.in(22.4, R2 + .02, 0, 0, () => { sofa(w, 0, 1.8, 0, 3, 0xd9d2c4, P.fabric(0xdcd5c7)); sofa(w, 1.9, -.2, -Math.PI / 2, 2.4, 0xd9d2c4, P.fabric(0xdcd5c7)); firePitLow(w, 0, 0) })
   // Low stone end with a roof terrace, next to the pool.
   const side = (len, holes) => storey(w, len, 0, L2 + .5, STONE, holes, { ground: true, far: { m: STONE, bays: 3 } })
   north(w, 26, 32, -9, len => side(len, [{ x: 1.4, w: 3.2, y: 1, h: 2.7, fill: glazed(STONE, { n: 2 }) }])); south(w, 26, 32, 9, len => side(len, [{ x: 1.2, w: 3.6, y: F, h: 3.2, fill: glazed(STONE, { n: 2 }) }]))
-  east(w, 32, -9, 9, len => side(len, [{ x: 2.4, w: 13.2, y: F, h: 3.5, fill: glazed(STONE, { n: 6 }) }]))
-  room(w, 26.2, -8.6, 31.7, 8.6, F, C1, { open: 'nse' }); flatRoof(w, 26, -9, 32, 9, L2, { wall: STONE, parapet: .5, coping: METAL, deck: P.deck(0xb08d68) }); w.solid(26, -9, 32, 9, 0, L2, 'building', true)
+  east(w, 32, -9, 9, len => side(len, [{ x: 2.4, w: 13.2, y: F, h: 3.5, fill: glazed(STONE, { n: 6, gap: 2 }) }]))
+  flatRoof(w, 26, -9, 32, 9, L2, { wall: STONE, parapet: .5, coping: METAL, deck: P.deck(0xb08d68) })
   east(w, 31.8, -8.8, 8.8, len => glassRail(w, 0, len, L2 + .5, 0, { h: .6 })); w.in(29, L2 + .02, 0, 0, () => { umbrella(w, 0xe9e3d6, 1.9, 2.8) })
 }
 const planterBox = (w, x, z, sx, sz, h, random) => { w.block(P.concrete(0x6b6a67), x, 0, z, sx, h, sz, 'bt'); w.noCast(() => { w.flat(P.gravel(0x54412f), x - sx / 2 + .05, z - sz / 2 + .05, x + sx / 2 - .05, z + sz / 2 - .05, h - .04); for (let i = 0; i < sx / .55; i++) { const px = x - sx / 2 + .35 + i * .55; if (i % 3 === 1) w.blob(P.leaf(0x55753c), px, h + .22, z, [.36, .34, .34], { seg: 7, rows: 4, jitter: .3, random }) ; else tuft(w, px, z, .75, random, i % 2 ? 0xa8a268 : 0x86955a, h - .05) } }) }
@@ -214,47 +210,7 @@ const firePitLow = (w, x, z) => { w.block(P.concrete(0x7d7a74), x, 0, z, 1.3, .4
 function buildGallery(w) {
   const x0 = -48.2, x1 = -32, z0 = -4, z1 = 6.4, top = 3.66
   w.both(() => w.box(LIME, x0, -.2, z0 - .5, x1, F, z0, 'bs')); north(w, x0, x1, z0, len => { glassWall(w, 0, len, F, top, { n: 7 }) }); w.farOnly(() => north(w, x0, x1, z0, len => w.pane(P.farModern(0xb9ad9a), 0, 0, len, top, 0, { uv: [0, 0, 5, 1] })))
-  room(w, x0, z0 + .1, x1 - .05, z1, F, top, { open: 'nw', back: inside(P.boards, 0x8b5f3e, .75) })
   w.box(LIME, x0, -.2, z0, x0 + .1, F, z1, 'nsbt') // Closes the floor edge seen through the garage glass.
-  w.solid(x0, z0 - .1, x1, z1 + .4, 0, 4.2)
-}
-
-// ---- things seen through the glass (their own zone, only drawn when close) ----
-function furnish(w, random) {
-  w.noCast(() => {
-    // Hall: marble, stair, chandelier, sloping timber ceiling.
-    const c = -14, k = RISE / 8, z0 = -8.7, z1 = 3, marble = inside(P.ashlar, 0xe4dccd, .8), timber = inside(P.boards, 0xa8744a, .75)
-    room(w, -21.6, z0, -6.4, z1, F, E, { open: 'n', floor: marble, back: timber, ceiling: null })
-    for (const s of [-1, 1]) { const p = [[c + s * 7.6, E, z0], [c + s * 7.6, E, z1], [c, E + 7.6 * k, z1], [c, E + 7.6 * k, z0]]; w.quad(timber, ...(s > 0 ? p : [p[1], p[0], p[3], p[2]]), { shade: .9 }) }
-    w.quad(timber, [-6.4, E, z1], [-21.6, E, z1], [c, E + 7.6 * k, z1], [c, E + 7.6 * k, z1], { n: [0, 0, -1] })
-    stair(w, -20.6, .6, -11, 2.4, F, L2); w.box(inside(P.beam, 0xb98a5c, .7), -11, L2 - .3, -.4, -6.4, L2, z1, ''); w.quad(glassMat(0xa8c4c8, .12), [-6.4, L2, -.4], [-11, L2, -.4], [-11, L2 + 1, -.4], [-6.4, L2 + 1, -.4])
-    chandelier(w, c, 7.4, -4.2, 1.5); w.flat(inside(P.fabric, 0x8a3a2c, .6), c - 2, -7.6, c + 2, -1.4, F + .02)
-    w.in(0, F, 0, 0, () => { plantPot(w, -20.6, -7.6, 2.4, random); plantPot(w, -7.4, -7.6, 2.4, random); table(w, c, -3.6, 1.6, 1.6, .8); w.lathe(inside(P.flat, 0xd9d4c8, .6), c, -3.6, [[.12, .8], [.2, .95], [.16, 1.2], [.07, 1.3]], 10); w.blob(inside(P.flowers, 0xf1e3ea, .7), c, 1.6, -3.6, [.4, .36, .4], { seg: 8, rows: 5, jitter: .3, random }) })
-    north(w, -10.6, -7, 2.98, () => put(w, 'art1', .8, 5.3, 2.9, 7.5, .02, { glow: 0 }))
-    room(w, -21.6, 3.2, -6.4, 10.7, F, E, { open: 's', floor: marble, back: timber }); w.in(0, F, 0, 0, () => { table(w, c, 7.4, 5.2, 1.4); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) w.block(inside(P.fabric, 0xcdbfa9, .6), c - 2 + i, .1, 7.4 + s * 1.1, .5, .85, .5) }); pendants(w, c - 2.6, c + 2.6, 7.4, 4.4, 5, 1.7)
-    // Living room and kitchen on the north side.
-    const wall = inside(P.boards, 0x8b5f3e, .75)
-    room(w, -5.6, -7.7, 17, 1, F, C1, { open: 'n', back: wall }); room(w, 19.4, -7.7, 25.8, 1, F, C1, { open: 'n' })
-    w.in(0, F, 0, 0, () => {
-      north(w, -5.6, 17, .98, (len, at) => { shelves(w, at(3.4), at(-4.8), .3, 3.2); w.box(inside(P.rubble, 0xf4ede2, .85), at(9.4), 0, 0, at(4.6), C1 - F, .5, 'n'); w.box(P.flat(0x0d0d0d), at(8.6), .35, .4, at(5.4), 1.15, .52, 'n'); w.box(lit(0xff8f35, 3.2, GLOW.interior), at(8.3), .42, .5, at(5.7), .62, .53, 'n'); put(w, 'art1', at(12.6), .9, at(10.8), 2.8, .03) })
-      sofa(w, 7, -2.6, Math.PI, 4.2); sofa(w, 3.8, -4.4, Math.PI / 2, 3); sofa(w, 10.4, -4.4, -Math.PI / 2, 3); w.block(inside(P.beam, 0x4e3524, .5), 7, .1, -4.6, 1.8, .3, 1.1); w.flat(inside(P.fabric, 0xb9ab97, .6), 3, -6.4, 11, -2.2, .02)
-      floorLamp(w, 11.8, -2.4); floorLamp(w, 1.6, -6.2); plantPot(w, -4.6, -6.6, 2.1, random); plantPot(w, 15.9, -6.8, 2.2, random); table(w, -2, -4.4, 1.1, 2.6)
-      w.block(inside(P.ashlar, 0xe9e4da, .8), 22.6, 0, -4, 3.6, .95, 1.1); w.block(inside(P.flat, 0x2c3033, .5), 22.6, 0, .6, 5.6, 2.3, .6)
-    }); pendants(w, 21, 24.2, -4, C1, 3, 1.5); pendants(w, -3, -1, -4.4, C1, 2, 1.5)
-    // Lounge on the terrace side.
-    room(w, -5.6, 1.2, 17, 8.7, F, C1, { open: 's', back: wall }); room(w, 19.4, 1.2, 25.8, 8.7, F, C1, { open: 's' })
-    w.in(0, F, 0, 0, () => { sofa(w, 2, 4, 0, 4); sofa(w, 5, 5.8, Math.PI / 2 + Math.PI, 2.6); w.block(inside(P.beam, 0x4e3524, .5), 2, .1, 6, 1.6, .3, 1); floorLamp(w, -.8, 3.2); w.block(inside(P.flat, 0x2a5a46, .7), 12, .72, 5, 2.8, .16, 1.5); w.block(inside(P.beam, 0x5b3d28, .6), 12, 0, 5, 2.4, .72, 1.1); south(w, -5, 16, 1.25, () => { put(w, 'art1', 2, 1, 3.6, 2.7, .02); put(w, 'art0', 8, 1.1, 11, 2.6, .02) }); plantPot(w, 15.8, 7.8, 2.1, random) }); pendants(w, 10.6, 13.4, 5, C1, 3, 1.3)
-    // Bedrooms upstairs.
-    for (const [p, q, open] of [[-5.5, 3.6, 0], [3.8, 13, 1], [13.2, 17, 2], [19.4, 25.5, 0]]) {
-      room(w, p, -7.8, q, 1, L2, C2, { open: 'n', back: p > 13 ? undefined : wall }); room(w, p, 1.2, q, 8.8, L2, C2, { open: 's' })
-      w.in(0, L2, 0, 0, () => { const m = (p + q) / 2; if (open === 0) { bed(w, m, -.4, 0); bed(w, m, 2.6, Math.PI) } else if (open === 1) { sofa(w, m, -2, Math.PI, 3.2); floorLamp(w, m + 2.6, -2); sofa(w, m, 4, 0, 3.2); floorLamp(w, m - 2.6, 4) } else plantPot(w, m, -5.5, 2, random) })
-    }
-    w.in(0, L2, 0, 0, () => { bed(w, -27, -.6, 0); floorLamp(w, -24, -1) }); w.in(0, F, 0, 0, () => { sofa(w, -27, -2, Math.PI, 3); floorLamp(w, -24.4, -2.4); north(w, -31, -23, .95, () => shelves(w, .6, 7.4, .2, 3.2)); table(w, -27, 5, 2.4, 1.2) })
-    // Bar in the roof pavilion, spa next to the pool, art in the gallery.
-    w.in(0, R2 + .03, 0, 0, () => { w.block(inside(P.beam, 0x6d4a30, .6), 14, 0, 1.6, .8, 1.1, 6); sofa(w, 6, 3.4, 0, 4); sofa(w, 6, -2, Math.PI, 4); w.block(inside(P.ashlar, 0xe9e4da, .8), 6, .05, .8, 2, .32, 1.2); floorLamp(w, 3, 4) }); pendants(w, 13.99, 14.01, .2, R2 + 2.8, 1, 1); pendants(w, 13.99, 14.01, 3, R2 + 2.8, 1, 1)
-    w.in(0, F, 0, 0, () => { w.block(inside(P.water, 0x6fd8dc, .9), 29.6, 0, -4, 2.6, .55, 2.6); sofa(w, 28, 4, -Math.PI / 2 + Math.PI, 3); plantPot(w, 27, -7.6, 2.2, random)
-      north(w, -48.2, -32, 6.38, () => { put(w, 'art0', 2, .7, 5.4, 2.4, .03); put(w, 'art1', 7, .6, 8.7, 2.5, .03); put(w, 'art1', 9.4, .6, 11.1, 2.5, .03); shelves(w, 12.2, 15.6, .1, 2.9) }); sofa(w, -40, 2.4, Math.PI, 3.6); w.block(inside(P.beam, 0x4e3524, .5), -40, .1, .6, 1.5, .3, .9); floorLamp(w, -37.4, 2.6); plantPot(w, -33.2, -2.6, 2.1, random); plantPot(w, -46.8, 5, 2.1, random) })
-  })
 }
 
 // ---- terraces of the house ----
@@ -262,7 +218,7 @@ function buildTerraces(w, random) {
   const plateau = (x0, z0, x1, z1) => { w.both(() => w.box(LIME, x0, -.6, z0, x1, F - .005, z1, 'bt')); w.noCast(() => w.flat(PAVE, x0, z0, x1, z1, F)); w.farOnly(() => w.flat(PAVE, x0, z0, x1, z1, F)) }
   // Front terrace under the floating storey, with a planted edge.
   plateau(-5, -11.6, 27, -8); for (const x of [-1.4, 5, 11.4, 17.8, 24.2]) w.in(x, F, -11.1, 0, () => planterBox(w, 0, 0, 4.6, .8, .5, random)); w.solid(-4, -11.6, 26.6, -10.6, 0, 1.2, 'prop')
-  w.in(0, F, 0, 0, () => { daySofa(w, 6, -9, 0, 3); daySofa(w, 12.4, -9, 0, 3); w.block(P.concrete(0x8c8880), 9.2, 0, -9.6, 1, .4, .8) })
+  w.in(0, F, 0, 0, () => { daySofa(w, 5.2, -9, 0, 3); daySofa(w, 10.6, -9, 0, 3); w.block(P.concrete(0x8c8880), 7.9, 0, -9.6, 1, .4, .8) })
   // Rear terrace over the private runway.
   const z1 = 26; plateau(-32, 9, 37, z1)
   w.in(-14, 0, z1 + .72, Math.PI, () => steps(w, -5, 5, 0, 2, { m: LIME }))

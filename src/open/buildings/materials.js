@@ -14,7 +14,7 @@ float glowOf() {
   if (m == 1) return g;
   if (m == 2) return g * (.06 + .94 * step(fract(uTime * .8), .5));
   if (m == 3) { float s = aux.w / 255.; return s < .66 ? g * smoothstep(s * .9, s * .9 + .3, uNight) : 0.; }
-  if (m == 4) return -g * mix(.26, 1., uNight); // Negative: warm room light.
+  if (m == 4) return -g * mix(.42, 1., uNight); // Negative: warm room light.
   return g * step(fract(uTime * .7), .08);
 }`
 // Above SNOW_LINE everything that faces up carries snow: roofs, ledges and trees of the capital, not its cleared streets.

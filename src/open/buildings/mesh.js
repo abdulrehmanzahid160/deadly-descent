@@ -205,7 +205,8 @@ export class Writer {
   /** Solid box in the current frame, given by two corners. */
   solid(x0, z0, x1, z1, y0, y1, tag = 'building', landable = false) {
     const c = this.world((x0 + x1) / 2, 0, (z0 + z1) / 2), base = this.m[10]
-    this.plan.owned.push(this.plan.colliders.addBox({ x: c.x, z: c.z, hx: Math.abs(x1 - x0) / 2, hz: Math.abs(z1 - z0) / 2, heading: this.yaw, minY: base + y0, maxY: base + y1, tag, landable }))
+    const shape = this.plan.colliders.addBox({ x: c.x, z: c.z, hx: Math.abs(x1 - x0) / 2, hz: Math.abs(z1 - z0) / 2, heading: this.yaw, minY: base + y0, maxY: base + y1, tag, landable })
+    this.plan.owned.push(shape); return shape
   }
   post(x, z, r, y1, tag = 'pole') { const c = this.world(x, 0, z); this.plan.owned.push(this.plan.colliders.addCircle({ x: c.x, z: c.z, r, minY: c.y - 1, maxY: c.y + y1, tag })) }
   /** Glow sprite. size in metres; always: also shown by day; blink: 0 steady, 1 slow blink, 2 strobe. */

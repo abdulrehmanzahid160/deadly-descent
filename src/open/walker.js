@@ -43,7 +43,8 @@ export function createWalker({ map, colliders }) {
     // Too deep to wade, or a drop back onto the last safe spot when a wall of terrain is in the way.
     if (floor.surface === 'water' && floor.y < map.lake.y - 1.05) { me.x = fromX; me.z = fromZ; me.vx = me.vz = 0; floor = floorAt(me.x, me.z) }
     if (me.grounded && input.jump) { me.vy = 5.4; me.grounded = false }
-    if (me.grounded && me.y - floor.y < STEP_UP) me.y = floor.y
+    // On stairs and kerbs the body follows smoothly; a slope is never steeper than the pace.
+    if (me.grounded && me.y - floor.y < STEP_UP) { const rise = floor.y - me.y, most = dt * Math.max(2.6, me.speed * 1.4); me.y = Math.abs(rise) > .5 ? floor.y : me.y + clamp(rise, -most, most) }
     else {
       me.grounded = false; me.vy -= GRAVITY * dt; me.y += me.vy * dt
       if (me.y <= floor.y) { me.y = floor.y; me.vy = 0; me.grounded = true }
