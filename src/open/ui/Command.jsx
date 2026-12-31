@@ -1,6 +1,7 @@
 // The president's panel: money and taxes, decisions, and in the bunker the simulation and the launch.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ALERTS, BUDGETS, COUNTRY, estimate, EVENTS, INTERCEPTOR_COST, INTERCEPTORS_MAX, MISSILE_COST, SPEECHES, STEPS, TARGETS, TAXES, YIELDS } from '../government/country.js'
+import { STATE_ONE } from '../core/mapData.js'
 import { GREEN } from '../government/defence.js'
 import { useGame, useHud, useOverlayKeys } from './store.js'
 
@@ -134,7 +135,16 @@ function DefencePage({ gov }) {
   </>
 }
 
-const PAGES = { events: ['Events', EventsPage], defence: ['Defence', DefencePage], country: ['Country', CountryPage], decisions: ['Decisions', DecisionPage], simulation: ['Simulation', SimulationPage], launch: ['Launch', LaunchPage] }
+function CabinPage({ gov }) {
+  const { game: { government } } = useGame()
+  return <>
+    <p>The captain is ready. The flight takes less than a minute, and you can walk around on the way.</p>
+    <h3>Fly to</h3>
+    <ul className="dd-options">{STATE_ONE.stops.map(stop => <li key={stop.id}><button type="button" className="dd-place" aria-disabled={gov.stateOne?.at === stop.id} onClick={() => government.flyTo(stop.id)}><span>{stop.name}</span><small>{gov.stateOne?.at === stop.id ? 'You are here' : 'A car will be waiting'}</small></button></li>)}</ul>
+  </>
+}
+
+const PAGES = { cabin: ['Flight', CabinPage], events: ['Events', EventsPage], defence: ['Defence', DefencePage], country: ['Country', CountryPage], decisions: ['Decisions', DecisionPage], simulation: ['Simulation', SimulationPage], launch: ['Launch', LaunchPage] }
 
 /** Over the picture while the player is outside: what is said, what is being watched, and an attack. */
 export function Occasion() {
@@ -153,8 +163,8 @@ function Overlay() {
 }
 
 export default function Command({ keysRef }) {
-  const { game } = useGame(), gov = useHud(hud => hud.government), bunker = gov.panel === 'command', tower = gov.panel === 'tower', names = tower ? ['defence'] : bunker ? ['launch', 'defence', 'simulation', 'decisions', 'country'] : ['country', 'decisions', 'events']
-  const [page, setPage] = useState(() => gov.decision ? 'decisions' : names[0]), root = useRef(null), watching = WATCHING.has(gov.phase), locked = gov.phase === 'countdown'
+  const { game } = useGame(), gov = useHud(hud => hud.government), bunker = gov.panel === 'command', tower = gov.panel === 'tower', cabin = gov.panel === 'cabin', names = cabin ? ['cabin'] : tower ? ['defence'] : bunker ? ['launch', 'defence', 'simulation', 'decisions', 'country'] : ['country', 'decisions', 'events']
+  const [page, setPage] = useState(() => gov.decision && !cabin ? 'decisions' : names[0]), root = useRef(null), watching = WATCHING.has(gov.phase), locked = gov.phase === 'countdown'
   const raided = (bunker || tower) && gov.raid.phase !== 'quiet', shown = locked || watching || gov.phase === 'result' ? 'launch' : raided ? 'defence' : gov.phase === 'simulation' ? 'simulation' : names.includes(page) ? page : names[0], Page = PAGES[shown][1]
   useLayoutEffect(() => { (root.current?.querySelector('[role=tab][aria-selected=true]') || root.current)?.focus({ preventScroll: true }) }, [])
   useOverlayKeys(keysRef, event => {
@@ -172,7 +182,7 @@ export default function Command({ keysRef }) {
   })
   if (watching) return <div className="dd-watch"><button type="button" className="dd-link" onClick={() => game.government.skip()}>Skip <kbd aria-hidden="true">F</kbd></button></div>
   return <section ref={root} className="dd-command" role="dialog" aria-modal="true" aria-labelledby="dd-command-title" tabIndex={-1} data-game-input-block>
-    <header><h2 id="dd-command-title" className="dd-display">{tower ? 'Control tower' : bunker ? 'War room' : COUNTRY}</h2>{!locked && <button type="button" className="dd-link" onClick={() => game.government.close()}>{tower ? 'Go down' : 'Leave'}</button>}</header>
+    <header><h2 id="dd-command-title" className="dd-display">{cabin ? 'State One' : tower ? 'Control tower' : bunker ? 'War room' : COUNTRY}</h2>{!locked && <button type="button" className="dd-link" onClick={() => game.government.close()}>{tower ? 'Go down' : cabin ? 'Back' : 'Leave'}</button>}</header>
     {names.length > 1 && <div className="dd-tabs" role="tablist">{names.map(name => <button key={name} type="button" role="tab" aria-selected={shown === name} aria-disabled={locked || raided} onClick={() => { if (locked || raided) return; if (gov.phase !== 'idle') game.government.clear(); setPage(name) }}>{PAGES[name][0]}{name === 'decisions' && gov.decision && <i aria-label="waiting" />}</button>)}</div>}
     <div className="dd-command-page"><Page gov={gov} bunker={bunker} /></div>
   </section>

@@ -91,7 +91,7 @@ export function createBuildings({ scene, map, colliders, quality = 'medium', onl
   for (const zone of plan.zones.values()) for (const g of Object.values(zone.sets)) if (g) stats.triangles += g.triangles
   plan.zones.clear() // The buffers now live in the geometries.
   return {
-    update, setNight, sidewalks: plan.sidewalks, parking: plan.parking, surfaceAt: plan.ground.surfaceAt, stats,
+    update, setNight, sidewalks: plan.sidewalks, doors: plan.doors, parking: plan.parking, surfaceAt: plan.ground.surfaceAt, stats,
     setQuality(q) { reach = REACH[q] || 1 },
     destroy() {
       root.removeFromParent(); geometries.forEach(g => g.dispose()); moving.forEach(item => item.dispose()); extra.forEach(m => m.dispose()); materials.dispose()

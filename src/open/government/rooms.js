@@ -3,15 +3,18 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CAPITAL } from '../core/mapData.js'
+import { buildCabin, buildFlat, escortShape, HOMES, HOME_ROOMS, HOME_SPOTS } from './homes.js'
 
 export const ROOMS = {
   office: { y: 170, hx: 8.5, hz: 6, height: 4.8, surface: 'wood', arrive: { x: -6.6, z: 0, heading: Math.PI / 2 }, fromLift: { x: 6.6, z: 0, heading: -Math.PI / 2 } },
   bunker: { y: 110, hx: 12, hz: 9, height: 6.4, surface: 'concrete', arrive: { x: -9.4, z: 6.8, heading: 0 } },
+  ...HOME_ROOMS,
 }
 /** Things to use, in room axes. */
 export const SPOTS = {
   office: [{ id: 'exit', x: -7.7, z: 0, r: 1.7, text: 'Go outside' }, { id: 'down', x: 7.7, z: 0, r: 1.7, text: 'Take the lift to the bunker' }, { id: 'desk', x: 0, z: 3.4, r: 2.1, text: 'Run the country' }],
   bunker: [{ id: 'up', x: -9.4, z: 8.2, r: 1.8, text: 'Take the lift up' }, { id: 'command', x: 0, z: 3, r: 2.2, text: 'Take command' }],
+  ...HOME_SPOTS,
 }
 export const SCREEN = { x: 0, y: 3.45, z: -8.72, w: 14.4, h: 5.4 }
 export const origin = name => ({ x: CAPITAL.house.x, y: ROOMS[name].y, z: CAPITAL.house.z })
@@ -32,6 +35,9 @@ function makeMaterials() {
     g.fillStyle = '#04080c'; g.fillRect(0, 0, w, h)
     for (let k = 0; k < 2; k++) { const x0 = k * 256 + 10; g.strokeStyle = '#1c6d8a'; g.lineWidth = 1; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(x0, 20 + i * 26); g.lineTo(x0 + 236, 20 + i * 26); g.stroke() } g.strokeStyle = k ? '#ffb347' : '#46f0c8'; g.lineWidth = 3; g.beginPath(); for (let x = 0; x < 236; x += 6) g.lineTo(x0 + x, 120 + Math.sin(x * .05 + k * 2) * 40 + Math.random() * 14); g.stroke(); g.fillStyle = '#8fd8ea'; for (let i = 0; i < 6; i++) g.fillRect(x0 + 6, 190 + i * 9, 40 + Math.random() * 150, 4) }
   })
+  const tiles = canvas(128, 128, (g, w, h) => { g.fillStyle = '#9fb0b4'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = `hsl(195 14% ${82 + Math.random() * 7}%)`; g.fillRect(i * 32 + 1, j * 32 + 1, 30, 30) } })
+  const carpet = canvas(256, 256, (g, w, h) => { g.fillStyle = '#23365a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 5000, ['#1a2947', '#304a78'], 2); g.fillStyle = '#c0a060'; for (const [x, y] of [[64, 64], [192, 192]]) for (let k = 0; k < 4; k++) { g.save(); g.translate(x, y); g.rotate(k * Math.PI / 2); g.beginPath(); g.moveTo(0, -16); g.lineTo(4, -4); g.lineTo(-4, -4); g.fill(); g.restore() } })
+  const tv = canvas(512, 288, (g, w, h) => { const k = g.createLinearGradient(0, 0, w, h); k.addColorStop(0, '#0c2447'); k.addColorStop(1, '#1f5f8b'); g.fillStyle = k; g.fillRect(0, 0, w, h); g.fillStyle = '#b9d6ea'; for (const [x, y] of [[120, 120], [220, 80], [330, 130]]) { g.beginPath(); g.moveTo(x - 90, 210); g.lineTo(x, y); g.lineTo(x + 90, 210); g.fill() } g.fillStyle = '#c22a24'; g.fillRect(0, 222, w, 66); g.fillStyle = '#fff'; g.font = '800 34px Arial'; g.fillText('WHITECROWN NEWS', 22, 266) })
   const std = (options, repeat) => { const m = new THREE.MeshStandardMaterial(options); m.userData.repeat = repeat; return m }
   const lit = (color, strength = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength) })
   return {
@@ -39,6 +45,8 @@ function makeMaterials() {
     gold: std({ color: 0xd2a544, metalness: 1, roughness: .28 }), leather: std({ color: 0x5b2c1c, roughness: .45 }), navy: std({ color: 0x1b3158, roughness: .8 }), curtain: std({ color: 0x7a2230, roughness: .9 }), books: std({ map: books, roughness: .8 }, 0),
     rug: std({ map: rug, roughness: .95 }, 0), painting: std({ map: painting, roughness: .6 }, 0), steel: std({ color: 0xaeb6bc, metalness: 1, roughness: .32 }), dark: std({ color: 0x1b1f23, roughness: .55 }), black: std({ color: 0x0c0e10, roughness: .4 }),
     concrete: std({ map: concrete, roughness: .92 }, 3), floor: std({ map: floor, roughness: .28, metalness: .1 }, 2), grey: std({ color: 0x5d666d, roughness: .6, metalness: .3 }), olive: std({ color: 0x4d5a45, roughness: .6, metalness: .3 }), yellow: std({ color: 0xe0ac20, roughness: .6 }), red: std({ color: 0xb3221b, roughness: .4 }),
+    oakfloor: std({ map: wood, color: 0xe8d3b4, roughness: .45 }, 2), oak: std({ color: 0xb98d60, roughness: .55 }), linen: std({ color: 0xe3d9c6, roughness: .9 }), mist: std({ color: 0xcfd9dc, roughness: .85 }), sage: std({ color: 0x74846a, roughness: .9 }), terracotta: std({ color: 0xb8623f, roughness: .9 }), leaf: std({ color: 0x3f6a35, roughness: .8 }), tile: std({ map: tiles, roughness: .25 }, 1),
+    ivory: std({ color: 0xe6dcc8, roughness: .5 }), carpet: std({ map: carpet, roughness: 1 }, 1.4), flower: std({ color: 0xe9b7c4, roughness: .9 }), tv: new THREE.MeshBasicMaterial({ map: tv }),
     white: std({ color: 0xf4f2ea, roughness: .6 }), fire: lit(0xff7a2a, 2.4), lamp: lit(0xffe2b0, 2.6), tube: lit(0xdfeeff, 3), blue: lit(0x2f8fff, 1.6), led: new THREE.MeshBasicMaterial({ map: racks }), monitor: new THREE.MeshBasicMaterial({ map: consoles }), alarm: lit(0x5a0d08, 1), key: lit(0xff3a22, 1.4), green: lit(0x46f09a, 1.2),
   }
 }
@@ -167,13 +175,24 @@ export const BEACONS = [[-11, -4], [11, -4], [-11, 5.4], [11, 5.4]]
 export function createRooms({ scene, colliders, screens, view }) {
   const materials = makeMaterials(), groups = {}, solids = {}, live = []
   const lights = Array.from({ length: 5 }, () => { const light = new THREE.PointLight(0xffffff, 0, 26, 1.7); light.visible = false; scene.add(light); return light })
-  for (const [name, build] of [['office', buildOffice], ['bunker', buildBunker]]) {
+  for (const [name, build] of [['office', buildOffice], ['bunker', buildBunker], ...HOMES.map((id, i) => [id, b => buildFlat(b, i)]), ['cabin', buildCabin]]) {
     const group = new THREE.Group(), b = builder(materials), o = origin(name), { hx, hz, height } = ROOMS[name]
     group.name = `room ${name}`; group.position.set(o.x, o.y, o.z); group.visible = false; scene.add(group); groups[name] = group
     build(b)
     for (const [x0, z0, x1, z1] of [[-hx - 1, -hz - 1, hx + 1, -hz], [-hx - 1, hz, hx + 1, hz + 1], [-hx - 1, -hz, -hx, hz], [hx, -hz, hx + 1, hz]]) b.solid(x0, z0, x1, z1, -.5, height, 'building')
-    solids[name] = b.build(group, ['cream', 'wall', 'concrete', 'parquet', 'floor'])
+    solids[name] = b.build(group, ['cream', 'wall', 'concrete', 'parquet', 'floor', 'linen', 'mist', 'oakfloor', 'carpet', 'tile', 'ivory'])
   }
+  // The street behind the windows of the homes.
+  const street = new THREE.MeshBasicMaterial({ map: view }); for (const id of HOMES) { const pane_ = new THREE.Mesh(new THREE.PlaneGeometry(22, 9.3), street); pane_.position.set(0, 1.9, -9); groups[id].add(pane_) }
+  // Sky and two fighters outside the cabin of State One.
+  const heaven = canvas(1024, 512, (g, w, h) => {
+    const k = g.createLinearGradient(0, 0, 0, h); k.addColorStop(0, '#2c6cb8'); k.addColorStop(.55, '#a8cdea'); k.addColorStop(.62, '#e9f2f8'); k.addColorStop(1, '#c9d8e4'); g.fillStyle = k; g.fillRect(0, 0, w, h)
+    for (let i = 0; i < 170; i++) { const x = Math.random() * w, y = h * (.6 + Math.random() * .38), r = 14 + Math.random() * 46; for (const o of [-w, 0, w]) { const c = g.createRadialGradient(x + o, y, 0, x + o, y, r); c.addColorStop(0, 'rgba(255,255,255,.5)'); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.fillRect(x + o - r, y - r, r * 2, r * 2) } }
+  })
+  heaven.repeat.set(2, 1); const sky = new THREE.MeshBasicMaterial({ map: heaven }), ground = new THREE.MeshBasicMaterial({ color: 0x9fb2c0 }), escorts = []
+  const skies = [-1, 1].map(s => { const mesh = new THREE.Mesh(new THREE.PlaneGeometry(120, 34), sky); mesh.position.set(s * 26, -4.5, 0); mesh.rotation.y = -s * Math.PI / 2; groups.cabin.add(mesh); return mesh })
+  { const shape = mergeGeometries(escortShape().map(g => { for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name); return g })), m = new THREE.MeshBasicMaterial({ color: 0x5c6a78 }); m.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = normal.y;'); shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .72 + .5 * vUp;') }; for (const s of [-1, 1]) { const jet = new THREE.Mesh(shape, m); jet.visible = false; groups.cabin.add(jet); escorts.push({ jet, s }) } }
+  const flight = { on: false, night: 0 }
   // The view behind the office windows, wider than the wall so that it shifts a little as one walks.
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(30, 12.7), new THREE.MeshBasicMaterial({ map: view })); outside.position.set(0, 2.4, 9.6); outside.rotation.y = Math.PI; groups.office.add(outside)
   const pane = (material, x, y, z, w, h, turn = 0) => { const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material); mesh.position.set(x, y, z); mesh.rotation.y = -turn; groups.bunker.add(mesh); return mesh }
@@ -189,10 +208,12 @@ export function createRooms({ scene, colliders, screens, view }) {
   function place(name) {
     const o = origin(name), set = (i, x, y, z, color, power, distance = 26) => { const l = lights[i]; l.position.set(o.x + x, o.y + y, o.z + z); l.color.set(color); l.intensity = l.userData.power = power; l.distance = distance }
     if (name === 'office') { set(0, 0, 3.7, -.9, 0xffd9a0, 42); set(1, -5, 2.8, 4.6, 0xdce9ff, 26); set(2, 5, 2.8, 4.6, 0xdce9ff, 26); set(3, 0, .7, -4.7, 0xff8a3c, 5, 9); set(4, -1.2, 1.5, 3.4, 0xffd9a0, 3, 6) }
+    else if (name === 'cabin') { set(0, 0, 2.1, -13, 0xffe2b8, 7, 9); set(1, 0, 2.1, -7.4, 0xffe2b8, 9, 9); set(2, 0, 2.1, -1.6, 0xffe2b8, 9, 9); set(3, 0, 2.1, 3.6, 0xffe2b8, 9, 9); set(4, 0, 2.1, 10, 0xffe2b8, 9, 10) }
+    else if (HOMES.includes(name)) { set(0, -3.4, 2.5, -1.6, 0xffdfb0, 13, 12); set(1, -1, 1.7, 2, 0xffd9a0, 8, 8); set(2, 4.4, 2.5, -2.4, 0xffdfb0, 9, 9); set(3, 4.4, 2.5, 3, 0xf2f6ff, 9, 8); set(4, -3.4, 1.8, -4.3, 0xdce9ff, 6, 8) }
     else { set(0, -5.5, 5.3, 3, 0xdbe8ff, 78); set(1, 5.5, 5.3, 3, 0xdbe8ff, 78); set(2, 0, 4.4, -4.6, 0x7ab8ff, 46); set(3, -9, 4.4, 1, 0xff2010, 0); set(4, 9, 4.4, 1, 0xff2010, 0) }
   }
   return {
-    materials, objects: [...Object.values(groups), ...lights],
+    materials, flight, objects: [...Object.values(groups), ...lights],
     get shown() { return shown },
     /** Takes the room out of the picture for a moment, without leaving it. */
     dim(on) { for (const [id, group] of Object.entries(groups)) group.visible = !on && id === shown; for (const light of lights) light.visible = !on && !!shown },
@@ -208,6 +229,10 @@ export function createRooms({ scene, colliders, screens, view }) {
     /** alarm 0..1: how far the war room has gone over to red light. */
     update(dt, alarm = 0) {
       time += dt
+      if (shown === 'cabin') {
+        heaven.offset.x += dt * (flight.on ? .012 : 0); const day = 1 - flight.night * .88; sky.color.setRGB(day, day, day + flight.night * .06); for (const mesh of skies) mesh.material = flight.on ? sky : ground; ground.color.setRGB(.5 * day, .58 * day, .65 * day)
+        escorts.forEach(({ jet, s }, i) => { jet.visible = flight.on && flight.escort; jet.position.set(s * (13 + Math.sin(time * .3 + i) * .8), -1.5 + Math.sin(time * .5 + i * 2) * .4, -5 + i * 4 + Math.sin(time * .21 + i) * 1.6); jet.rotation.z = Math.sin(time * .4 + i) * .06 }); return
+      }
       if (shown === 'office') { lights[3].intensity = 5 * (.8 + .25 * Math.sin(time * 11) * Math.sin(time * 7.3)); return }
       if (shown !== 'bunker') return
       const pulse = .5 + .5 * Math.sin(time * 5)
@@ -222,6 +247,7 @@ export function createRooms({ scene, colliders, screens, view }) {
       this.show(null)
       for (const group of Object.values(groups)) { scene.remove(group); group.traverse(node => node.geometry?.dispose()) }
       for (const light of lights) { scene.remove(light); light.dispose() }
+      heaven.dispose(); for (const m of [sky, ground, street, escorts[0].jet.material]) m.dispose()
       for (const m of [...Object.values(materials), caps, blade, outside.material]) { if (m.map && m.map !== view) m.map.dispose(); m.dispose() }
     },
   }

@@ -11,7 +11,7 @@ import { buildRoadside } from './roadside.js'
 /** only: list of parts to build (demos and tests); all of them by default. */
 export function planBuildings({ map, colliders, only }) {
   const plan = createPlan({ map, colliders }), w = new Writer(plan)
-  Object.assign(plan, { ground: createGround(), sidewalks: [], parking: [], fountains: [], flags: [], beacons: [] })
+  Object.assign(plan, { ground: createGround(), sidewalks: [], doors: [], parking: [], fountains: [], flags: [], beacons: [] })
   const parts = { home: buildHome, airfields: buildAirfields, town: buildTown, capital: buildCapital, batteries: buildBatteries, roadside: buildRoadside }
   for (const [name, build] of Object.entries(parts)) if (!only || only.includes(name)) { plan.region = name; build(plan, w) }
   return plan

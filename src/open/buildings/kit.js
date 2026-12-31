@@ -97,7 +97,8 @@ export const shopFill = ({ interior, offset = 0, sign, frame, awning, depth = 1.
     w.pane(a, -.05, y - dy - .24, hw + .05, y - dy, d); w.quad(a, [hw + .05, y - dy - .24, d], [-.05, y - dy - .24, d], [-.05, y - dy, d], [hw + .05, y - dy, d], { shade: .6 })
   }
 }
-export const doorFill = ({ pic, wall, r = .28, step = true, canopy, lamp = true }) => (w, { w: hw, h: hh }) => {
+export const doorFill = ({ pic, wall, r = .28, step = true, canopy, lamp = true, home = false }) => (w, { w: hw, h: hh }) => {
+  if (home && !w.far && w.plan.doors) { const at = w.world(hw / 2, 0, .85), out = w.world(hw / 2, 0, 1.85); w.plan.doors.push({ x: at.x, y: at.y, z: at.z, heading: Math.atan2(out.x - at.x, -(out.z - at.z)) }) }
   reveal(w, wall, 0, 0, hw, hh, r); put(w, pic, 0, 0, hw, hh, -r, { glow: 1.2, mode: GLOW.window, seed: .1 })
   if (step) w.box(GRANITE, -.25, -.02, -r, hw + .25, .1, .45, 'nb')
   if (canopy) w.box(canopy, -.35, hh + .15, 0, hw + .35, hh + .25, .85, 'n')

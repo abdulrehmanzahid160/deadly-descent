@@ -7,7 +7,7 @@ import { createWorldMap } from './core/worldMap.js'
 import { createColliders } from './core/colliders.js'
 import { bodyOverlap, resolveContact } from './core/dynamics.js'
 import { clamp, wrapAngle } from './core/noise.js'
-import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES, STATE_GARAGE, CAPITAL } from './core/mapData.js'
+import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES, STATE_GARAGE, CAPITAL, STATE_ONE } from './core/mapData.js'
 import { createCar, TUNINGS } from './cars/drive.js'
 import { loadPeople } from './person/index.js'
 import { createPedestrians } from './person/pedestrians.js'
@@ -148,7 +148,9 @@ export async function createOpenWorld(canvas, callbacks) {
   const pixels = new THREE.Vector2()
   government = createGovernment({
     scene, renderer, camera, map, colliders, people, walker, rig, audio, saved: saved.country, makeJet: () => createJet('fighter', { map, colliders, emit: () => {} }),
+    doors: buildings.doors,
     host: {
+      stateOne: boarding, stateOneAt, landStateOne, chased: () => police.state.status !== 'clear', pilot() { enter(vehicles.find(vehicle => vehicle.id === STATE_ONE.id)) },
       threat: () => state.threat, at: () => current ? current.body : walker, guide(point) { state.waypoint = point ? { x: point.x, z: point.z } : null }, readyPlane,
       setHours(hours) { state.hours = hours }, act(name) { if (name) avatar.play(name); else avatar.stop() }, pixels: () => { renderer.getDrawingBufferSize(pixels); return pixels.y / (2 * Math.tan(camera.fov * Math.PI / 360)) },
       avatar: avatar.object, hour: HOUR, guards: () => desk.bodyguards, night: () => scenery.night, hours: () => state.hours, toast: text => toast(text), event: data => callbacks.onEvent?.(data), save, refresh: () => sendHud(), earn,
@@ -200,6 +202,21 @@ export async function createOpenWorld(canvas, callbacks) {
   const player = { mode: 'foot', body: null, x: 0, y: 0, z: 0, vx: 0, vz: 0, speed: 0, parked: [] }
   const playerView = { mode: 'foot', x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, vx: 0, vz: 0, speed: 0, boost: false, model: null, seat: null, hint: null, length: 0 }
 
+  /** The foot of the stairs of State One while it stands somewhere with nobody at the controls, or null. */
+  function boarding() {
+    const jet = vehicles.find(vehicle => vehicle.id === STATE_ONE.id); if (!jet || jet === current || jet.wrecked || jet.away > 0 || !jet.body.onGround || Math.hypot(jet.body.vx, jet.body.vz) > .5) return null
+    const p = local(jet.body, jet.door.x, jet.door.z); return { ...p, y: map.heightAt(p.x, p.z), heading: jet.body.heading - Math.PI / 2 }
+  }
+  function stateOneAt() { const { body } = vehicles.find(vehicle => vehicle.id === STATE_ONE.id); return STATE_ONE.stops.find(stop => Math.hypot(stop.x - body.x, stop.z - body.z) < 60)?.id || null }
+  /** Puts State One down at a stop, with a state limousine at its stairs. */
+  function landStateOne(stop) {
+    const jet = vehicles.find(vehicle => vehicle.id === STATE_ONE.id), { body } = jet
+    for (const other of vehicles) if (other !== jet && Math.hypot(other.body.x - stop.x, other.body.z - stop.z) < 15) park(other)
+    body.place(stop.x, stop.z, stop.heading); body.repair(); jet.awake = 1.5; jet.wrecked = 0; pose(jet)
+    const car = vehicles.filter(vehicle => vehicle.item?.id === 'limo' && !vehicle.wrecked).sort((a, b) => Math.hypot(b.body.x - stop.x, b.body.z - stop.z) - Math.hypot(a.body.x - stop.x, a.body.z - stop.z))[0]
+    if (car) for (const [x, z] of [[-6, -3], [-6, 3], [-8, -6], [-9, 0], [-7, -10]]) { const p = local(body, jet.door.x + x, jet.door.z + z), probe = { x: p.x, y: map.heightAt(p.x, p.z) + .05, z: p.z, heading: body.heading, hl: car.body.hl + .3, hw: car.body.hw + .3, height: 1.5 }; if (!colliders.bodyContact(probe) && !vehicles.some(({ body: b }) => b !== car.body && b !== body && Math.hypot(b.x - p.x, b.z - p.z) < b.hl + car.body.hl)) { car.body.place(p.x, p.z, body.heading); car.body.repair(); car.awake = 1.5; car.wrecked = 0; pose(car); break } }
+    return boarding()
+  }
   /** The state jet is flown to a control tower while the player is on the way there. It stays where it is when the player is close enough to see it. */
   function readyPlane(spot) {
     const jet = ['bizjet', 'turboprop', 'plane-home'].map(id => vehicles.find(vehicle => vehicle.id === id)).find(vehicle => vehicle && vehicle !== current && !vehicle.wrecked && Math.hypot(vehicle.body.x - player.x, vehicle.body.z - player.z) > 60)
@@ -499,7 +516,7 @@ export async function createOpenWorld(canvas, callbacks) {
       for (const list of [police.units, escort.units, guards.bodies]) for (const unit of list) if (Math.hypot(unit.x - walker.x, unit.z - walker.z) < 8) nearBodies.push(unit)
       if (chute.state.on) chute.update(dt, input.foot()); else { chute.update(dt); if (!action && !frozen && !government.frozen) walker.update(dt, input.foot(), rig.yaw, nearBodies) }
       syncAvatar(dt); chute.show(dt)
-      const vehicle = action || current || frozen || chute.state.on ? null : closest() // Getting in may have finished during this very step.
+      const board = !action && !frozen && !chute.state.on && government.spot()?.id === 'board', vehicle = action || current || frozen || chute.state.on || board ? null : closest() // Getting in may have finished during this very step.
       prompt = vehicle ? { key: 'F', text: vehicle.wrecked ? `Tow ${vehicle.name}` : `${vehicle.kind === 'car' ? 'Drive' : 'Fly'} ${vehicle.name}` } : null
       const at = action || vehicle ? null : government.spot(); if (at) prompt = { key: 'F', text: at.text }
       if (chute.state.on) prompt = chute.state.phase === 'fall' ? { key: 'F', text: `Open the parachute (${Math.round(chute.state.height / 5) * 5} m)` } : null
@@ -612,7 +629,7 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   function sendHud() {
     const body = current?.body, limit = current?.kind === 'car' ? map.speedLimitAt(body.x, body.z) : null, speed = player.speed * KMH
-    const place = { office: 'Government House', bunker: 'War Room' }[government.state.where] || map.placeName(player.x, player.z)
+    const place = { office: 'Government House', bunker: 'War Room' }[government.state.where] || government.title || map.placeName(player.x, player.z)
     if (place !== state.place) { state.place = place; if (state.phase === 'playing') callbacks.onEvent?.({ type: 'place', text: place }) }
     const minutes = Math.floor(state.hours * 60)
     const names = CAMERA_MODES[state.mode], { level, status, evade, busted } = police.state
@@ -686,6 +703,6 @@ export async function createOpenWorld(canvas, callbacks) {
     },
   }
   if (import.meta.env?.DEV) window.__open = game
-  if (import.meta.env?.DEV) game.debug = { weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  if (import.meta.env?.DEV) game.debug = { doors: buildings.doors, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
   return game
 }

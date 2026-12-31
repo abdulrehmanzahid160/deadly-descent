@@ -39,7 +39,7 @@ export function townBuilding(w, r, { width: W, depth: D, floors, style, shop = t
 
   // Street front.
   w.wall(x1, 0, x0, 0, len => {
-    const holes = [], door = { w: 1.15, y: .12, h: 2.35, fill: doorFill({ pic: pick(r, style === 'modern' ? ['doorModern'] : ['doorWood', 'doorGreen', 'doorPlank']), wall: low, lamp: !shop }) }
+    const holes = [], door = { w: 1.15, y: .12, h: 2.35, fill: doorFill({ pic: pick(r, style === 'modern' ? ['doorModern'] : ['doorWood', 'doorGreen', 'doorPlank']), wall: low, lamp: !shop, home: true }) }
     if (shop) {
       const paint = P.flat(pick(r, [0x26352f, 0x3a2a22, 0x2a3440, 0x5a221f, 0x34383b, 0xd9d2c3])), aw = () => r() < .62 ? pick(r, AWNING) : 0, fill = (s, k) => shopFill({ interior: SHOP_SIGNS[s][4], offset: r() * .5, sign: s, frame: paint, awning: k, seed: r() })
       if (len > (compact ? 13.2 : 11.5)) { const s = (len - 1.15 - 2.2) / 2; holes.push({ x: .5, w: s, y: .05, h: 2.95, fill: fill(sign, aw()) }, { ...door, x: .5 + s + .6 }, { x: len - .5 - s, w: s, y: .05, h: 2.95, fill: fill(second, aw()) }) } else holes.push({ x: .5, w: len - 2.75, y: .05, h: 2.95, fill: fill(sign, aw()) }, { ...door, x: len - 1.65 })
@@ -120,7 +120,7 @@ export function cottage(w, r, { width: W = 11, depth: D = 9, floors = 2, color =
   const face = len => {
     for (let f = 0; f < floors; f++) {
       const n = Math.max(2, Math.round(len / 3.4)), m = f && f === floors - 1 ? wood : wall, d = f ? -1 : Math.floor(n / 2), bal = f > 0, lift = f ? 0 : .3
-      storey(w, len, f * fh - lift, (f + 1) * fh, m, spread(len, n, 1.15).map((x, i) => i === d ? { x, w: 1.15, y: .42, h: 2.2, fill: doorFill({ pic: 'doorPlank', wall, canopy: beam }) } : { x, w: 1.15, y: (bal ? .05 : .85) + lift, h: bal ? 2.25 : 1.4, fill: windowFill({ pic: bal ? 'french1' : `win1${Math.floor(r() * 8)}`, wall: m, sill: bal ? null : GRANITE, shutter: bal ? null : shutter, flowers: !bal && r() < .4 ? bloom : 0, seed: r() }) }), { ground: !f, far: { m: P.farShutter(f ? 0x8a5a3a : color), bays: n } })
+      storey(w, len, f * fh - lift, (f + 1) * fh, m, spread(len, n, 1.15).map((x, i) => i === d ? { x, w: 1.15, y: .42, h: 2.2, fill: doorFill({ pic: 'doorPlank', wall, canopy: beam, home: true }) } : { x, w: 1.15, y: (bal ? .05 : .85) + lift, h: bal ? 2.25 : 1.4, fill: windowFill({ pic: bal ? 'french1' : `win1${Math.floor(r() * 8)}`, wall: m, sill: bal ? null : GRANITE, shutter: bal ? null : shutter, flowers: !bal && r() < .4 ? bloom : 0, seed: r() }) }), { ground: !f, far: { m: P.farShutter(f ? 0x8a5a3a : color), bays: n } })
       if (bal) balcony(w, .5, len - .5, f * fh + .02, 1.2, { wood, flowers: bloom, slab: beam })
     }
   }

@@ -121,12 +121,22 @@ export const CAPITAL = {
   helipad: { x: -132, z: -1650, r: 9, heading: 0 },
   // The state's aircraft: three halls that open towards the runway, and two helicopters beside them. bays: metres from the middle.
   halls: [{ name: 'State One', x: -90, z: -1662, half: 20, deep: 18, high: 12.6, bays: [0] }, { name: 'State Flight', x: -41, z: -1662, half: 26, deep: 18, high: 9.4, bays: [14.5, -4, -18] }, { name: 'Air Force', x: 10, z: -1662, half: 22, deep: 18, high: 9.4, bays: [-10, 10] }],
-  aircraft: [['airliner', 'State airliner', -90, -1662], ['bizjet', 'State business jet', -55.5, -1661], ['turboprop', 'State turboprop', -37, -1661], ['plane', 'State light plane', -23, -1660], ['fighter', 'Air force jet', 0, -1661], ['fighter', 'Second air force jet', 20, -1661], ['heli', 'State helicopter', 47, -1640], ['heli', 'Second state helicopter', 69, -1640]]
+  aircraft: [['airliner', 'State One', -90, -1662], ['bizjet', 'State business jet', -55.5, -1661], ['turboprop', 'State turboprop', -37, -1661], ['plane', 'State light plane', -23, -1660], ['fighter', 'Air force jet', 0, -1661], ['fighter', 'Second air force jet', 20, -1661], ['heli', 'State helicopter', 47, -1640], ['heli', 'Second state helicopter', 69, -1640]]
     .map(([type, name, x, z], i) => ({ id: `state-${type}-${i}`, type, name, x, z, heading: Math.PI })),
   house: { x: -220, z: -1774, hx: 38, hz: 12 }, // Its front wall is at z + hz.
   door: { x: -220, z: -1759.4, heading: Math.PI }, // Where one stands after coming out.
   square: { x: -220, z: -1716 },
   silos: [[-764, -1734], [-740, -1734], [-764, -1712], [-740, -1712]].map(([x, z]) => ({ x, z, r: 3.4 })),
+}
+
+/** State One: which of the state's aircraft it is, and where it stands after the captain has flown the president somewhere. */
+export const STATE_ONE = {
+  id: 'state-airliner-0', name: 'State One',
+  stops: [
+    { id: 'capital', name: CAPITAL.name, x: -90, z: -1662, heading: Math.PI },
+    { id: 'home', name: HOME_AIRFIELD.name, x: -822, z: 788, heading: Math.PI },
+    { id: 'airport', name: AIRPORT.name, x: 395, z: 1384, heading: Math.PI },
+  ],
 }
 
 /** Control towers. The country is defended from the cab when Korvath attacks. door: where one goes in; plane: where the state jet waits. */
