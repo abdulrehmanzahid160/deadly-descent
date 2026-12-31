@@ -8,6 +8,12 @@ export const DRIVE_SIDE = 'right'
 
 export const LAKE = { x: -400, z: 30, rx: 330, rz: 185, y: 16 }
 
+/** The sea in the south-west. shore: where the water begins (its z for each x); land lies north of it. beach: from x to x the sand is wide. */
+export const SEA = {
+  name: 'Amara Bay', y: 34, beach: [-1700, -640],
+  shore: [[-12800, -3600], [-6500, 200], [-4200, 700], [-3000, 1080], [-2400, 1330], [-2048, 1492], [-1850, 1588], [-1700, 1612], [-1500, 1606], [-1300, 1612], [-1120, 1614], [-900, 1612], [-760, 1614], [-620, 1632], [-450, 1690], [-280, 1800], [-120, 1960], [60, 2220], [400, 2950], [1000, 4400], [2200, 7600], [4600, 14000]],
+}
+
 // Flattened ground. Without a y, the height comes from the natural terrain when the map is built.
 // level: roads are already level this far outside it, so the edge never sticks out of a road that climbs up to it.
 // The estate (mansion in front, private airfield behind it) is a hilltop above the lake.
@@ -17,6 +23,9 @@ export const PADS = [
   { id: 'strip', x: -730, z: 828, hx: 370, hz: 84, blend: 190, y: HILL },
   { id: 'town', x: 500, z: 250, hx: 265, hz: 265, blend: 95 },
   { id: 'airport', x: 600, z: 1440, hx: 660, hz: 150, blend: 80 },
+  // The beach city, and the player's villa on the sand west of it.
+  { id: 'amara', x: -1089, z: 1435, hx: 389, hz: 117, blend: 46, y: 38.6 },
+  { id: 'villa', x: -1612, z: 1486, hx: 66, hz: 62, blend: 46, y: 38.6 },
   // The capital lies on a snowy shelf between the pass and the high peaks, with its missile silo just west of it.
   { id: 'capital', x: -260, z: -1705, hx: 372, hz: 122, blend: 125, y: SNOW, level: 16 },
   { id: 'silo', x: -748, z: -1722, hx: 40, hz: 36, blend: 55, y: SNOW + 4, level: 8 },
@@ -66,6 +75,11 @@ export const AREAS = [
   { id: 'battery-town', pad: 'town', x: 329, z: 23, hx: 7, hz: 7.6, surface: 'concrete' },
   { id: 'battery-airport', pad: 'airport', x: 830, z: 1336, hx: 7, hz: 7.6, surface: 'concrete' },
   { id: 'silo-yard', pad: 'silo', x: -748, z: -1722, hx: 30, hz: 26, surface: 'concrete' },
+  { id: 'beach-garage', pad: 'amara', x: -1449.4, z: 1392, hx: 24.5, hz: 26, surface: 'concrete' },
+  { id: 'marina-yard', pad: 'amara', x: -742, z: 1516, hx: 34, hz: 26, surface: 'paving' },
+  { id: 'villa-court', pad: 'villa', x: -1594, z: 1462, hx: 46, hz: 15, surface: 'paving' },
+  { id: 'villa-garage', pad: 'villa', x: -1573, z: 1484, hx: 11, hz: 7, surface: 'concrete' },
+  { id: 'villa-helipad', pad: 'villa', x: -1660, z: 1444, hx: 11, hz: 11, surface: 'concrete' },
 ]
 
 // The start of the game. The mansion faces north over the lake; the private airfield is behind it, to the south.
@@ -105,6 +119,25 @@ export const CITY_GARAGES = [
 
 /** The state's own garage, on the west side of the square in the capital. No helipad: the city has one. */
 export const STATE_GARAGE = { ...garage('state', 'State Garage', -291, -1722, Math.PI / 2, [0, 0]), helipad: null }
+
+/** Port Amara, the city on the beach: its square, the pier and the marina. The garage is on its west side. */
+export const AMARA = {
+  name: 'Port Amara',
+  square: { x: -1120, z: 1486.5, hx: 33, hz: 39 },
+  promenade: { x0: -1438, x1: -778, z0: 1534.7, z1: 1551.6 },
+  pier: { x: -1120, half: 4.2, z0: 1551, z1: 1712, head: 15 }, // head: radius of the round platform at the end.
+  marina: { x0: -782, x1: -652, z0: 1588, z1: 1630 },
+}
+/** The player's villa on the beach. Its front looks south over the sea. */
+export const VILLA = {
+  name: 'Beach Villa', x: -1612, z: 1500,
+  helipad: { x: -1660, z: 1444, r: 9, heading: Math.PI / 2 },
+  door: { x: -1612, z: 1478, heading: Math.PI },
+}
+export const BEACH_GARAGES = [
+  garage('beach', 'Beach Garage', -1462, 1400, Math.PI / 2, [-1452, 1376]),
+  { ...garage('villa', 'Villa Garage', -1573, 1484, 0, [-1660, 1444]), helipad: VILLA.helipad },
+]
 
 // The commercial airport.
 export const AIRPORT = {
@@ -169,6 +202,8 @@ export const PLACES = [
   { id: 'summit', name: 'Col de la Mort', x: -180, z: -1520, icon: 'summit' },
   { id: 'lake', name: 'Mirror Lake', x: -400, z: 30, icon: 'lake' },
   { id: 'capital', name: 'Whitecrown', x: -220, z: -1712, icon: 'town' },
+  { id: 'amara', name: AMARA.name, x: -1120, z: 1470, icon: 'beach' },
+  { id: 'villa', name: VILLA.name, x: -1604, z: 1464, icon: 'home' },
 ]
 
 // type decides the look. lanes = per direction. Later roads bend to meet earlier ones,
@@ -217,5 +252,34 @@ export const ROADS = [
   {
     id: 'driveway', name: 'Home Drive', type: 'drive', lanes: 1, laneWidth: 2.8, median: 0, shoulder: .2, limit: 30, grade: .115, startOn: 'valley-road', follow: .004, traffic: false,
     points: [[-560, 428], [-600, 474], [-700, 500], [-840, 512], [-935, 535], [-968, 575], [-930, 612], [-850, 612], [-800, 622], [-784, 660]],
+  },
+  // Port Amara: a ring with the promenade on its south side, and four streets between.
+  {
+    id: 'amara-ring', name: 'Beach Drive', type: 'street', lanes: 1, laneWidth: 3.6, median: 0, shoulder: .8, limit: 40, grade: .08, closed: true, follow: .004, fillet: 24,
+    points: [[-1420, 1350], [-820, 1350], [-820, 1530], [-1420, 1530]],
+  },
+  {
+    id: 'amara-road', name: 'Coast Road', type: 'street', lanes: 1, laneWidth: 3.6, median: 0, shoulder: .8, limit: 50, grade: .08, startOn: 'highway', endOn: 'amara-ring', follow: .004,
+    points: [[-940, 1211], [-951, 1248], [-966, 1286], [-970, 1318], [-970, 1350], [-970, 1440], [-970, 1530]],
+  },
+  {
+    id: 'amara-west', name: 'Palm Street', type: 'street', lanes: 1, laneWidth: 3.6, median: 0, shoulder: .8, limit: 40, grade: .08, startOn: 'amara-ring', endOn: 'amara-ring', follow: .004,
+    points: [[-1270, 1350], [-1270, 1400], [-1270, 1440], [-1270, 1530]],
+  },
+  {
+    id: 'amara-mid', name: 'Orange Street', type: 'street', lanes: 1, laneWidth: 3.6, median: 0, shoulder: .8, limit: 40, grade: .08, startOn: 'amara-ring', endOn: 'amara-ring', follow: .004,
+    points: [[-1420, 1440], [-1345, 1440], [-1270, 1440], [-1120, 1440], [-970, 1440], [-895, 1440], [-820, 1440]],
+  },
+  {
+    id: 'amara-centre', name: 'Market Street', type: 'street', lanes: 1, laneWidth: 3.6, median: 0, shoulder: .8, limit: 40, grade: .08, startOn: 'amara-ring', endOn: 'amara-mid', follow: .004,
+    points: [[-1120, 1350], [-1120, 1395], [-1120, 1440]],
+  },
+  {
+    id: 'villa-drive', name: 'Villa Drive', type: 'drive', lanes: 1, laneWidth: 2.8, median: 0, shoulder: .2, limit: 30, grade: .1, startOn: 'amara-ring', follow: .004, traffic: false,
+    points: [[-1420, 1476], [-1450, 1476], [-1490, 1470], [-1530, 1464], [-1556, 1462]],
+  },
+  {
+    id: 'marina-drive', name: 'Marina Drive', type: 'drive', lanes: 1, laneWidth: 2.8, median: 0, shoulder: .2, limit: 30, grade: .1, startOn: 'amara-ring', follow: .004, traffic: false,
+    points: [[-820, 1500], [-800, 1503], [-784, 1508], [-768, 1511]],
   },
 ]

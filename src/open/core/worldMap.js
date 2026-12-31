@@ -1,11 +1,13 @@
-import { MAP_SIZE, MAP_HALF, MAP_CELL, LAKE, PADS, AREAS, AREA_LIFT, ROADS, DRIVE_SIDE } from './mapData.js'
+import { MAP_SIZE, MAP_HALF, MAP_CELL, LAKE, SEA, AMARA, VILLA, PADS, AREAS, AREA_LIFT, ROADS, DRIVE_SIDE } from './mapData.js'
 import { fbm, ridged, smoothstep, lerp, clamp } from './noise.js'
+import { coast, inland, sandAt } from './sea.js'
 
 const STEP = 4 // Distance between stored road samples.
 const BUCKET = 32, REACH = 22 // Road lookup grid; every segment is listed in cells up to REACH away.
 const SHELF = 9, VERGE = 2 // Flat ground beside a road, and the slope from its edge to the ground.
 const LANDING = 11 // A joining road stays level with the main one this far past its edge.
 const DROP = .4 // Terrain sits this far under a road so it never pokes through.
+const COAST = 1200 // On the map the sea and its beach lie south of this line.
 
 const padDistance = (pad, x, z) => {
   const dx = Math.max(0, Math.abs(x - pad.x) - pad.hx), dz = Math.max(0, Math.abs(z - pad.z) - pad.hz)
@@ -24,6 +26,7 @@ function wildHeight(x, z) {
   const north = smoothstep(-1640, -2060, z) * 300
   const bottom = smoothstep(1700, 2060, z) * 60
   h += Math.max(sides, north, bottom) * (.5 + ridged(x / 420 + 9, z / 420, 4) * .85)
+  if (z > COAST) return coast(x, z, h)
   const d = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) + fbm(x / 120, z / 120, 2) * .12
   h = lerp(Math.max(h, LAKE.y + 2.5), h, smoothstep(1.1, 1.7, d))
   return lerp(LAKE.y - 9 * (1 - d * .55), h, smoothstep(.86, 1.3, d))
@@ -213,6 +216,20 @@ export function createWorldMap() {
     if (near) for (const area of near) if (Math.abs(x - area.x) <= area.hx && Math.abs(z - area.z) <= area.hz) return area
     return null
   }
+  /** Level of the lake or the sea that belongs to a point, or null. The ground is under water where it lies lower. */
+  function waterAt(x, z) {
+    if (z > COAST) return inland(x, z) < 12 ? SEA.y : null
+    return Math.abs(x - LAKE.x) < LAKE.rx * 1.4 && Math.abs(z - LAKE.z) < LAKE.rz * 1.4 ? LAKE.y : null
+  }
+  /** Out of deep water: the nearest dry place, straight ashore. */
+  function dryLand(x, z) {
+    const sea = z > COAST, out = {}, e = 4
+    let dx = x - LAKE.x, dz = z - LAKE.z
+    if (sea) { dx = inland(x + e, z) - inland(x - e, z); dz = inland(x, z + e) - inland(x, z - e) }
+    const l = Math.hypot(dx, dz) || 1
+    for (let r = 0; r < 1600; r += 3) { const px = x + dx / l * r, pz = z + dz / l * r; if (groundAt(px, pz, out).surface !== 'water') return { x: px + dx / l * 2, z: pz + dz / l * 2 } }
+    return { x, z }
+  }
   /** Drivable ground. Fills out = { y, surface, road, area }. */
   function groundAt(x, z, out = {}) {
     out.road = null; out.area = areaAt(x, z)
@@ -225,7 +242,8 @@ export function createWorldMap() {
       return out
     }
     out.y = terrainAt(x, z)
-    out.surface = out.y < LAKE.y - .2 && Math.abs(x - LAKE.x) < LAKE.rx * 1.4 && Math.abs(z - LAKE.z) < LAKE.rz * 1.4 ? 'water' : out.y > 190 ? 'snow' : 'grass'
+    const level = waterAt(x, z)
+    out.surface = level !== null && out.y < level - .2 ? 'water' : z > COAST && sandAt(x, z) > .5 ? 'sand' : out.y > 190 ? 'snow' : 'grass'
     return out
   }
   const scratch = {}
@@ -270,10 +288,13 @@ export function createWorldMap() {
     if (padDistance(pads.airport, x, z) < 30) return 'Valley International'
     if (padDistance(pads.silo, x, z) < 20) return 'Silo Field'
     if (padDistance(pads.capital, x, z) < 40) return 'Whitecrown'
+    if (padDistance(pads.villa, x, z) < 30) return VILLA.name
+    if (padDistance(pads.amara, x, z) < 20) return AMARA.name
     const r = nearestRoad(x, z, 24)
     if (r) return r.road.name
+    if (z > COAST && inland(x, z) < 70) return inland(x, z) < 0 ? SEA.name : 'Amara Beach'
     if (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.25) return 'Mirror Lake'
     return z < -950 ? 'High Alps' : 'Alpine Valley'
   }
-  return { size: MAP_SIZE, half: MAP_HALF, cell: MAP_CELL, n, side, heights, pads, areas, roads, roadById, junctions, lake: LAKE, terrainAt, groundAt, heightAt, normalAt, roadPose, laneOffset, nearestRoad, quickRoad, wrapS, speedLimitAt, placeName }
+  return { size: MAP_SIZE, half: MAP_HALF, cell: MAP_CELL, n, side, heights, pads, areas, roads, roadById, junctions, lake: LAKE, sea: SEA, waterAt, dryLand, terrainAt, groundAt, heightAt, normalAt, roadPose, laneOffset, nearestRoad, quickRoad, wrapS, speedLimitAt, placeName }
 }

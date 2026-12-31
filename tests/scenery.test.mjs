@@ -64,7 +64,7 @@ test('road surfaces match the ground and markings stop at junctions', () => {
       points++; if (Math.abs(position[i * 3 + 1] - map.heightAt(position[i * 3], position[i * 3 + 2])) > .12) off++
     }
   }
-  assert.ok(triangles < 70000, `${triangles} triangles`); assert.ok(off / points < .002, `${off} of ${points} points are off the ground`)
+  assert.ok(triangles < 110000, `${triangles} triangles`); assert.ok(off / points < .002, `${off} of ${points} points are off the ground`)
   for (const road of map.roads) { const marks = planMarkings(map, road, rules); for (const gap of marks.gaps.filter(g => g.all)) { const f = marks.at(gap.s); assert.equal(f.centre + f.lanes + f.left + f.right, 0, road.id) } }
 })
 test('land outside continues the map without a step', () => {

@@ -20,7 +20,7 @@ export function createAirframe({ kind, map, colliders, emit = () => {}, dims, pr
   function floorAt(x, z, y, slope) {
     map.groundAt(x, z, ground)
     floor.water = ground.surface === 'water'
-    floor.y = floor.water ? map.lake.y : ground.y
+    floor.y = floor.water ? map.waterAt(x, z) : ground.y
     floor.rough = PAVED[ground.surface] ? 0 : 1
     const roof = colliders.roofAt(x, z, y)
     floor.roof = roof !== null && roof > floor.y
@@ -88,11 +88,12 @@ export function createAirframe({ kind, map, colliders, emit = () => {}, dims, pr
     body.yawRate *= Math.exp(-dt * 1.5); body.heading += body.yawRate * dt
     const f = floorAt(body.x, body.z, body.y, true)
     if (f.water || body.inWater) {
-      if (body.y < map.lake.y) splash()
-      const slow = Math.exp(-dt * (body.y < map.lake.y + .5 ? 1.6 : .05))
+      const level = map.waterAt(body.x, body.z) ?? f.y
+      if (body.y < level) splash()
+      const slow = Math.exp(-dt * (body.y < level + .5 ? 1.6 : .05))
       body.vx *= slow; body.vz *= slow
-      body.vy = body.y > map.lake.y ? body.vy - G * dt : body.vy * Math.exp(-dt * 3) - .12 * dt
-      body.y = Math.max(body.y + body.vy * dt, map.lake.y - 2.4); body.onGround = body.y <= map.lake.y
+      body.vy = body.y > level ? body.vy - G * dt : body.vy * Math.exp(-dt * 3) - .12 * dt
+      body.y = Math.max(body.y + body.vy * dt, level - 2.4); body.onGround = body.y <= level
     } else {
       body.vy -= G * dt; body.y += body.vy * dt
       const down = body.y <= f.y + .02

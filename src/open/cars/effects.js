@@ -5,7 +5,7 @@ import { skidVertex, skidFragment, puffVertex, puffFragment, glowVertex, glowFra
 
 const MARKS = 1800, PUFFS = 420, GLOWS = 420
 const MARK_LIFE = 38 // Seconds until a skid mark is gone.
-const DUST = { grass: 0xb0a47f, gravel: 0xc2b598, snow: 0xf1f5fa, water: 0xdcebf2, paving: 0xb9b2a4 }
+const DUST = { grass: 0xb0a47f, sand: 0xe0cda2, gravel: 0xc2b598, snow: 0xf1f5fa, water: 0xdcebf2, paving: 0xb9b2a4 }
 const { random } = Math
 
 function puffTexture() {
@@ -145,7 +145,7 @@ export function createEffects({ scene, map }) {
     for (let i = 0; i < 4; i++) {
       const wheel = car.wheels[i]
       if (!wheel.grounded) continue
-      const { surface } = wheel, loose = surface === 'grass' || surface === 'gravel' || surface === 'snow' || surface === 'water', pace = Math.hypot(car.vx, car.vz)
+      const { surface } = wheel, loose = surface === 'grass' || surface === 'sand' || surface === 'gravel' || surface === 'snow' || surface === 'water', pace = Math.hypot(car.vx, car.vz)
       if (wheel.sliding > .12 && surface !== 'water') skid(id * 4 + i, wheel.wx, wheel.wz, car.tuning.mass > 1900 ? .27 : .23, wheel.sliding * (loose ? .45 : 1))
       if (loose) { if (pace > 4) dust(wheel.wx - fx * .3, wheel.wy + .05, wheel.wz - fz * .3, frames * (.34 + wheel.sliding * .7) * clamp(pace / 18, .2, 1), surface, car.vx * .22, car.vz * .22) }
       else if (wheel.sliding > .42) smoke(wheel.wx - fx * .25, wheel.wy + .05, wheel.wz - fz * .25, frames * (wheel.sliding - .3) * 1.5, 0xe6e7ea, car.vx * .42, car.vz * .42)

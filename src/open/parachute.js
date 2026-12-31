@@ -61,14 +61,8 @@ export function createParachute({ scene, map, colliders, walker, person, play = 
     walker.heading = body.heading; walker.grounded = false; play('whoosh', { rate: .7 }); return true
   }
   function open() { if (!state.on || state.phase !== 'fall' || state.t < .45) return false; state.phase = 'glide'; state.t = 0; play('whoosh', { rate: .55, volume: 1 }); play('thump', { volume: .6 }); return true }
-  /** Out of deep water: the nearest place on the shore, seen from the middle of the lake. */
-  function shore(x, z) {
-    const a = Math.atan2(z - map.lake.z, x - map.lake.x)
-    for (let r = Math.hypot(x - map.lake.x, z - map.lake.z); r < 700; r += 3) { const px = map.lake.x + Math.cos(a) * r, pz = map.lake.z + Math.sin(a) * r; if (map.groundAt(px, pz, ground).surface !== 'water') return { x: px + Math.cos(a) * 2, z: pz + Math.sin(a) * 2 } }
-    return { x, z }
-  }
   function land(floor) {
-    const water = floor.surface === 'water' && floor.y < map.lake.y - 1, at = water ? shore(me.x, me.z) : me
+    const water = floor.surface === 'water' && floor.y < map.waterAt(me.x, me.z) - 1, at = water ? map.dryLand(me.x, me.z) : me
     state.on = false; left = 2.6; canopy.group.children[1].visible = false; walker.place(at.x, at.z, walker.heading, water ? null : me.y + .3); person.rotation.set(0, -walker.heading, 0); play(water ? 'splash' : 'thump', { volume: .5 }); onLand({ water, x: at.x, z: at.z })
   }
   /** keys: { forward, right, jump } */

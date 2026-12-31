@@ -60,6 +60,7 @@ const SURFACES = {
   concrete: { road: 1.1, tone: 1.3, loose: 0, cut: 2400, squeal: 1, step: 'hard' },
   paving: { road: 1.25, tone: .85, loose: .05, cut: 1800, squeal: .75, step: 'hard' },
   gravel: { road: .9, tone: .7, loose: 1, cut: 2700, squeal: 0, step: 'gravel' },
+  sand: { road: .6, tone: .4, loose: .7, cut: 1100, squeal: 0, step: 'grass' },
   grass: { road: .8, tone: .45, loose: .4, cut: 800, squeal: 0, step: 'grass' },
   snow: { road: .55, tone: .4, loose: .5, cut: 1200, squeal: 0, step: 'snow' },
   water: { road: .4, tone: .5, loose: .8, cut: 1500, squeal: 0, step: 'water' },

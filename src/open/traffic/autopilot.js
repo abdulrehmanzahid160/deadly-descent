@@ -59,7 +59,7 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
     for (let i = 0; i < points.length; i++) {
       const p = points[i]
       map.groundAt(p.x, p.z, ground)
-      if (ground.surface === 'water' || (paved && ground.surface === 'grass')) return false
+      if (ground.surface === 'water' || (paved && ['grass', 'sand'].includes(ground.surface))) return false
       if (i && Math.abs(ground.y - lastY) > distance(p, points[i - 1]) * .37 + .12) return false
       lastY = ground.y
       Object.assign(probe, { x: p.x, z: p.z, y: lastY, heading: heading(points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]) })
