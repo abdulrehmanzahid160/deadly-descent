@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Scene } from 'three'
+import { Group, PerspectiveCamera, Scene } from 'three'
 import { createWorldMap } from '../src/open/core/worldMap.js'
 import { createColliders } from '../src/open/core/colliders.js'
 import { AIRPORT, CAPITAL, CITY_GARAGES, HOME_AIRFIELD, HOUSE, STATE_GARAGE, STATE_ONE, TOWERS } from '../src/open/core/mapData.js'
@@ -10,6 +10,7 @@ import { planAirports } from '../src/open/airports/plan.js'
 import { buildHomeAirfield } from '../src/open/airports/home-airfield.js'
 import { createGuards } from '../src/open/traffic/guards.js'
 import { SITES } from '../src/open/government/security-sites.js'
+import { createSecurity, planPosts, walk } from '../src/open/government/security.js'
 
 /** The whole world, and which solids belong to the security. */
 const map = createWorldMap(), colliders = createColliders(), plan = planBuildings({ map, colliders }), air = planAirports({ map, colliders, home: buildHomeAirfield })
@@ -59,4 +60,40 @@ test('geometry is finite and small', () => {
   let total = 0
   for (const zone of plan.zones.values()) if (zone.region === 'security') for (const g of Object.values(zone.sets)) if (g) { total += g.triangles; assert.ok(g.pos.subarray(0, g.v * 3).every(Number.isFinite)) }
   assert.ok(total > 20000 && total < 160000, `${total} triangles`); console.log(`${total} triangles`)
+})
+
+test('patrols walk at an even pace, rest at the end and come back', () => {
+  const { posts } = planPosts(map); assert.ok(posts.length > 90)
+  for (const post of posts.filter(p => p.way)) {
+    let last = null
+    for (let t = 0; t < 2 * (post.way.total / 1.25 + 4); t += .5) { post.way.clock = t; walk(post, map); assert.ok(Number.isFinite(post.x + post.y + post.z + post.heading)); if (last && !post.way.loop) assert.ok(Math.hypot(post.x - last.x, post.z - last.z) < 1.9, `${post.site} jumps`); last = { x: post.x, z: post.z } }
+    post.way.clock = 0
+  }
+})
+/** The moving part with dummies instead of people. */
+function run() {
+  const scene = new Scene(), camera = new PerspectiveCamera(50, 1.6), dummy = () => ({ object: new Group(), state: {}, avatar: { stop() {}, setMotion() {}, dispose() {} }, salute() { this.greeted = (this.greeted || 0) + 1 }, shadow() {}, update() {} })
+  return { security: createSecurity({ scene, map, people: null, make: dummy }), camera, look(x, z, heading) { camera.position.set(x, map.heightAt(x, z) + 1.7, z); camera.rotation.set(0, -heading, 0); camera.updateMatrixWorld() } }
+}
+const player = (x, z, more) => ({ x, z, y: map.heightAt(x, z), speed: 0, heading: 0, body: null, ...more })
+test('barriers are open in time for a fast car and close again', () => {
+  const { security } = run(), camera = new PerspectiveCamera()
+  for (const gate of security.gates) for (const way of [1, -1]) for (const v of [6, 16]) {
+    const s = Math.sin(gate.heading) * way, c = Math.cos(gate.heading) * way, body = { x: 0, z: 0, vx: s * v, vz: -c * v, hl: 2.5, hw: 1, heading: gate.heading }
+    for (let i = 0; i < 40; i++) security.update(.1, player(gate.x + 60, gate.z), camera); assert.ok(gate.open < .05, 'closed when nobody comes')
+    for (let d = -100; d < 30; d += v / 30) { body.x = gate.x + s * d; body.z = gate.z - c * d; security.update(1 / 30, player(body.x, body.z, { body, speed: v }), camera); if (Math.abs(d) < 3) assert.ok(gate.open > .95, `${gate.kind} at ${gate.x}, ${gate.z} is ${gate.open.toFixed(2)} open`) }
+  }
+  security.destroy()
+})
+test('soldiers never appear or vanish close by in view, and they salute', () => {
+  const { security, camera, look } = run(); let x = -784, z = 640, seen = new Map()
+  look(x, z, Math.PI); security.update(1 / 30, player(x, z), camera); assert.ok(security.state.count >= 14, `${security.state.count} soldiers at home`)
+  for (let i = 0; i < 3000; i++) {
+    const h = Math.PI + Math.sin(i / 200) * 2; x = -784 + Math.sin(i / 300) * 150; z = 690 + Math.sin(i / 210) * 140; look(x, z, h); security.update(1 / 30, player(x, z, { speed: 5 }), camera)
+    const now = new Map(security.pool.filter(m => m.post).map(m => [m.post, { x: m.x, z: m.z }])), visible = p => { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); return d < 88 && d > 3 && (dx * Math.sin(h) - dz * Math.cos(h)) / d > .5 }
+    for (const [post, p] of now) if (!seen.has(post)) assert.ok(!visible(p), `appears at ${p.x}, ${p.z}`); for (const [post, p] of seen) if (!now.has(post)) assert.ok(!visible(p), `vanishes at ${p.x}, ${p.z}`)
+    seen = now
+  }
+  look(-764, 695, 0); for (let i = 0; i < 60; i++) security.update(1 / 30, player(-764, 697), camera); assert.ok(security.pool.some(m => m.soldier.greeted))
+  security.setLevel(0); security.update(1 / 30, player(-764, 697), camera); assert.ok(security.state.count <= 8); security.destroy()
 })

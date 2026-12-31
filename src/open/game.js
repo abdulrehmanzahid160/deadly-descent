@@ -38,6 +38,7 @@ import { createStaff } from './staff.js'
 import { createGlow } from './traffic/police-glow.js'
 import { createGovernment } from './government/index.js'
 import { THREAT } from './government/defence.js'
+import { createSecurity } from './government/security.js'
 
 const SAVE = 'deadly-descent-open-1'
 const TRAFFIC = { low: 14, medium: 22, high: 30 }
@@ -46,7 +47,7 @@ const CITY_CARS = [['eclass', 1], ['defender', 2], ['ferrari', 2], ['eclass', 2]
 const AIRCRAFT = [['turboprop', 'TBM turboprop'], ['bizjet', 'Falcon business jet'], ['fighter', 'Mirage fighter jet'], ['fighter2', 'Second Mirage'], ['airliner', 'Boeing 737 airliner']]
 const OFFICIAL = [['limo', STATE_GARAGE.bays[0], 'limo-state'], ['state-suv', STATE_GARAGE.bays[1], 'suv-state'], ['limo', HOUSE.stateSlot, 'limo-home']] // Car, where it stands, and its own name.
 const FLEET = CAPITAL.aircraft // The state's own aircraft in the halls of the capital.
-const DESK = { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6], bodyguards: [0, 6, 4] } // Least, most, and what the player starts with.
+const DESK = { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6], bodyguards: [0, 6, 4], soldiers: [0, 2, 2] } // Least, most, and what the player starts with.
 const HOUR = 150 // Real seconds per hour of game time.
 const STATS = {
   super: { speed: 1, acceleration: 1, grip: .95, offroad: .2 }, sedan: { speed: .8, acceleration: .72, grip: .8, offroad: .35 }, pickup: { speed: .55, acceleration: .5, grip: .55, offroad: .9 }, muscle: { speed: .82, acceleration: .8, grip: .6, offroad: .35 },
@@ -141,6 +142,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const autoland = createAutoland({ map, occupied: (pad, pilot) => vehicles.some(({ body }) =>
     body !== pilot && Math.abs(body.y - map.heightAt(pad.x, pad.z)) < 8 && Math.hypot(body.x - pad.x, body.z - pad.z) < pad.r + body.hw) })
   const guards = createGuards({ scene, map, colliders, people, makePolice, makeSuv, max: DESK.guards[1] }); guards.setCount(desk.guards)
+  const security = createSecurity({ scene, map, people }); security.setLevel(desk.soldiers) // Soldiers, barriers and searchlights at every guarded place.
   const quiet = { map, colliders, emit: () => {} }
   const wingmen = createWingmen({ scene, map, makeHeli: () => createHelicopter(quiet), makeJet: () => createJet('fighter', quiet) })
   const crowd = createPedestrians({ scene, map, colliders, library: people, sidewalks: [...(buildings.sidewalks || []), ...(airports.sidewalks || [])], quality: state.quality })
@@ -561,7 +563,7 @@ export async function createOpenWorld(canvas, callbacks) {
     escort.update(dt, player, scenery.night); wingmen.update(dt, player, scenery.night); guards.update(dt, player, scenery.night)
     flashing.length = 0; if (current?.body.siren) flashing.push(current.body); stateGlow.update(flashing, state.elapsed, scenery.night)
     around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const list of [police.units, escort.units]) for (const unit of list) around.push(unit)
-    crowd.update(dt, player, camera, around)
+    crowd.update(dt, player, camera, around); security.update(dt, player, camera, around, scenery.night)
     if (current?.kind === 'car') tyreEffects(current, dt)
     effects.update(dt)
   }
@@ -713,6 +715,7 @@ export async function createOpenWorld(canvas, callbacks) {
     setDesk(change) {
       for (const [name, [least, most]] of Object.entries(DESK)) if (Number.isFinite(change?.[name])) desk[name] = clamp(Math.round(change[name]), least, most)
       if (guards.state.count !== desk.guards) guards.setCount(desk.guards)
+      if (security.state.level !== desk.soldiers) security.setLevel(desk.soldiers)
       if (!current && !action && state.phase !== 'ready' && government.guards.state.count !== desk.bodyguards) government.guards.join(desk.bodyguards, walker)
       save(); sendHud()
     },
@@ -725,11 +728,11 @@ export async function createOpenWorld(canvas, callbacks) {
     destroy() {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
-      weather.destroy(); chute.destroy(); combat.destroy(); government.destroy(); stateGlow.destroy(); reception.destroy(); staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      weather.destroy(); chute.destroy(); combat.destroy(); government.destroy(); stateGlow.destroy(); reception.destroy(); staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); security.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
       composer.dispose(); target.dispose(); renderer.dispose()
     },
   }
   if (import.meta.env?.DEV) window.__open = game
-  if (import.meta.env?.DEV) game.debug = { doors: buildings.doors, shuttle, statePlanes, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  if (import.meta.env?.DEV) game.debug = { doors: buildings.doors, shuttle, statePlanes, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, security, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
   return game
 }
