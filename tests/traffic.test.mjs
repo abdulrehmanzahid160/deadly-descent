@@ -85,8 +85,12 @@ test('player parked in a highway lane for 5 minutes: traffic goes round', () => 
 test('player parked on the town street for 5 minutes', () => { watch(310, ({ put }) => put('avenue', 900, map.laneOffset('avenue', 0, 1))) })
 test('player in the wrong lane of the highway for 5 minutes: drivers get out of the way', () => {
   const s = { at: 500 }
-  const { kinds } = watch(310, ({ put }) => { s.at += 30 * DT; put('highway', s.at, map.laneOffset('highway', 0, -1), 30) })
-  assert.ok((kinds.impact || 0) < 4, `${kinds.impact} head-on crashes`)
+  const seen = new Map(); let crashes = 0, read = 0 // A car that is pushed along reports many impacts, but that is one crash.
+  watch(310, ({ put, events }, time) => {
+    for (; read < events.length; read++) { const e = events[read]; if (e.type !== 'impact') continue; if (!(time - seen.get(e.other) < 2)) crashes++; seen.set(e.other, time) }
+    s.at += 30 * DT; put('highway', s.at, map.laneOffset('highway', 0, -1), 30)
+  })
+  assert.ok(crashes < 4, `${crashes} head-on crashes`)
 })
 test('player drives through town for 5 minutes', () => { watch(310, driver('ring', 60, 0, 1, 13)) })
 test('player drives the pass', () => { watch(280, driver('pass', 60, 0, 1, 14)) })
