@@ -87,6 +87,21 @@ export function ServiceActions({ onDesk, open }) {
   )
 }
 
+/** Rescues and errands: pick one, or give up the one that is running. */
+function Missions({ onClose }) {
+  const { game } = useGame(), running = useHud(hud => hud.mission?.name || ''), [list] = useState(() => game.getMissions?.() || [])
+  if (!list.length) return null
+  return (
+    <section aria-label="Missions">
+      <h3>Missions</h3>
+      {running ? <p>{running} is running. <button type="button" className="dd-link" onClick={() => { game.cancelMission(); onClose() }}>Give up</button></p>
+        : <ul>{list.map(({ id, name, text, vehicle, reward, done }) => <li key={id}>
+          <button type="button" className="dd-place dd-mission-pick" onClick={() => { game.startMission(id); onClose() }}><span>{name}<small>{text}</small></span><small>{vehicle}<br />{done ? `Done ${done}x` : `$${reward.toLocaleString('en-US')}`}</small></button>
+        </li>)}</ul>}
+    </section>
+  )
+}
+
 // A new menu whenever the player gets in or out, so that the places always fit.
 export default function Desk(props) {
   const mode = useHud(hud => hud.mode)
@@ -149,6 +164,7 @@ function DeskMenu({ onClose, keysRef }) {
             </button>
           </li>)}
         </ul>}
+        <Missions onClose={onClose} />
         {hasDesk && !flying && <section aria-label="Security">
           {driving && <h3>Security</h3>}
           <Security />

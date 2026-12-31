@@ -294,6 +294,12 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
   .is-touch .dd-hud:has(.dd-panel) .dd-prompt { bottom: 12em; }
 }
 
+/* The errand that is running, below the cash */
+.dd-mission { position: absolute; right: var(--edge); top: calc(var(--edge) + 3.4em); width: min(21em, 46vw); padding: .6em .8em; background: var(--glass); font-weight: 500; display: grid; gap: .3em; }
+.dd-mission p:first-child { display: flex; justify-content: space-between; gap: 1em; } .dd-mission p:first-child b { color: var(--acid); } .dd-mission span { font-variant-numeric: tabular-nums; } .dd-mission .is-red { color: #ff8a80; }
+.dd-mission > i { height: .32em; background: linear-gradient(90deg, var(--acid) calc(var(--v) * 1%), rgba(243, 245, 238, .2) calc(var(--v) * 1%)); }
+.dd .dd-mission-pick span { white-space: normal; } .dd-mission-pick span small { display: block; } .dd-mission-pick > small { text-align: right; }
+
 /* Escort and security controls */
 .dd-services { position: absolute; right: var(--edge); bottom: var(--edge); display: grid; justify-items: end; gap: .35em; width: max-content; max-width: calc(100vw - 2 * var(--edge)); }
 .dd-panel > .dd-services { right: 0; bottom: calc(100% + .65em); }

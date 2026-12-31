@@ -95,6 +95,20 @@ function AirBattle() {
   )
 }
 
+/** The errand that is running: what to do next, the time, and how far one is. */
+function Mission() {
+  const name = useHud(hud => hud.mission?.name || ''), text = useHud(hud => hud.mission?.text || ''), left = useHud(hud => hud.mission?.left == null ? null : Math.ceil(hud.mission.left)), comfort = useHud(hud => hud.mission?.comfort == null ? null : Math.round(hud.mission.comfort)), progress = useHud(hud => hud.mission?.progress == null ? null : Math.round(hud.mission.progress * 20) * 5)
+  if (!name) return null
+  return (
+    <section className="dd-mission" aria-label={`Mission: ${name}`}>
+      <p><b>{name}</b>{left !== null && <span className={left < 30 ? 'is-red' : ''}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}</p>
+      <p>{text}</p>
+      {progress !== null && <i style={{ '--v': progress }} />}
+      {comfort !== null && <p className={comfort < 40 ? 'is-red' : ''}>Comfort {comfort}%</p>}
+    </section>
+  )
+}
+
 function Wanted() {
   const level = useHud(hud => hud.wanted?.level || 0), status = useHud(hud => hud.wanted?.status || 'clear'), caught = useHud(hud => (hud.wanted?.busted || 0) > .02)
   const evadeRef = useLive(evade), bustedRef = useLive(busted), on = level > 0 && status !== 'clear'
@@ -208,6 +222,7 @@ export default function Hud({ onPause, onMap, onDesk, deskOpen }) {
       <Prompt />
       {driving && <CarPanel>{services}</CarPanel>}
       {flying && <AirPanel>{services}</AirPanel>}
+      <Mission />
       {flying && <AirBattle />}
       {!driving && !flying && services}
       <CameraNote />
