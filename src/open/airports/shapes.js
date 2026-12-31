@@ -79,11 +79,11 @@ export function profile(w, m, outline, x0, x1, { sides = true, shade = 1 } = {})
 }
 
 /** Chain-link fence along a line, with posts and a rail. solid: also a thin collider. */
-export function fence(w, x0, z0, x1, z1, h, { step = 3.6, color = 0x9aa3a6, solid = true } = {}) {
+export function fence(w, x0, z0, x1, z1, h, { step = 3.6, color = 0x9aa3a6, solid = true, startPost = true, endPost = true } = {}) {
   const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / step)), post = P.flat(color)
   w.wall(x0, z0, x1, z1, () => {
     w.pane(mat('wire', 0, 0xb4bcbe, { scale: .11 }), 0, .05, l, h, 0)
-    w.noCast(() => { w.box(post, 0, h - .03, -.025, l, h + .02, .025, 'ew'); for (let i = 0; i <= n; i++) { const x = l * i / n; w.box(post, x - .03, 0, -.03, x + .03, h + (h > 2 ? .22 : .04), .03) } })
+    w.noCast(() => { w.box(post, 0, h - .03, -.025, l, h + .02, .025, 'ew'); for (let i = startPost ? 0 : 1; i < n + Number(endPost); i++) { const x = l * i / n; w.box(post, x - .03, 0, -.03, x + .03, h + (h > 2 ? .22 : .04), .03) } })
     if (solid) w.solid(0, -.08, l, .08, 0, h, 'rail')
   })
 }

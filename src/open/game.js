@@ -103,6 +103,7 @@ export async function createOpenWorld(canvas, callbacks) {
     step(Promise.all(FLEET.map(({ type }) => type === 'heli' ? createHelicopter({ map, colliders, emit }) : type === 'plane' ? createPlane({ map, colliders, emit }) : createJet(type, { map, colliders, emit }))), 'Opening the state hangars'),
     createJet('airliner', { map, colliders, emit }),
   ])
+  airports.staffBase(people)
   report(.93, 'Opening the garage'); await breathe()
 
   const effects = createEffects({ scene, map })

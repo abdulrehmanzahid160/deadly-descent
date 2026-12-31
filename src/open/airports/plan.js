@@ -2,6 +2,8 @@
 import { createPlan, Writer } from '../buildings/mesh.js'
 import { createGround } from '../buildings/ground.js'
 import { buildInternational, radarDish } from './field.js'
+import { buildBaseSite } from './air-base.js'
+import { buildMissileFactory } from './missile-factory.js'
 
 /** home: buildHomeAirfield(plan, writer). only: 'international' or 'home' (demos and tests). */
 export function planAirports({ map, colliders, home, only }) {
@@ -14,5 +16,6 @@ export function planAirports({ map, colliders, home, only }) {
     w.at(dish, plan.radar.x, plan.radar.y, plan.radar.z, 0, () => radarDish(w)); plan.zones.delete('dish'); plan.dish = dish.sets.solid
   }
   if (home && only !== 'international') { plan.region = 'home-airfield'; home(plan, w) }
+  if (!only) { plan.region = 'air-base'; buildBaseSite(plan, w); buildMissileFactory(plan, w) }
   return plan
 }

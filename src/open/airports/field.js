@@ -16,7 +16,7 @@ const NOSE = 1335
 const STANDS = [{ x: 602, livery: 0, bridge: 588.6 }, { x: 681, livery: 1, bridge: 667.4 }, { x: 722, livery: 0 }]
 
 /** Tall mast with a ring of floodlights. */
-function floodMast(w, { h = 20, pool = 38, dz = 12, y = .09 } = {}) {
+export function floodMast(w, { h = 20, pool = 38, dz = 12, y = .09 } = {}) {
   const m = P.flat(0x7f898e)
   w.cyl(m, 0, 0, h, 0, .26, .13, 9); w.box(P.concrete(0xaaa9a3), -.6, -.2, -.6, .6, .35, .6)
   w.noCast(() => {

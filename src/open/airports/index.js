@@ -6,6 +6,8 @@ import { createCloth } from '../buildings/moving.js'
 import { planAirports } from './plan.js'
 import { paintPictures } from './pictures.js'
 import { buildHomeAirfield } from './home-airfield.js'
+import { createFactoryMotion } from './factory-motion.js'
+import { createFactoryWorkers } from './factory-workers.js'
 
 const REACH = { low: .55, medium: 1, high: 1.7 } // Scales the distance at which full detail starts.
 const RADAR_TURN = 1.3 // rad/s
@@ -69,12 +71,18 @@ export function createAirports({ scene, map, colliders, quality = 'medium', mate
     const points = new THREE.Points(geometry, materials.glow); points.renderOrder = 4; root.add(points); glows.push({ points, always: all.some(g => g.always) })
   }
   // Windsocks: one draw call per airfield, so the far one is culled.
-  const cloths = [...Map.groupBy(plan.flags, f => f.x < 0).values()].map(flags => {
+  const cloths = [...Map.groupBy(plan.flags, f => f.x < -1200 ? 'base' : f.x < 0 ? 'home' : 'international').values()].map(flags => {
     const cloth = createCloth(flags, materials); cloth.object.geometry.computeBoundingSphere(); cloth.object.geometry.boundingSphere.radius += 2; root.add(cloth.object)
     return { ...cloth, x: flags[0].x, z: flags[0].z }
   })
   let dish = null
   if (plan.dish) { dish = new THREE.Mesh(add(plan.dish), materials.solid); dish.position.set(plan.radar.x, plan.radar.y, plan.radar.z); root.add(dish) }
+  let factoryMotion = null, factoryWorkers = null
+  if (plan.factoryCrane) {
+    const crane = new THREE.Mesh(add(plan.factoryCrane.geometry), materials.solid)
+    crane.receiveShadow = crane.castShadow = true
+    root.add(crane); factoryMotion = createFactoryMotion(crane, plan.factoryCrane)
+  }
 
   const view = new THREE.Vector3(), size = new THREE.Vector2(1280, 720)
   if (!shared && glows.length) glows[0].points.onBeforeRender = renderer => renderer.getDrawingBufferSize(size)
@@ -91,6 +99,7 @@ export function createAirports({ scene, map, colliders, quality = 'medium', mate
     }
     for (const c of cloths) c.object.visible = Math.hypot(view.x - c.x, view.z - c.z) < 600 * reach
     if (dish) { dish.visible = Math.hypot(view.x - dish.position.x, view.z - dish.position.z) < 900 * reach; dish.rotation.y = -elapsed * RADAR_TURN }
+    factoryMotion?.update(dt, view); factoryWorkers?.update(dt, view)
   }
   function setNight(value) {
     value = clamp(value, 0, 1)
@@ -103,9 +112,10 @@ export function createAirports({ scene, map, colliders, quality = 'medium', mate
   plan.zones.clear() // The buffers now live in the geometries.
   return {
     update, setNight, parking: plan.parking, surfaceAt: plan.ground.surfaceAt, stats,
+    staffBase(people) { if (plan.factoryCrane && !factoryWorkers) factoryWorkers = createFactoryWorkers({ scene, map, people }) },
     setQuality(q) { reach = REACH[q] || 1 },
     destroy() {
-      root.removeFromParent(); geometries.forEach(g => g.dispose()); cloths.forEach(c => c.dispose()); pics.dispose(); if (!shared) materials.dispose()
+      root.removeFromParent(); factoryWorkers?.destroy(); geometries.forEach(g => g.dispose()); cloths.forEach(c => c.dispose()); pics.dispose(); if (!shared) materials.dispose()
       for (const shape of plan.owned) colliders.remove(shape)
     },
   }

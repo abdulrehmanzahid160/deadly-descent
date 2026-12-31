@@ -5,6 +5,7 @@ import { createColliders } from '../src/open/core/colliders.js'
 import { AIR_BASE, BATTERIES, STATE_ONE, TOWERS } from '../src/open/core/mapData.js'
 import { planBuildings } from '../src/open/buildings/layout.js'
 import { extendGround } from '../src/open/buildings/ground.js'
+import { planAirports } from '../src/open/airports/plan.js'
 import { createAutoland } from '../src/open/aircraft/autoland.js'
 import { createReception } from '../src/open/aircraft/reception.js'
 import { createJetSim } from '../src/open/aircraft/jet-sim.js'
@@ -14,10 +15,28 @@ import { planArrival } from '../src/open/aircraft/shuttle.js'
 
 const map = createWorldMap(), colliders = createColliders(), plan = planBuildings({ map, colliders })
 extendGround(map, plan.ground.surfaceAt)
+const siteColliders = createColliders(), site = planAirports({ map, colliders: siteColliders })
+extendGround(map, site.ground.surfaceAt)
 const { runway } = AIR_BASE, Y = map.pads.base.y, out = { nx: 0, nz: 0, depth: 0 }
 /** Shapes within r of a point that reach below the given room. */
-function near(x, z, r, room = 7) { const found = []; colliders.query(x, z, r, s => { if (s.minY < Y + room && s.maxY > Y + .12 && colliders.circleHit(s, x, z, r, out)) found.push(`${s.tag} at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`) }); return found }
-function clear(route, r, room) { for (let i = 1; i < route.length; i++) { const [ax, az] = route[i - 1], [bx, bz] = route[i], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2); for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; assert.deepEqual(near(x, z, r, room), [], `blocked at ${x.toFixed(0)}, ${z.toFixed(0)}`) } } }
+function near(x, z, r, room = 7, grid = colliders) { const found = []; grid.query(x, z, r, s => { if (s.minY < Y + room && s.maxY > Y + .12 && grid.circleHit(s, x, z, r, out)) found.push(`${s.tag} at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`) }); return found }
+function clear(route, r, room, grid) { for (let i = 1; i < route.length; i++) { const [ax, az] = route[i - 1], [bx, bz] = route[i], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2); for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; assert.deepEqual(near(x, z, r, room, grid), [], `blocked at ${x.toFixed(0)}, ${z.toFixed(0)}`) } } }
+
+test('the registered site leaves aircraft lanes and the gate clear, with solid walls and fence', () => {
+  const cab = TOWERS.find(item => item.id === 'base'), { command, gate, shelters } = AIR_BASE
+  const inspect = (x, z, r = .2, room = 1.8) => near(x, z, r, room, siteColliders)
+  for (const id of ['command', 'gate', 'tower', 'shelter-0', 'shelter-1', 'shelter-2', 'shelter-3']) {
+    const zone = site.zones.get(`base-${id}`)
+    assert.equal(zone?.region, 'air-base', id); assert.ok(zone.sets.solid.v && zone.sets.far.v, id)
+  }
+  clear([[runway.x, runway.z - runway.length / 2], [runway.x, runway.z + runway.length / 2]], 19, 13, siteColliders)
+  clear([[-1608, -299], [-1608, 359]], 14, 10, siteColliders)
+  for (const { x, z } of [...shelters, ...AIR_BASE.aircraft]) clear([[x, z], [-1608, z]], 5.6, 4.4, siteColliders)
+  clear([[cab.plane.x, cab.plane.z], [-1608, cab.plane.z]], 5.6, 4.4, siteColliders)
+  clear([[-1520, cab.door.z], [cab.door.x, cab.door.z]], .6, 2.1, siteColliders)
+  clear([[-1440, gate.z], [-1530, gate.z], [-1530, -240]], 2, 3.5, siteColliders)
+  for (const [x, z] of [[cab.x, cab.z], [command.x - command.hx + .05, command.z], [-1467, gate.z - 6.2], [-1467, gate.z - 20], [-1655, -351], [-1504, -222 + 7.9], [-1491.2, -222]]) assert.ok(inspect(x, z).length, `no wall at ${x}, ${z}`)
+})
 
 test('the highway stays smooth beside the base, and the gate road meets it without a step', () => {
   const road = map.roadById.highway; for (let i = 1; i < road.segments; i++) assert.ok(Math.abs(road.ys[i + 1] - 2 * road.ys[i] + road.ys[i - 1]) < .03, `bend at ${road.xs[i].toFixed(0)}, ${road.zs[i].toFixed(0)}`)
