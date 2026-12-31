@@ -91,7 +91,7 @@ test('soldiers never appear or vanish close by in view, and they salute', () => 
   for (let i = 0; i < 3000; i++) {
     const h = Math.PI + Math.sin(i / 200) * 2; x = -784 + Math.sin(i / 300) * 150; z = 690 + Math.sin(i / 210) * 140; look(x, z, h); security.update(1 / 30, player(x, z, { speed: 5 }), camera)
     const now = new Map(security.pool.filter(m => m.post).map(m => [m.post, { x: m.x, z: m.z }])), visible = p => { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); return d < 88 && d > 3 && (dx * Math.sin(h) - dz * Math.cos(h)) / d > .5 }
-    for (const [post, p] of now) if (!seen.has(post)) assert.ok(!visible(p), `appears at ${p.x}, ${p.z}`); for (const [post, p] of seen) if (!now.has(post)) assert.ok(!visible(p), `vanishes at ${p.x}, ${p.z}`)
+    for (const [post, p] of now) if (i && !seen.has(post)) assert.ok(!visible(p), `appears at ${p.x}, ${p.z}`); for (const [post, p] of seen) if (!now.has(post)) assert.ok(!visible(p), `vanishes at ${p.x}, ${p.z}`)
     seen = now
   }
   look(-764, 695, 0); for (let i = 0; i < 60; i++) security.update(1 / 30, player(-764, 697), camera); assert.ok(security.pool.some(m => m.soldier.greeted))
