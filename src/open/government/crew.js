@@ -1,10 +1,13 @@
 // People around the president: bodyguards in dark suits who walk along, sentries, staff in the rooms, and an angry crowd on the square.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CAPITAL } from '../core/mapData.js'
 import { clamp, wrapAngle } from '../core/noise.js'
 
 const suits = new Map()
 let shades = null
+/** A bodyguard: a man in a black suit with dark glasses. */
+const bodyguard = (people, i) => { const guard = people.createGuard?.(i); return guard ? glasses(guard) : suit(people.createCivilian(i * people.civilianCount)) }
 /** Dyes blue and grey clothing nearly black and leaves skin and the white shirt alone. */
 function suit(avatar) {
   avatar.model.traverse(node => {
@@ -21,10 +24,26 @@ function suit(avatar) {
     }
     node.material = suits.get(node.material)
   })
-  shades ??= { geometry: new THREE.BoxGeometry(.142, .034, .03), material: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .12, metalness: .4 }) }
+  return glasses(avatar)
+}
+/** Sunglasses: two curved lenses, a bridge, and arms back to the ears. The middle of the bridge is the origin, the face looks to -z. */
+function eyewear() {
+  const parts = [], lens = new THREE.Shape(), add = (geometry, x, y, z, turn = 0) => { geometry.deleteAttribute('uv'); parts.push((geometry.index ? geometry.toNonIndexed() : geometry).rotateY(turn).translate(x, y, z)) }
+  lens.moveTo(-.027, .014); lens.quadraticCurveTo(0, .0185, .027, .014); lens.quadraticCurveTo(.031, 0, .022, -.014); lens.quadraticCurveTo(.004, -.025, -.017, -.016); lens.quadraticCurveTo(-.03, -.004, -.027, .014)
+  for (const s of [-1, 1]) {
+    const glass = new THREE.ExtrudeGeometry(lens, { depth: .003, bevelEnabled: true, bevelSize: .0014, bevelThickness: .0012, bevelSegments: 2, curveSegments: 8 })
+    if (s < 0) { glass.scale(-1, 1, 1); const p = glass.attributes.position, n = glass.attributes.normal; for (const a of [p, n]) for (let i = 0; i < a.count; i += 3) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i); a.setXYZ(i, a.getX(i + 2), a.getY(i + 2), a.getZ(i + 2)); a.setXYZ(i + 2, x, y, z) } }
+    glass.scale(1.1, 1.08, 1); add(glass, s * .0365, 0, .001, -s * .3)
+    add(new THREE.BoxGeometry(.0035, .0055, .132), s * .082, .011, .075, s * .19)
+  }
+  add(new THREE.BoxGeometry(.016, .0035, .004), 0, .009, 0)
+  return mergeGeometries(parts)
+}
+function glasses(avatar) {
+  shades ??= { geometry: eyewear(), material: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .12, metalness: .4 }) }
   avatar.object.updateMatrixWorld(true)
-  const glasses = new THREE.Mesh(shades.geometry, shades.material), at = avatar.head.getWorldPosition(new THREE.Vector3())
-  avatar.object.worldToLocal(at); glasses.position.set(at.x, at.y + .085, at.z - .1); avatar.object.add(glasses); glasses.updateMatrixWorld(true); avatar.head.attach(glasses)
+  const pair = new THREE.Mesh(shades.geometry, shades.material), at = avatar.head.getWorldPosition(new THREE.Vector3())
+  avatar.object.worldToLocal(at); pair.position.set(at.x, at.y + .082, at.z - .139); avatar.object.add(pair); pair.updateMatrixWorld(true); avatar.head.attach(pair)
   return avatar
 }
 
@@ -32,7 +51,7 @@ const SLOTS = [[-1.75, 1.7], [1.75, 1.7], [-2.2, -1.1], [2.2, -1.1], [-1.1, 3.6]
 export function createBodyguards({ scene, colliders, people, floorAt, max = 6 }) {
   const team = [], state = { on: false, count: 0 }
   let facing = 0
-  function hire() { const avatar = suit(people.createCivilian(team.length * people.civilianCount)); avatar.object.visible = false; scene.add(avatar.object); team.push({ avatar, x: 0, y: 0, z: 0, heading: 0, speed: 0, moving: false, out: false, stuck: 0, home: null }) }
+  function hire() { const avatar = bodyguard(people, team.length); avatar.object.visible = false; scene.add(avatar.object); team.push({ avatar, x: 0, y: 0, z: 0, heading: 0, speed: 0, moving: false, out: false, stuck: 0, home: null }) }
   function put(g, x, z, y, heading) { Object.assign(g, { x, z, heading, speed: 0, moving: false, out: true, stuck: 0, home: null }); g.y = floorAt(x, z, y); g.avatar.object.visible = true; g.avatar.stop() }
   const slot = (i, p) => { const [r, f] = SLOTS[i], s = Math.sin(facing), c = Math.cos(facing); return { x: p.x + c * r + s * f, z: p.z + s * r - c * f } }
   /** cars: bodies the guards step out of, or none to have them stand by the player at once. */

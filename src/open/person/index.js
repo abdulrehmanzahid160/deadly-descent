@@ -21,6 +21,7 @@ import { GAITS, approach, cadence, clamp, gaitWeights, lean, smooth, turnInPlace
 
 const BASE = '/models/people/'
 const CIVILIANS = ['civ0', 'civ1', 'civ2', 'civ3', 'civ4']
+const GUARDS = ['guard0', 'guard1', 'guard2', 'guard3'] // Bodyguards in black suits.
 const LOOPS = new Set(['drive', 'talk'])
 const HOLDS = new Set(['enterCar', 'drive'])
 const CLIP_HIP = { m: .895, f: .923 } // hip height of the captured man / woman, metres
@@ -38,12 +39,14 @@ export function loadPeople() {
 async function build() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const load = name => loader.loadAsync(`${BASE}${name}.glb`)
+  const guards = Promise.all(GUARDS.map(name => load(name).catch(() => null)))
   const [clipFile, player, officer, ...civilians] = await Promise.all([
     load('clips'), load('player'), load('officer').catch(() => null), ...CIVILIANS.map(load),
   ])
+  const suited = (await guards).filter(Boolean)
   const shared = { clips: new Map(clipFile.animations.map(clip => [clip.name, clip])), meta: clipFile.scene.userData.clips }
   for (const track of shared.clips.get('idle')?.tracks || []) if (/_[LR]_(UpperArm|Forearm|Hand|Finger\d*)\.quaternion$/.test(track.name)) REST.set(track.name.split('.')[0], new THREE.Quaternion().fromArray(track.values))
-  const types = [player, officer, ...civilians].filter(Boolean)
+  const types = [player, officer, ...civilians, ...suited].filter(Boolean)
   types.forEach(prepare)
   const live = new Set()
   const make = (type, options) => { const avatar = new Avatar(type, shared, options, () => live.delete(avatar)); live.add(avatar); return avatar }
@@ -56,6 +59,7 @@ async function build() {
       return make(civilians[i % n], { size: 1 + (i < n ? 0 : ((i * 7) % 5 - 2) * .012) })
     },
     createOfficer: () => officer && make(officer, {}),
+    createGuard: (index = 0) => suited.length ? make(suited[index % suited.length], { size: 1.02 + (index * 3 % 4) * .008 }) : null,
     dispose() {
       for (const avatar of [...live]) avatar.dispose()
       types.forEach(type => type.scene.traverse(node => {

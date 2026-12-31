@@ -4,7 +4,7 @@ const TWO_SEATS = new Set(['ferrari'])
 const HIP = .7 // The hips are about this far below the eyes.
 
 export function createStaff({ scene, people }) {
-  const driver = people.createCivilian(0), secretary = people.createCivilian(1)
+  const driver = people.createGuard?.(3) || people.createCivilian(0), secretary = people.createCivilian(1)
   for (const person of [driver, secretary]) { person.object.visible = false; scene.add(person.object) }
   secretary.passenger = true
   let seated = null

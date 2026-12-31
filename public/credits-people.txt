@@ -13,18 +13,23 @@ All characters and all motion-capture clips come from one library:
             Frontiers in Virtual Reality, https://doi.org/10.3389/frvir.2020.561558
 
 Characters (from Assets/Avatars/...)
-  public/models/people/player.glb    Adults/Male_Adult_07
+  public/models/people/player.glb    Adults/Male_Adult_07 (head, hair), Professions/Business_Male_02 (suit)
   public/models/people/civ0.glb      Adults/Male_Adult_12
   public/models/people/civ1.glb      Adults/Female_Adult_05
   public/models/people/civ2.glb      Adults/Male_Adult_15
   public/models/people/civ3.glb      Adults/Female_Adult_14
   public/models/people/civ4.glb      Adults/Female_Adult_06
   public/models/people/officer.glb   Professions/Police_Male_03
+  public/models/people/guard0.glb    Professions/Business_Male_01
+  public/models/people/guard1.glb    Professions/Business_Male_03
+  public/models/people/guard2.glb    Professions/Business_Male_03 (suit), Business_Male_04 (head)
+  public/models/people/guard3.glb    Professions/Business_Male_01 (suit), Business_Male_06 (head)
 
   Changes: converted from FBX to glTF (metres, facing -Z); thigh and collar bones re-parented; facial bones merged
   into the head (except eyes and eyelids on the player); vertices welded; hair cards given two sides and rounded
   normals; TGA textures resized to 1024 px (player) or 512 px per part and packed into one atlas (others), as WebP;
-  roughness derived from the specular maps; meshopt compression.
+  roughness derived from the specular maps; suits and ties dyed (black for the guards, midnight blue for the
+  player), heads and suits of different figures combined; meshopt compression.
 
 Animations (from Assets/Animations/...), all in public/models/people/clips.glb
   idle, look, talk          m_idle_breathe_01, m_idle_look_around_01, m_gestic_talk_neutral_01 (first 9 s)
