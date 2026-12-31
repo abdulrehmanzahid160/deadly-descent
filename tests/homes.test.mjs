@@ -4,7 +4,7 @@ import { createWorldMap } from '../src/open/core/worldMap.js'
 import { createColliders } from '../src/open/core/colliders.js'
 import { STATE_ONE } from '../src/open/core/mapData.js'
 import { planBuildings } from '../src/open/buildings/layout.js'
-import { planArrival } from '../src/open/aircraft/shuttle.js'
+import { createShuttle, planArrival } from '../src/open/aircraft/shuttle.js'
 import { extendGround } from '../src/open/buildings/ground.js'
 
 const map = createWorldMap(), colliders = createColliders(), plan = planBuildings({ map, colliders })
@@ -31,4 +31,13 @@ test("the president's planes have a clear way in to every stand, and solid groun
     }
     assert.ok(Math.hypot(last.x - stand.x, last.z - stand.z) < 3.1, stop.id)
   }
+})
+
+test('a plane that is called flies in with its engines on, and opens its door only on the stand', () => {
+  const stop = STATE_ONE.stops.find(s => s.id === 'airport'), body = { engine: 0, onGround: true, repair() {}, place(x, z, heading) { Object.assign(this, { x, z, heading, engine: 0, onGround: true }) }, moved: 0, idle() { this.moved++ } }
+  const plane = { body }, shuttle = createShuttle({ map, pose() {} }); let ready = 0, open = 0, air = 0
+  shuttle.send(plane, stop.runway, stop, () => ready++)
+  for (let i = 0; i < 60 * 120 && shuttle.has(plane); i++) { if (body.engine <= .05) open++; if (!body.onGround) air++; shuttle.step(plane, 1 / 60) }
+  assert.equal(open, 0, 'the door opens when the engines are off'); assert.ok(air > 600, `${air} frames in the air`); assert.ok(body.moved > 600)
+  assert.equal(ready, 1); assert.ok(body.onGround && body.engine === 0, 'stands with the engines off')
 })

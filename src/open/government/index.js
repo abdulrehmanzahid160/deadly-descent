@@ -173,9 +173,9 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     country.indoors = !!state.where && !strike.outside
     strike.update(dt, host.night())
     const attacked = defence.active() && defence.state.field
-    defence.update(dt, { manual: commanding(), free: !visiting() && !move && !strike.busy() && !events.state.id && strike.state.phase !== 'result', threat: THREAT[host.threat()] })
+    defence.update(dt, { manual: commanding(), free: !visiting() && !move && !strike.busy() && !events.state.id && strike.state.phase !== 'result', threat: Math.min(3, THREAT[host.threat()]) })
     if (!state.where && defence.state.phase === 'attack') skyFight.update(dt, defence.state.tracks, REACH, true)
-    surprise.update(dt, { near: host.at(), free: !defence.active() && !events.state.id && !state.where && !state.tower && !strike.busy(), threat: THREAT[host.threat()] })
+    surprise.update(dt, { near: host.at(), free: !defence.active() && !events.state.id && !state.where && !state.tower && !strike.busy(), threat: host.threat() === 'ultra' ? 0 : THREAT[host.threat()] })
     if (surprise.state.phase !== 'quiet' && !state.where) {
       surpriseSky.update(dt, surprise.state.tracks, REACH, true)
       if ((howl -= dt) <= 0) { howl = 4.6; const { x, z } = surprise.state.place.guards; audio.play('airraid', { volume: clamp(500 / (Math.hypot(x - ear.x, z - ear.z) + 100), .06, 1) }) }
@@ -246,6 +246,7 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     /** A full exercise from the office: out of the house, and on to the control tower. */
     exercise() { if (state.where !== 'office' || move || defence.active()) return false; go(null, false, () => defence.begin(true, 5, true)); return true },
     drill() { const ok = (inBunkerNow() && !strike.busy() || !!state.tower) && defence.begin(true); if (ok) strike.clear(); host.refresh(); return ok },
+    interceptAll() { const n = commanding() && !move ? defence.fireAll() : 0; host.refresh(); return n },
     intercept(id) { const ok = commanding() && !move && defence.fire(id); host.refresh(); return ok },
     endDefence() { defence.clear(); host.refresh() },
     simulate(target, power) { const ok = inBunkerNow() && !defence.active() && strike.start({ target, power, real: false }); host.refresh(); return ok },

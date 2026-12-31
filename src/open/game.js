@@ -7,7 +7,7 @@ import { createWorldMap } from './core/worldMap.js'
 import { createColliders } from './core/colliders.js'
 import { bodyOverlap, resolveContact } from './core/dynamics.js'
 import { clamp, wrapAngle } from './core/noise.js'
-import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES, BEACH_GARAGES, STATE_GARAGE, CAPITAL, STATE_ONE, AIR_BASE } from './core/mapData.js'
+import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES, BEACH_GARAGES, STATE_GARAGE, CAPITAL, STATE_ONE, AIR_BASE, BATTERIES } from './core/mapData.js'
 import { createCar, TUNINGS } from './cars/drive.js'
 import { loadPeople } from './person/index.js'
 import { createPedestrians } from './person/pedestrians.js'
@@ -40,6 +40,8 @@ import { createStaff } from './staff.js'
 import { createGlow } from './traffic/police-glow.js'
 import { createGovernment } from './government/index.js'
 import { THREAT } from './government/defence.js'
+import { BOUNTY, SALVO, createUltra } from './government/ultra.js'
+import { createDogfights } from './aircraft/dogfights.js'
 import { createSecurity } from './government/security.js'
 
 const SAVE = 'deadly-descent-open-1'
@@ -172,18 +174,28 @@ export async function createOpenWorld(canvas, callbacks) {
     if (water) toast('Splash! You swam to the shore'); else if (far < 60) { const prize = far < 12 ? 1000 : far < 30 ? 500 : 200; earn(prize); toast(`Landed ${Math.round(far)} m from your marker: $${prize}`) } else toast('Safe landing')
     government.guards.join(desk.bodyguards, walker)
   } })
+  const makeFighter = () => createJet('fighter', { map, colliders, emit: () => {} })
+  // Ultra war: missiles and dogfights around the player, wherever that is, as long as it is outside.
+  const dogfights = createDogfights({ scene, map, sparks: government.sparks, makeJet: makeFighter, bail: jet => combat.bail(jet) })
+  const ultra = createUltra({ map, sparks: government.sparks, places: BATTERIES, play: (name, options) => audio.play(name, options), onHit(target) { if (!target.other) { earn(BOUNTY); return } combat.bail(target); state.kills++; earn(COMBAT_REWARD) } })
+  const focus = () => { const at = current ? current.body : walker; return { x: at.x, z: at.z, vx: at.vx || 0, vz: at.vz || 0, heading: rig.yaw } }
+  function salvo() {
+    if (state.threat !== 'ultra' || !ultra.state.on) return
+    if (ultra.state.reload > 0) return
+    const n = ultra.salvo(focus(), dogfights.targets()); toast(n ? `${n} missile${n > 1 ? 's' : ''} away` : 'Nothing to shoot at right now')
+  }
   const combat = createCombat({
-    scene, camera, map, sparks: government.sparks, makeJet: () => createJet('fighter', { map, colliders, emit: () => {} }), play: (name, options) => audio.play(name, options), tell: text => toast(text),
+    scene, camera, map, sparks: government.sparks, makeJet: makeFighter, others: () => dogfights.targets(), play: (name, options) => audio.play(name, options), tell: text => toast(text),
     onHurt(amount) { const { body } = current; body.health = Math.max(.01, body.health - amount); rig.shake = 1.5; audio.play('crash', { volume: .8 }); if (body.health < .1) jump(true); else toast('You are hit') },
     onDown(mine) { if (mine) { state.kills++; earn(COMBAT_REWARD) } toast(mine ? `Jet shot down: $${COMBAT_REWARD}. The pilot is safe` : 'Your wingman shot one down') },
     onEnd({ won, down }) { if (won) { government.country.change({ mood: 3, tension: 3 }); audio.play('escaped'); toast(`The sky is ours. ${state.kills} jets shot down in total`) } else if (down) save() },
   })
   const fighting = () => current?.body.type === 'fighter' && !current.body.onGround && !current.body.crashed && !current.wrecked ? current.body : null
   /** How many jets come: more with every five shot down, and in a war. */
-  const wave = () => Math.min(4, 2 + Math.floor(state.kills / 5) + (state.threat === 'war' ? 1 : 0))
+  const wave = () => state.threat === 'ultra' ? 6 : Math.min(4, 2 + Math.floor(state.kills / 5) + (state.threat === 'war' ? 1 : 0))
   function airBattle(name) {
     const body = fighting(); if (!body || action || state.busy) return
-    if (name === 'fire') combat.fire(body); else if (combat.state.on) combat.flares(body); else if (combat.begin(body, wave(), 1 + Math.floor(state.kills / 5))) { autoland.stop(); toast('Korvath jets ahead') }
+    if (name === 'fire') combat.fire(body, state.threat === 'ultra' ? SALVO : 1); else if (combat.state.on) combat.flares(body); else if (combat.begin(body, wave(), 1 + Math.floor(state.kills / 5))) { autoland.stop(); toast('Korvath jets ahead') }
   }
   /** Out of the aircraft in the air. The co-pilot flies it home, or it is lost when it was shot down. */
   function jump(shot = false) {
@@ -462,7 +474,7 @@ export async function createOpenWorld(canvas, callbacks) {
   function toHome() {
     for (const vehicle of vehicles) vehicle.away = 0
     shuttle.clear()
-    chute.reset(); combat.end(); government.reset(); reception.reset(); backing = null; stopping = false; escort.reset(); wingmen.reset(); autopilot.stop('home'); autoland.stop(); escort.setRoute(null)
+    chute.reset(); combat.end(); ultra.clear(); dogfights.clear(); government.reset(); reception.reset(); backing = null; stopping = false; escort.reset(); wingmen.reset(); autopilot.stop('home'); autoland.stop(); escort.setRoute(null)
     current = null; action = null; state.mode = 'foot'; state.combo = 0; avatar.stop()
     police.reset(); crowd.reset(); vehicles.forEach(park)
     standAt(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.heading); rig.snap(HOUSE.spawn.heading); input.clear(); refreshPlayer()
@@ -498,6 +510,7 @@ export async function createOpenWorld(canvas, callbacks) {
       else if (name === 'escort') setEscort(!escorted())
       else if (name === 'land') { if (autoland.state.on) { setAutoland(false); toast('You have the controls') } else if (current && current.kind !== 'car' && !current.body.onGround) callbacks.onEvent?.({ type: 'desk' }) }
       else if (name === 'plane') callPlane()
+      else if (name === 'salvo') salvo()
       else if (name === 'flares') airBattle('flares')
       else if (name === 'seat') setSeat(!front)
       else if (name === 'desk') callbacks.onEvent?.({ type: 'desk' })
@@ -570,6 +583,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (current) prompt = current.kind !== 'car' && canJump() && !combat.busy && !autoland.state.on ? { key: 'F', text: 'Jump with a parachute' } : null
     const jet = fighting(); combat.update(dt, jet, { helpers: wingmen.state.on, armed: THREAT[state.threat] > 0 && !autoland.state.on && !state.busy, hurry: THREAT[state.threat], count: wave(), level: 1 + Math.floor(state.kills / 5) })
     if (jet && input.held.space && !state.trigger) airBattle('fire')
+    const hot = state.threat === 'ultra' && !government.state.where, middle = hot ? focus() : null; ultra.update(dt, hot, middle); dogfights.update(dt, hot, middle)
     state.trigger = input.held.space
     around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body)
     reception.update(dt, current, around)
@@ -681,7 +695,7 @@ export async function createOpenWorld(canvas, callbacks) {
     const minutes = Math.floor(state.hours * 60)
     const names = CAMERA_MODES[state.mode], { level, status, evade, busted } = police.state
     callbacks.onHud?.({
-      threat: state.threat, weather: state.weather, battle: { on: combat.hud(), can: !!fighting() && !combat.busy && !autoland.state.on }, government: government.hud(), mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
+      ultra: ultra.hud(), threat: state.threat, weather: state.weather, battle: { on: combat.hud(), can: !!fighting() && !combat.busy && !autoland.state.on }, government: government.hud(), mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
       camera: names[rig.modes[state.mode] % names.length], fps: state.fps, quality: state.quality, prompt, wanted: { level, status, evade, busted },
       mission: missions.hud(), call: !government.state.where && (!current || current.kind === 'car') && distanceTo(nearestStop()) < 900 ? nearestStop().name : null,
       escort: { can: !!current || escort.state.on, on: escorted(), kind: current?.kind || 'car', front: riding() ? front : null }, desk: { ...desk }, auto: { on: autopilot.state.on, name: autopilot.state.name, left: autopilot.state.left },
@@ -723,7 +737,7 @@ export async function createOpenWorld(canvas, callbacks) {
 
   const game = {
     cars: vehicles.filter(vehicle => vehicle.kind === 'car' && !vehicle.city).map(({ id, name, item, color, type }) => ({ id, name, tagline: item.tagline, finishes: item.finishes, color, stats: STATS[type] })),
-    start, pause, resume, setQuality, airBattle, callPlane, getMissions: () => missions.list(player), startMission: id => missions.start(id), cancelMission: () => missions.cancel(),
+    start, pause, resume, setQuality, airBattle, salvo, callPlane, getMissions: () => missions.list(player), startMission: id => missions.start(id), cancelMission: () => missions.cancel(),
     setWeather(name) { if (name in WEATHER) { state.weather = name; weather.set(name); save(); sendHud() } },
     setThreat(threat) { if (threat in THREAT) { state.threat = threat; save(); sendHud() } },
     setMuted(muted) { state.muted = muted; audio.setMuted(muted) }, setVolume(volume) { audio.setVolume(volume) },
@@ -742,16 +756,16 @@ export async function createOpenWorld(canvas, callbacks) {
     setControl(name, value) { if (state.phase === 'playing') input.setControl(name, value) },
     getMapState() {
       const body = current ? current.body : walker
-      return { x: body.x, z: body.z, heading: body.heading, mode: state.mode, vehicles: vehicles.map(({ id, name, kind, body: b }) => ({ id, name, kind, x: b.x, z: b.z })), police: police.state.status === 'clear' ? [] : police.units.map(({ x, z, heading }) => ({ x, z, heading })), waypoint: state.waypoint, enemies: combat.enemies() }
+      return { x: body.x, z: body.z, heading: body.heading, mode: state.mode, vehicles: vehicles.map(({ id, name, kind, body: b }) => ({ id, name, kind, x: b.x, z: b.z })), police: police.state.status === 'clear' ? [] : police.units.map(({ x, z, heading }) => ({ x, z, heading })), waypoint: state.waypoint, enemies: [...combat.enemies(), ...dogfights.targets()] }
     },
     destroy() {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
-      rescue.destroy(); weather.destroy(); chute.destroy(); combat.destroy(); government.destroy(); stateGlow.destroy(); reception.destroy(); staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); security.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      rescue.destroy(); weather.destroy(); chute.destroy(); combat.destroy(); dogfights.destroy(); government.destroy(); stateGlow.destroy(); reception.destroy(); staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); security.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
       composer.dispose(); target.dispose(); renderer.dispose()
     },
   }
   if (import.meta.env?.DEV) window.__open = game
-  if (import.meta.env?.DEV) game.debug = { missions, doors: buildings.doors, shuttle, statePlanes, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, security, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  if (import.meta.env?.DEV) game.debug = { ultra, dogfights, salvo, missions, doors: buildings.doors, shuttle, statePlanes, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, security, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
   return game
 }

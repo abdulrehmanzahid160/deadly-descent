@@ -31,12 +31,12 @@ export function createShuttle({ map, pose, play = () => {} }) {
   return {
     has: vehicle => flying.has(vehicle),
     /** done(): called once the aircraft stands. */
-    send(vehicle, runway, stop, done = () => {}) { const { body } = vehicle; body.place(stop.x, stop.z, 0); body.repair(); flying.set(vehicle, { way: planArrival(runway, stop), d: 0, stop, done, landed: false, passed: false }); this.step(vehicle, 0) },
+    send(vehicle, runway, stop, done = () => {}) { const { body } = vehicle; body.place(stop.x, stop.z, 0); body.repair(); flying.set(vehicle, { way: planArrival(runway, stop), d: 0, stop, done, landed: false, passed: false }); this.step(vehicle, 0); for (let i = 0; i < 20; i++) body.idle?.(.1) }, // The door is shut and the stairs are up before anybody sees it.
     step(vehicle, dt) {
       const trip = flying.get(vehicle), { body } = vehicle, { way } = trip, v = way.speed(trip.d); trip.d = Math.min(way.total, trip.d + v * dt); way.at(trip.d, p)
       const y = map.heightAt(p.x, p.z), base = p.up > 0 ? Math.max(y, map.heightAt(trip.stop.x, trip.stop.z)) : y
-      Object.assign(body, { x: p.x, z: p.z, y: base + p.up, heading: p.heading, pitch: p.pitch, roll: 0, vx: Math.sin(p.heading) * v, vz: -Math.cos(p.heading) * v, vy: 0, altitude: p.up })
-      pose(vehicle)
+      Object.assign(body, { x: p.x, z: p.z, y: base + p.up, heading: p.heading, pitch: p.pitch, roll: 0, vx: Math.sin(p.heading) * v, vz: -Math.cos(p.heading) * v, vy: 0, altitude: p.up, airspeed: v, onGround: p.up < .05, gearDown: 1, engine: .7, throttle: p.up < .05 ? .15 : .4 })
+      body.idle?.(dt); pose(vehicle)
       if (!trip.passed && trip.d > AIR * .3) { trip.passed = true; play('flyby', { volume: .5, rate: .7 }) } if (!trip.landed && trip.d > AIR) { trip.landed = true; play('scrape', { volume: .25 }) }
       if (trip.d >= way.total - .05) { flying.delete(vehicle); body.place(trip.stop.x, trip.stop.z, p.heading); vehicle.awake = 1.5; pose(vehicle); trip.done() }
     },

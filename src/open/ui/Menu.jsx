@@ -37,7 +37,7 @@ function Garage({ settings, onPaint }) {
 }
 
 const WEATHERS = [['auto', 'Changing'], ['clear', 'Clear'], ['rain', 'Rain'], ['storm', 'Storm'], ['snow', 'Snow']]
-const THREATS = [['peace', 'Peace', 'Nobody attacks'], ['normal', 'Normal', 'A surprise now and then'], ['war', 'War', 'Constant attacks']]
+const THREATS = [['peace', 'Peace', 'Nobody attacks'], ['normal', 'Normal', 'A surprise now and then'], ['war', 'War', 'Constant attacks'], ['ultra', 'Ultra war', 'Missiles and dogfights everywhere']]
 function Settings({ settings, onChange }) {
   const { game } = useGame()
   const quality = useHud(hud => hud.quality) || settings.quality || 'medium', fps = useHud(hud => Math.round((hud.fps || 0) / 5) * 5), live = useHud(hud => hud.time), threat = useHud(hud => hud.threat || ''), weather = useHud(hud => hud.weather || '')

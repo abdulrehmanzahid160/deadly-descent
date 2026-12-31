@@ -6,7 +6,7 @@ import { estimate, TARGETS, YIELDS } from './country.js'
 import { createCloud } from './blast.js'
 import { FLASH } from './screens.js'
 
-export const COUNTDOWN = 10, LIFT = 11, FLIGHT = 13, IMPACT = 15, SIM_FLIGHT = 8
+export const COUNTDOWN = 3, LIFT = 11, FLIGHT = 7, IMPACT = 15, SIM_FLIGHT = 8
 const CLOUD_STAYS = 420 // Seconds that the real cloud can be seen on the horizon.
 
 /** Rocket smoke: soft puffs that are pushed about on the processor, a few hundred at most. */

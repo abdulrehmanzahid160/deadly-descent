@@ -88,10 +88,11 @@ function airlineCabin(fittings, lit) {
       fittings.box(side * .564, 4.565, z, .015, .018, .18, 0x727d7d)
       lit.box(side * .52, 4.46, z, .039, .016, .797, 0xffe3b4)
     }
-    fittings.box(side * 1.16, 3.76, -8.14, .90, 1.82, .11, 0xdfded6)
-    fittings.box(side * 1.29, 3.27, -8.76, .57, .82, .93, 0x889699)
-    fittings.box(side * 1.30, 3.69, -8.76, .61, .073, .95, 0xa9b3b1)
-    fittings.box(side * 1.20, 4.31, -8.85, .55, .52, .80, 0xb6c1bf)
+    fittings.box(side * 1.14, 3.575, -8.14, .86, 1.45, .11, 0xdfded6)
+    fittings.box(side * 1.0, 4.485, -8.14, .58, .37, .11, 0xdfded6)
+    fittings.box(side * 1.29, 3.27, -8.62, .57, .82, .80, 0x889699)
+    fittings.box(side * 1.28, 3.69, -8.62, .57, .073, .82, 0xa9b3b1)
+    fittings.box(side * 1.0, 4.17, -8.58, .42, .42, .70, 0xb6c1bf)
   }
   fittings.box(0, 3.83, -10.71, .73, 1.89, .09, 0x92a2a2)
   fittings.box(.27, 3.75, -10.655, .11, .022, .021, 0x43555b)
@@ -138,38 +139,88 @@ function engineGlow(air) {
   return glow
 }
 
+/** Takes loose pieces out of a mesh: test(box) picks them by their bounds. Returns them as a mesh of their own, or null. */
+function takePieces(mesh, test) {
+  const { geometry, matrixWorld } = mesh, { position } = geometry.attributes, index = [...geometry.index.array], parent = Int32Array.from({ length: position.count }, (_, i) => i), seen = new Map(), points = [], boxes = new Map()
+  const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
+  for (let i = 0; i < position.count; i++) {
+    const p = new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(matrixWorld), key = p.toArray().map(v => Math.round(v * 500)).join(); points.push(p)
+    if (seen.has(key)) parent[find(i)] = find(seen.get(key)); else seen.set(key, i)
+  }
+  for (let i = 0; i < index.length; i += 3) { parent[find(index[i])] = find(index[i + 1]); parent[find(index[i + 1])] = find(index[i + 2]) }
+  for (const i of index) { const root = find(i); if (!boxes.has(root)) boxes.set(root, new THREE.Box3()); boxes.get(root).expandByPoint(points[i]) }
+  const picked = new Set([...boxes].filter(([, box]) => test(box)).map(([root]) => root)), kept = [], taken = []
+  for (let i = 0; i < index.length; i += 3) (picked.has(find(index[i])) ? taken : kept).push(index[i], index[i + 1], index[i + 2])
+  if (!taken.length) return null
+  const own = new THREE.BufferGeometry(), piece = new THREE.Mesh(own, mesh.material); for (const [name, attribute] of Object.entries(geometry.attributes)) own.setAttribute(name, attribute)
+  own.setIndex(taken); geometry.setIndex(kept); piece.position.copy(mesh.position); piece.quaternion.copy(mesh.quaternion); piece.scale.copy(mesh.scale); piece.receiveShadow = true
+  return piece
+}
+
+/** The airliner came with its door folded open against the body and the airstairs' joints as part of the hull. */
+function tidyDoorway(root) {
+  const hull = root.getObjectByName('hull'), leaf = box => box.min.x < -1.88 && box.max.x < -1.3 && box.min.y > 2.78 && box.max.y < 4.7 && box.min.z > -10.72 && box.max.z < -9.82 && box.max.z - box.min.z > .7
+  for (const name of ['hull', 'fittings']) takePieces(root.getObjectByName(name), leaf)
+  const bits = takePieces(hull, box => box.max.x < -.6 && box.min.x < -1.8 && box.max.y < 2.6 && box.min.z > -10 && box.max.z < -9)
+  if (bits) { bits.name = 'stairBits'; hull.parent.add(bits) }
+}
+
 function boardingDoor(hull, air) {
-  const front = air ? -10.66 : -6.40, back = air ? -9.86 : -5.72
-  const low = air ? 2.80 : 1.64, high = air ? 4.57 : 2.72
+  const door = panel(hull, 'boardingDoor', air
+    ? { front: -9.93, back: -9.05, low: 2.80, high: 4.64, x: -1.65, color: y => y > .16 && y < .34 ? 0x287f80 : 0xedece7 }
+    : { front: -6.45, back: -5.70, low: 1.64, high: 2.72, x: -.92, color: y => y > .32 && y < .48 ? 0x283f59 : 0xedece7 })
+  if (!air) return door
+  const { front, back } = door.userData, port = new THREE.Mesh(new THREE.CircleGeometry(.105, 20), new THREE.MeshPhysicalMaterial({ color: 0x0c151b, roughness: .1, side: THREE.DoubleSide }))
+  port.scale.y = 1.3; port.rotation.y = -Math.PI / 2; port.position.set(door.userData.at(1.05) - .012, 1.05, (back - front) / 2); door.add(port)
+  return door
+}
+
+/** A piece of skin that closes an opening. Its curve is taken from the hull beside the opening. */
+const clamp01 = v => Math.min(1, Math.max(0, v))
+function panel(hull, name, { front, back, low, high, x: hinge, color, grab = .07 }) {
   const width = back - front, height = high - low
   const door = new THREE.Group()
-  door.name = 'boardingDoor'
-  door.position.set(air ? -1.65 : -.92, low, front)
+  door.name = name
+  door.position.set(hinge, low, front)
   const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(1, 0, 0), 0, 5)
   const geometry = new THREE.PlaneGeometry(width, height, 3, 12)
   const vertices = geometry.attributes.position
-  const colors = new Float32Array(vertices.count * 3)
-  // Bridge the entry opening with the curve sampled on either side of the jamb.
+  const colors = new Float32Array(vertices.count * 3), uv = geometry.attributes.uv, skin = []
+  // Bridge the entry opening with the curve and the paint sampled on either side of the jamb.
   for (let i = 0; i < vertices.count; i++) {
     const y = vertices.getY(i) + height / 2, z = vertices.getX(i) + width / 2
-    let x = 0
-    for (const edge of [front - .11, back + .11]) {
+    let x = 0, u = 0, v = 0, seen = 0
+    const ends = []
+    for (const edge of [front - grab, back + grab]) {
       ray.ray.origin.set(-5, low + y, edge)
       const hit = ray.intersectObject(hull, false)[0]
       const influence = edge < front ? 1 - z / width : z / width
       x += (hit?.point.x ?? door.position.x) * influence
+      if (hit?.uv) { u += hit.uv.x * influence; v += hit.uv.y * influence; seen++; ends.push(hit.uv.clone()) }
     }
-    vertices.setXYZ(i, x - door.position.x - .026, y, z)
-    const stripe = air ? y > .16 && y < .34 : y > .32 && y < .48
-    white.set(stripe ? (air ? 0x287f80 : 0x283f59) : 0xedece7).toArray(colors, i * 3)
+    uv.setXY(i, u, v); skin.push(seen === 2 && ends[0].distanceTo(ends[1]) < .2)
+    vertices.setXYZ(i, x - door.position.x - .012 - .016 * Math.sin(Math.PI * clamp01(z / width)), y, z)
+    white.set(color(y)).toArray(colors, i * 3)
   }
   geometry.computeVertexNormals()
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  door.add(new THREE.Mesh(geometry, new THREE.MeshPhysicalMaterial({
-    vertexColors: true, side: THREE.DoubleSide, roughness: .32, clearcoat: .78,
-  })))
+  const painted = skin.every(Boolean)
+  let paint
+  if (painted) { paint = hull.material.clone(); paint.side = THREE.DoubleSide } else {
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .32, clearcoat: .78 })
+  }
+  door.add(new THREE.Mesh(geometry, paint))
+  door.userData = { front, back, at: y => { let best = 0, d = 9; for (let i = 0; i < vertices.count; i++) { const k = Math.abs(vertices.getY(i) - y); if (k < d) { d = k; best = vertices.getX(i) } } return best } }
   return door
 }
+
+/** The skin over the folded stairs is part of the door mesh, so that it costs no draw call of its own. It is only drawn while the stairs are away. */
+function addHatch(door, hatch) {
+  const [mesh] = door.children, [cover] = hatch.children, shift = hatch.position.clone().sub(door.position), count = mesh.geometry.index.count
+  const geometry = mergeGeometries([mesh.geometry, cover.geometry.translate(shift.x, shift.y, shift.z)]); if (!geometry) throw new Error('The door and the stair cover do not match')
+  mesh.geometry.dispose(); cover.geometry.dispose(); cover.material.dispose(); mesh.geometry = geometry; door.userData.faces = count
+}
+function showHatch(door, away) { const [mesh] = door.children; mesh.onBeforeRender = mesh.onBeforeShadow = () => mesh.geometry.setDrawRange(0, away() ? Infinity : door.userData.faces) }
 
 function batchMovingPaint(root, paint) {
   const names = ['wheelL', 'wheelR', 'wheelN', 'struts', 'flapL', 'flapR', 'elevator', 'stairs']
@@ -246,7 +297,9 @@ function prepare(scene, air) {
   batchMovingPaint(root, paint)
   const interior = buildJetInterior(air)
   root.updateMatrixWorld(true)
+  if (air) tidyDoorway(root)
   root.add(...interior, engineGlow(air), boardingDoor(root.getObjectByName('hull'), air))
+  addHatch(root.getObjectByName('boardingDoor'), panel(root.getObjectByName('hull'), 'stairHatch', { ...(air ? { front: -10.0, back: -8.98, low: 2.06, high: 2.6, x: -1.5, grab: .35 } : { front: -6.41, back: -5.71, low: 1.3, high: 1.66, x: -.8 }), color: () => 0xedece7 }))
   cabinLOD(root, ['fittings', ...interior.map(part => part.name)], 45)
   return root
 }
@@ -259,7 +312,8 @@ function assemblePassengerJet(template, type, layout) {
   const struts = part('struts')
   const elevator = part('elevator'), left = part('flapL'), right = part('flapR')
   const stairs = part('stairs'), glow = part('engineGlow')
-  const door = part('boardingDoor')
+  const door = part('boardingDoor'), bits = part('stairBits')
+  if (door) showHatch(door, () => !stairs.visible)
   const lift = air ? 2.0 : 1.30
   const strutY = struts.position.y
   const wheelY = wheels.map(wheel => wheel.position.y)
@@ -304,6 +358,7 @@ function assemblePassengerJet(template, type, layout) {
     stairs.visible = boarding > .08
     stairs.scale.setScalar(Number(stairs.visible))
     door.rotation.y = -boarding * (air ? 1.71 : 1.47)
+    if (bits) bits.visible = boarding > .9
     const power = THREE.MathUtils.clamp(body.throttle ?? 0, 0, 1)
     glow.visible = power > .25 && !stairs.visible
     glow.position.z = power * .052

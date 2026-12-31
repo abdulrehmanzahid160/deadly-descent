@@ -17,12 +17,12 @@ export function steer(d, to, most) {
 }
 
 /** Rules of the battle without any drawing. The player's missiles never run out; the next one is ready after a second. map.heightAt is all it needs of the world. on(name, data) reports what happens. */
-export function createBattle({ map, random = Math.random, on = () => {} }) {
-  const state = { on: false, t: 0, level: 1, enemies: [], missiles: [], reload: 0, target: null, lock: 0, flares: 0, rest: 0, danger: false, down: 0, total: 0, wing: 0 }
+export function createBattle({ map, random = Math.random, on = () => {}, others = () => [] }) {
+  const state = { on: false, t: 0, level: 1, enemies: [], missiles: [], reload: 0, target: null, lock: 0, flares: 0, rest: 0, danger: false, down: 0, total: 0, wing: 0, queue: [] }
   let next = 0, id = 0
   const dir = body => { const c = Math.cos(body.pitch || 0); return { x: Math.sin(body.heading) * c, y: Math.sin(body.pitch || 0), z: -Math.cos(body.heading) * c } }
   function begin(body, count, level = 1) {
-    Object.assign(state, { on: true, t: 0, level, reload: 0, target: null, lock: 0, flares: 0, rest: 0, danger: false, down: 0, total: count, wing: rand(random, 8, 12) }); state.missiles.length = state.enemies.length = 0; next = rand(random, 13, 18)
+    Object.assign(state, { on: true, t: 0, level, reload: 0, target: null, lock: 0, flares: 0, rest: 0, danger: false, down: 0, total: count, wing: rand(random, 8, 12) }); state.missiles.length = state.enemies.length = state.queue.length = 0; next = rand(random, 13, 18)
     // They come from the side of the map with the most room, spread out side by side.
     let way = body.heading; if (Math.abs(body.x + Math.sin(way) * 1500) > EDGE || Math.abs(body.z - Math.cos(way) * 1500) > EDGE) way = Math.atan2(-body.x, body.z)
     for (let i = 0; i < count; i++) {
@@ -33,17 +33,23 @@ export function createBattle({ map, random = Math.random, on = () => {} }) {
   }
   function end(won) { if (!state.on) return; state.on = false; state.target = null; state.lock = 0; state.danger = false; on('end', { won, down: state.down, total: state.total }) }
   function launch(from, d, target, own, extra = {}) { const m = { id: ++id, x: from.x + d.x * 9, y: from.y - 1.2 + d.y * 9, z: from.z + d.z * 9, d: { ...d }, target, own, t: 0, speed: own ? 150 : 120, top: own ? 330 : 205, turn: own ? 2.6 : 1.05, life: own ? 9 : 8, ...extra }; state.missiles.push(m); on('launch', m); return m }
-  function fire(body) {
+  /** salvo: how many missiles go at once, each at another jet ahead as long as there are enough. */
+  function fire(body, salvo = 1) {
     if (!state.on) return false
     if (state.reload > 0) return false
     if (state.lock < 1 || !state.target?.alive) { on('nolock'); return false }
-    state.reload = RELOAD; launch(body, dir(body), state.target, true); return true
+    state.reload = RELOAD; launch(body, dir(body), state.target, true)
+    if (salvo > 1) {
+      const more = [...state.enemies, ...others()].filter(e => e !== state.target && e.alive && e.far < RANGE * 1.15 && e.ahead > .3).sort((a, b) => a.far * (2 - a.ahead) - b.far * (2 - b.ahead)), list = [state.target, ...more]
+      state.reload = 1.5; for (let i = 1; i < salvo; i++) state.queue.push({ wait: i * .12, side: i % 2 ? 1 : -1, wide: Math.ceil(i / 2), target: list[i % list.length] })
+    }
+    return true
   }
   function flares(body) { if (!state.on || state.rest > 0) return false; state.flares = 2.4; state.rest = FLARE_REST; on('flares', body); return true }
   /** Closest enemy in front of the nose, and how long it has been there. */
   function aim(dt, body) {
     const d = dir(body); let best = null, score = Infinity
-    for (const e of state.enemies) { if (!e.alive) continue; const x = e.x - body.x, y = e.y - body.y, z = e.z - body.z, n = Math.hypot(x, y, z), c = (x * d.x + y * d.y + z * d.z) / n; e.far = n; e.ahead = c; if (n > RANGE || c < CONE) continue; const s = n * (2 - c) * (e === state.target ? .6 : 1); if (s < score) { score = s; best = e } }
+    for (const e of [...state.enemies, ...others()]) { if (!e.alive) continue; const x = e.x - body.x, y = e.y - body.y, z = e.z - body.z, n = Math.hypot(x, y, z), c = (x * d.x + y * d.y + z * d.z) / n; e.far = n; e.ahead = c; if (n > RANGE || c < CONE) continue; const s = n * (2 - c) * (e === state.target ? .6 : 1); if (s < score) { score = s; best = e } }
     if (best !== state.target) { state.target = best; state.lock = 0 }
     if (best) { const before = state.lock; state.lock = Math.min(1, state.lock + dt / LOCK); if (before < 1 && state.lock >= 1) on('lock') }
   }
@@ -83,6 +89,10 @@ export function createBattle({ map, random = Math.random, on = () => {} }) {
     state.reload = Math.max(0, state.reload - dt)
     for (const e of state.enemies) if (e.alive) pilot(e, dt, body)
     aim(dt, body)
+    state.queue = state.queue.filter(shot => {
+      if ((shot.wait -= dt) > 0) return true; if (!shot.target.alive) return false
+      const a = body.heading + shot.side * shot.wide * .09, c = Math.cos(body.pitch || 0); launch({ x: body.x + Math.cos(body.heading) * shot.side * 3.5, y: body.y, z: body.z + Math.sin(body.heading) * shot.side * 3.5 }, { x: Math.sin(a) * c, y: Math.sin(body.pitch || 0), z: -Math.cos(a) * c }, shot.target, true); return false
+    })
     if (helpers && (state.wing -= dt) < 0) { state.wing = rand(random, 11, 17); const e = state.enemies.find(k => k.alive && k !== state.target && k.far < 1500); if (e) { const side = random() < .5 ? -32 : 32; launch({ x: body.x + Math.cos(body.heading) * side, y: body.y + 3, z: body.z + Math.sin(body.heading) * side }, dir(body), e, true, { wing: true }) } }
     for (let i = state.missiles.length - 1; i >= 0; i--) if (!guide(state.missiles[i], dt, body)) { on('gone', state.missiles[i]); state.missiles.splice(i, 1) }
     state.danger = state.missiles.some(m => m.target === 'player')
@@ -101,13 +111,13 @@ const diamond = c => { c.beginPath(); c.moveTo(48, 6); c.lineTo(90, 48); c.lineT
 const arrow = c => { c.beginPath(); c.moveTo(48, 8); c.lineTo(84, 80); c.lineTo(48, 62); c.lineTo(12, 80); c.closePath(); c.fill() }
 
 /** The battle as the player sees it. makeJet() resolves to a jet body with a model. */
-export function createCombat({ scene, camera, map, sparks, makeJet, play = () => {}, tell = () => {}, onHurt = () => {}, onDown = () => {}, onEnd = () => {}, random = Math.random }) {
+export function createCombat({ scene, camera, map, sparks, makeJet, play = () => {}, tell = () => {}, onHurt = () => {}, onDown = () => {}, onEnd = () => {}, others = () => [], random = Math.random }) {
   const jets = [], falling = [], pilots = [], missiles = new Map(), pool = [], marks = [], icons = { box: icon(corners, '#ff5a4f'), lock: icon(diamond, '#ffd24a'), hot: icon(c => { diamond(c); c.beginPath(); c.arc(48, 48, 9, 0, 7); c.fill() }, '#ff3b2f'), arrow: icon(arrow, '#ff5a4f') }
   const lockMark = new THREE.Sprite(icons.lock), pointer = new THREE.Sprite(icons.arrow), v = new THREE.Vector3(), up = new THREE.Vector3(0, 0, -1)
   for (const mark of [lockMark, pointer]) { mark.renderOrder = 999; mark.visible = false; mark.frustumCulled = false; scene.add(mark) }
   const skin = new Map(), shell = new THREE.CylinderGeometry(.16, .16, 3.1, 8).rotateX(Math.PI / 2), fin = new THREE.BoxGeometry(1.05, .05, .5).translate(0, 0, 1.25), white = new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: .5 }), suit = new THREE.MeshStandardMaterial({ color: 0x3b4636, roughness: .9 }), figure = new THREE.CapsuleGeometry(.24, 1.1, 3, 8)
   let loading = null, wait = 0, quietFor = rand(random, 50, 95), beeps = 0, bang = 0, lost = false
-  const battle = createBattle({ map, random, on(name, d) {
+  const battle = createBattle({ map, random, others, on(name, d) {
     if (name === 'launch') { play(d.own ? 'whoosh' : 'beep', { rate: d.own ? .62 : 1.5, volume: 1 }); if (d.own) bang = .25; else tell('Missile! Press X for flares') }
     else if (name === 'lock') tell('Locked. Press Space'); else if (name === 'nolock') tell('Keep a jet in front of you until it is locked')
     else if (name === 'flares') { play('whoosh', { rate: 1.3, volume: .6 }); for (let i = 0; i < 12; i++) { const side = (i % 2 ? 1 : -1) * (9 + random() * 12), c = Math.cos(d.heading), s = Math.sin(d.heading), more = { drag: .9, fall: 9, wait: Math.floor(i / 2) * .09 }, at = [d.x, d.y - 1, d.z, d.vx * .6 + c * side, -6 - random() * 6, d.vz * .6 + s * side]; sparks.glow.add(...at, { ...more, life: 2.6, size: 2.6, grow: 1, color: [7, 4.6, 2] }); for (let k = 0; k < 5; k++) sparks.smoke.add(...at, { ...more, wait: more.wait + k * .05, life: 3.4, size: .8, grow: 4, color: [.95, .94, .9] }) } }
@@ -160,7 +170,7 @@ export function createCombat({ scene, camera, map, sparks, makeJet, play = () =>
   }
   return {
     state, update, begin, get busy() { return state.on || !!loading },
-    fire(body) { if (wait > 0) return false; wait = .45; return battle.fire(body) }, flares: body => battle.flares(body), end: () => battle.end(false),
+    bail, fire(body, salvo) { if (wait > 0) return false; wait = .45; return battle.fire(body, salvo) }, flares: body => battle.flares(body), end: () => battle.end(false),
     hud: () => state.on ? { left: state.enemies.filter(e => e.alive).length, total: state.total, loaded: state.reload <= 0, lock: state.lock, far: state.target ? Math.round(state.target.far) : 0, danger: state.danger, ready: state.rest <= 0 } : null,
     enemies: () => state.on ? state.enemies.filter(e => e.alive) : [],
     destroy() { lost = true; for (const p of pilots) p.canopy.destroy(); for (const mark of [lockMark, pointer, ...marks]) scene.remove(mark); for (const { body } of jets) scene.remove(body.model); for (const item of [...missiles.values(), ...pool]) scene.remove(item); for (const m of Object.values(icons)) { m.map.dispose(); m.dispose() } for (const m of skin.values()) m.dispose(); for (const thing of [shell, fin, white, suit, figure]) thing.dispose() },

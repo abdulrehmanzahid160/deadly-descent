@@ -50,7 +50,7 @@ test('a surprise missile: sirens first, then the battery destroys it, at every c
   const seen = [], places = new Set(), surprise = createSurprise({ places: BATTERIES, random: seeded(8), tell: (kind, detail) => { seen.push([kind, time]); if (kind === 'siren') places.add(detail.id) } }); let time = 0
   for (; time < 7200; time += .1) surprise.update(.1, { near: { x: 500, z: 250 } })
   const of = kind => seen.filter(([name]) => name === kind), rounds = of('siren').length; assert.ok(rounds > 14 && rounds < 45, `${rounds}`); assert.equal(places.size, BATTERIES.length)
-  assert.ok(of('fired').length >= rounds - 1 && of('down').length >= rounds - 1 && !of('hit').length); assert.ok(of('siren')[0][1] > 60 && of('siren')[0][1] < 160); assert.ok(of('fired')[0][1] - of('siren')[0][1] > 9)
+  assert.ok(of('fired').length >= rounds - 1 && of('down').length >= rounds - 1 && !of('hit').length); assert.ok(of('siren')[0][1] > 60 && of('siren')[0][1] < 160); assert.ok(of('fired')[0][1] - of('siren')[0][1] > 4)
   const held = createSurprise({ places: BATTERIES, random: seeded(2) }); for (let t = 0; t < 2000; t++) held.update(1, { free: false }); assert.equal(held.hud(), null)
 })
 test('interceptors never run out: every shot is answered, in an attack and in a drill, with an empty treasury too', () => {

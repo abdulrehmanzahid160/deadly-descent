@@ -3,8 +3,8 @@
 import { clamp } from '../core/noise.js'
 import { TARGETS } from './country.js'
 
-export const GREEN = [.58, .84], REACH = 2.4 // The part of a missile's way where a shot is nearly sure to hit; seconds an interceptor needs.
-const FROM = TARGETS.filter(target => target.kind === 'Enemy base'), CREW = [.6, .72, .85], WARNING = [14, 20, 28], PEACE = 420
+export const GREEN = [.28, .88], REACH = 1.6 // The part of a missile's way where a shot is nearly sure to hit; seconds an interceptor needs.
+const FROM = TARGETS.filter(target => target.kind === 'Enemy base'), CREW = [.6, .72, .85], WARNING = 3, PEACE = 420
 /** worth: millions to rebuild. 0: it comes down where nobody lives. */
 const GOALS = [
   { name: 'Radar station', worth: 35, x: 150, z: -90 }, { name: 'Old power station', worth: 60, x: 60, z: 130 }, { name: 'Fuel depot', worth: 45, x: -90, z: 110 }, { name: 'Runway', worth: 40, x: 20, z: -25 }, { name: 'Water works', worth: 50, x: -160, z: -40 }, { name: 'Grain store', worth: 25, x: 130, z: 60 }, { name: 'TV tower', worth: 30, x: -40, z: 190 },
@@ -18,9 +18,9 @@ export function createDefence({ country, tell = () => {}, random = Math.random, 
   const pick = (list, count) => [...list].map(item => ({ item, k: random() })).sort((a, b) => a.k - b.k).slice(0, count).map(({ item }) => item)
 
   function plan(count) {
-    const dud = count > 3 ? 1 + (random() < .4 ? 1 : 0) : random() < .5 ? 1 : 0, goals = pick([...pick(GOALS.filter(g => g.worth), count - dud), ...pick(GOALS.filter(g => !g.worth), dud)], count); let start = 1
+    const dud = count > 3 ? 1 + (random() < .4 ? 1 : 0) : random() < .5 ? 1 : 0, goals = pick([...pick(GOALS.filter(g => g.worth), count - dud), ...pick(GOALS.filter(g => !g.worth), dud)], count); let start = .4
     return goals.map((goal, i) => {
-      const from = FROM[Math.floor(random() * FROM.length) % FROM.length], flight = 20 + random() * 6; start += i ? 2.4 + random() * 3 : 0
+      const from = FROM[Math.floor(random() * FROM.length) % FROM.length], flight = 11 + random() * 4; start += i ? .8 + random() * 1.5 : 0
       return { id: i + 1, name: goal.name, worth: goal.worth, to: { x: goal.x, z: goal.z }, from: { x: from.x, z: from.z }, start, flight, u: 0, status: 'waiting', shot: 0, good: false, missed: 0, ended: 0 }
     })
   }
@@ -29,7 +29,7 @@ export function createDefence({ country, tell = () => {}, random = Math.random, 
   function begin(drill = false, count = 0, field = false) {
     if (active()) return false
     count ||= field ? 5 : drill ? 4 : clamp(3 + Math.floor((country.state.tension - 55) / 14) + (random() < .4 ? 1 : 0), 3, 6)
-    Object.assign(state, { drill, field: !drill || field, t: 0, warning: drill && !field ? 3 : limit() ?? WARNING[country.state.alert], tracks: plan(count), result: null, phase: 'warning' }); tell('warning', { drill, count })
+    Object.assign(state, { drill, field: !drill || field, t: 0, warning: drill && !field ? WARNING : limit() ?? WARNING, tracks: plan(count), result: null, phase: 'warning' }); tell('warning', { drill, count })
     return true
   }
   /** There is always another interceptor: the factory fills the launchers again at once. */
@@ -40,6 +40,8 @@ export function createDefence({ country, tell = () => {}, random = Math.random, 
     Object.assign(track, { status: 'locked', shot: state.t, good: random() < chance }); tell('fired', track)
     return true
   }
+  /** Everything that is in the air, with one press. */
+  function fireAll() { return state.tracks.filter(track => track.status === 'coming' && track.u >= GREEN[0] && fire(track.id)).length }
   function close(track, status) { track.status = status; track.ended = state.t; tell(status === 'down' ? 'down' : 'hit', track) }
   function finish() {
     const count = status => state.tracks.filter(track => track.status === status).length, hits = state.tracks.filter(track => track.status === 'hit' && track.worth), cost = hits.reduce((sum, track) => sum + track.worth, 0), down = count('down')
@@ -71,11 +73,11 @@ export function createDefence({ country, tell = () => {}, random = Math.random, 
   }
   function clear() { if (active()) return; state.phase = 'quiet'; state.tracks = []; state.result = null; state.drill = state.field = false }
   return {
-    state, update, begin, fire, clear, active,
+    state, update, begin, fire, fireAll, clear, active,
     /** Korvath thinks about an answer to a real strike on one of its bases. */
     provoke() { if (random() < .75) { revenge = 45 + random() * 60; calm = 0 } },
     /** The player is at the desk: no need to wait for the rest of the time. */
-    hurry(seconds = 5) { if (state.phase === 'warning') state.warning = Math.min(state.warning, state.t + seconds) },
+    hurry(seconds = 2) { if (state.phase === 'warning') state.warning = Math.min(state.warning, state.t + seconds) },
     /** Ends a drill, for example when the player leaves. */
     stop() { if (state.drill) { state.phase = 'quiet'; clear() } },
     hud() {
@@ -89,10 +91,10 @@ export function createDefence({ country, tell = () => {}, random = Math.random, 
  * Now and then a single missile comes out of nowhere, at any city. Its sirens ring, and its own battery destroys the missile.
  * places: BATTERIES. tell(kind, detail): 'siren', 'launched', 'fired', 'down', 'clear'.
  */
-/** How often Korvath does something, for the setting Peace, Normal or War: 0 is never. */
-export const THREAT = { peace: 0, normal: 1, war: 3 }
+/** How often Korvath does something, for the setting Peace, Normal, War or Ultra war: 0 is never. */
+export const THREAT = { peace: 0, normal: 1, war: 3, ultra: 20 }
 export function createSurprise({ places, tell = () => {}, random = Math.random }) {
-  const state = { phase: 'quiet', place: null, t: 0, tracks: [] }, SIREN = 9, FLIGHT = 15
+  const state = { phase: 'quiet', place: null, t: 0, tracks: [] }, SIREN = 3, FLIGHT = 11
   let wait = 70 + random() * 80, serial = 0
   /** near: { x, z } of the player. Half of them come where the player is, so that they are seen. */
   function begin(near = null, place = null) {

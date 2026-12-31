@@ -55,7 +55,7 @@ export function ServiceActions({ onDesk, open }) {
   const canRide = hasService && mode === 'car' && typeof game.getPlaces === 'function' && typeof game.autoDrive === 'function'
   const canOpen = canRide || canLand || (hasDesk && typeof game.setDesk === 'function' && (mode === 'car' || mode === 'foot'))
   const canEscort = escort && typeof game.setEscort === 'function'
-  const call = useHud(hud => hud.call ?? null)
+  const call = useHud(hud => hud.call ?? null), war = useHud(hud => !!hud.ultra), coming = useHud(hud => hud.ultra?.coming ?? 0), loaded = useHud(hud => !!hud.ultra?.loaded)
   if (!canEscort && !canOpen && !auto && !canLand && !landing && !call) return null
   const count = kind === 'heli' ? '2 helicopters' : kind === 'plane' ? '4 jets'
     : suvs != null && police != null ? `${suvs} ${suvs === 1 ? 'SUV' : 'SUVs'}, ${police} police` : fallback
@@ -69,6 +69,7 @@ export function ServiceActions({ onDesk, open }) {
       </div>}
       {landing && <div className="dd-auto"><p>Landing at {landingName}{landingDistance && `, ${landingDistance}`}</p></div>}
       <div className="dd-service-buttons">
+        {war && typeof game.salvo === 'function' && <button type="button" className={button} aria-keyshortcuts="N" aria-disabled={!loaded} onClick={() => game.salvo()}><span>Fire missiles {cap('N')}</span><small>{coming} coming in</small></button>}
         {canEscort && <button type="button" className={`${button} dd-escort`} aria-keyshortcuts="G" onClick={() => game.setEscort(!escorted)}>
           <span>{escorted ? 'Dismiss escort' : 'Escort'} {cap('G')}</span>
           {count && <small>{count}</small>}

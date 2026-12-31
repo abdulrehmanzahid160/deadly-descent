@@ -115,6 +115,7 @@ function DefencePage({ gov }) {
   if (raid.phase === 'warning') return <><p className="dd-running">{raid.drill ? 'Practice drill.' : 'Korvath is about to fire.'} First launch in {raid.left} s.</p><p>Press Fire while the marker is in the green part. You have <b>unlimited</b> interceptors. Let the ones go that fall on empty land.</p></>
   if (raid.phase === 'attack') return <>
     <p>{raid.drill ? 'Practice drill. ' : ''}Interceptors: <b>unlimited</b></p>
+    <button type="button" className="dd-action is-danger" aria-disabled={!raid.tracks.some(track => track.status === 'coming' && track.u >= GREEN[0])} onClick={() => government.interceptAll()}>Fire at all of them</button>
     <ul className="dd-raid">{raid.tracks.map(track => {
       const ready = track.status === 'coming' && track.u >= GREEN[0] && track.u <= GREEN[1], over = track.status === 'down' || track.status === 'hit'
       return <li key={track.id} className={`is-${track.status} ${ready && track.worth ? 'is-ready' : ''} ${track.worth ? '' : 'is-safe'}`}>
@@ -128,7 +129,7 @@ function DefencePage({ gov }) {
   return <>
     <p>{tension < 25 ? 'The radar is quiet. Korvath is calm and will not attack.' : tension < 50 ? 'The radar is quiet. An attack is unlikely, but it can happen.' : tension < 65 ? 'Korvath is getting nervous. Watch the radar.' : 'Korvath may attack at any moment. Lower the tension, or be ready.'}</p>
     <div className="dd-meters"><Meter label="Interceptors" value="Unlimited" tone="is-good" /><Meter label="Tension" value={`${Math.round(tension)}%`} tone={tension >= 60 ? 'is-bad' : ''} /></div>
-    <p className="dd-gap">Interceptors come from your own factory at the air base, and never run out. When missiles come, you fire from the war room or from any control tower. If you do not get there in time, the crew does it. A higher alert gives you more time and makes the crew better.</p>
+    <p className="dd-gap">Interceptors come from your own factory at the air base, and never run out. When missiles come, you fire from the war room or from any control tower. If you do not get there in time, the crew does it. A higher alert makes the crew better.</p>
     <button type="button" className="dd-action" onClick={() => government.drill()}>Start a practice drill</button>
   </>
 }
