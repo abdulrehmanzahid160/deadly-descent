@@ -253,7 +253,7 @@ export async function createOpenWorld(canvas, callbacks) {
   missions = createMissions({ map, saved: saved.missions, tell(kind, detail = {}) {
     const view = missions?.hud(); if (kind === 'started' || kind === 'leg') state.waypoint = view && !view.hidden ? { x: view.target.x, z: view.target.z } : null // Someone who is lost has to be found first.
      if (kind === 'done' || kind === 'failed' || kind === 'cancelled') state.waypoint = null
-    if (kind === 'done') { state.cash += detail.reward; government.country.change({ mood: 2 }); government.country.say(detail.text); toast(`${detail.text} +$${detail.reward}`); audio.play('cheer', { volume: .5 }) } else if (kind === 'failed') { toast(detail.text); audio.play('busted', { volume: .5 }) } else if (kind === 'aboard') audio.play('escaped', { volume: .5 })
+    if (kind === 'done') { state.cash += detail.reward; government.country.change({ mood: 2 }); government.country.say(detail.text); toast(`${detail.text} +$${detail.reward.toLocaleString('en-US')}`); audio.play('cheer', { volume: .5 }) } else if (kind === 'failed') { toast(detail.text); audio.play('busted', { volume: .5 }) } else if (kind === 'aboard') audio.play('escaped', { volume: .5 })
     save(); sendHud()
   } })
   const rescue = createRescueScene({ scene, map, people, sparks: government.sparks, makeCar: () => trafficModels.find(item => item.id !== 'suv').make('#7a2f2a') })
