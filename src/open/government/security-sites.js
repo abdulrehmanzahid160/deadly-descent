@@ -22,7 +22,7 @@ export const SITES = [
     posts: [post(-834.6, 760.4, N, 'gate'), post(-908.4, 803, S, 'door'), post(-871.6, 803, S, 'door'), post(-731.2, 768.4, W), post(-719.6, 834.6, W, 'door'), post(-690, 806.4, S), post(-558.4, 790, W), post(-841.4, 838, S)],
     patrols: [[[-900, 892], [-560, 892]], [[-868, 838], [-846, 838], [-846, 854], [-868, 854], [-868, 838]], [[-556, 776], [-556, 836]]],
     towers: [at(-922, 792, W), at(-551, 806, E), at(-690, 900, S), at(-830, 900, S)],
-    checkpoints: [{ x: -828, z: 757.2, heading: S, width: 10.8, kind: 'bar', side: 1, gap: 1.1, walls: [0, 0] }],
+    checkpoints: [{ x: -828, z: 757.25, heading: S, width: 10.8, kind: 'bar', side: 1, gap: 1.1, walls: [0, 0] }],
     vehicles: [at(-857, 846, S, 'carrier'), at(-668, 850, S, 'carrier'), at(-690, 778, S, 'scout')], guns: [{ x: -928, z: 836 }, { x: -545, z: 836 }],
     cameras: [at(-846, 816, S), at(-692, 816, S)], bags: [at(-690, 806.4, S)], fences: [],
   },
