@@ -62,9 +62,9 @@ const oval = (x, z, along, across, heading) => Array.from({ length: 16 }, (_, i)
   return { x: x + Math.sin(heading) * u + Math.cos(heading) * v, z: z - Math.cos(heading) * u + Math.sin(heading) * v }
 })
 
-/** Zones that can hold people: { id, x, z, r, loops, view } - the town, the airport terminal and the summit viewpoint. */
+/** Zones that can hold people: { id, x, z, r, loops, view }. */
 export function createPaths({ map, sidewalks = [] }) {
-  const { town } = map.pads, { terminal } = AIRPORT, summit = PLACES.find(place => place.id === 'summit')
+  const { town, amara } = map.pads, { terminal } = AIRPORT, summit = PLACES.find(place => place.id === 'summit')
   const given = sidewalks.filter(points => points.length > 2).map(points => makeLoop(map, points)), near = (spot, reach) => given.filter(loop => Math.hypot(loop.x - spot.x, loop.z - spot.z) < reach)
   const streets = near(town, 480)
   if (!streets.length) {
@@ -74,6 +74,8 @@ export function createPaths({ map, sidewalks = [] }) {
     streets.push(makeLoop(map, points))
   }
   linkLoops(map, streets)
+  const beach = near(amara, amara.hx)
+  if (beach.length) linkLoops(map, beach)
   const zone = (id, loops, extra) => {
     const x = loops.reduce((s, l) => s + l.x, 0) / loops.length, z = loops.reduce((s, l) => s + l.z, 0) / loops.length
     return { id, loops, x, z, r: Math.max(...loops.map(l => Math.hypot(l.x - x, l.z - z) + l.r)), view: null, ...extra }
@@ -92,5 +94,5 @@ export function createPaths({ map, sidewalks = [] }) {
     view = road.heading + side.k * Math.PI / 2
     if (!outlook.length) outlook.push(makeLoop(map, oval(side.x, side.z, 7, 1.2, road.heading)))
   }
-  return [zone('town', streets), zone('terminal', doors), outlook.length && zone('summit', outlook, { view })].filter(Boolean)
+  return [zone('town', streets), beach.length && zone('amara', beach), zone('terminal', doors), outlook.length && zone('summit', outlook, { view })].filter(Boolean)
 }

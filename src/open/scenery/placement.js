@@ -310,7 +310,8 @@ export function planSigns(map, rules) {
       const now = town(road, s)
       if (now !== inside) {
         put(road, s, now ? 1 : -1, 1.9, { type: 'limit', label: '50', ...small })
-        put(road, s + (now ? -26 : 26), now ? 1 : -1, 2.4, { type: 'place', lines: [{ name: 'Marlow Town' }], size: { w: 2.6, h: .8 }, lift: 1.5, posts: 2 })
+        const entry = map.roadPose(road, now ? s : s - 6)
+        put(road, s + (now ? -26 : 26), now ? 1 : -1, 2.4, { type: 'place', lines: [{ name: map.placeName(entry.x, entry.z) }], size: { w: 2.6, h: .8 }, lift: 1.5, posts: 2 })
       }
       inside = now
     }

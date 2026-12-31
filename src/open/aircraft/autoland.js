@@ -1,4 +1,4 @@
-import { AIR_BASE, AIRPORT, CAPITAL, CITY_GARAGES, HOUSE, PLAY_LIMIT } from '../core/mapData.js'
+import { AIR_BASE, AIRPORT, BEACH_GARAGES, CAPITAL, CITY_GARAGES, HOUSE, PLAY_LIMIT } from '../core/mapData.js'
 import { clamp, wrapAngle } from '../core/noise.js'
 import { JET_TYPES, LIGHT_PLANE } from './jet-types.js'
 import { approachSpeed, RUNWAYS } from './flight-assist.js'
@@ -9,6 +9,7 @@ const bearing = (x, z) => Math.atan2(x, -z)
 export const PADS = [
   { ...HOUSE.helipad, name: 'Home Helipad' },
   ...CITY_GARAGES.map(garage => ({ ...garage.helipad, name: garage.name })),
+  ...BEACH_GARAGES.map(garage => ({ ...garage.helipad, name: garage.name })),
   { ...AIRPORT.helicopterSlot, r: 9, name: AIRPORT.name },
   { ...CAPITAL.helipad, name: CAPITAL.name },
   { ...AIR_BASE.helipad, name: AIR_BASE.name },

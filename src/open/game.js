@@ -7,7 +7,7 @@ import { createWorldMap } from './core/worldMap.js'
 import { createColliders } from './core/colliders.js'
 import { bodyOverlap, resolveContact } from './core/dynamics.js'
 import { clamp, wrapAngle } from './core/noise.js'
-import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES, STATE_GARAGE, CAPITAL, STATE_ONE, AIR_BASE } from './core/mapData.js'
+import { HOUSE, HOME_AIRFIELD, AIRPORT, CITY_GARAGES, BEACH_GARAGES, STATE_GARAGE, CAPITAL, STATE_ONE, AIR_BASE } from './core/mapData.js'
 import { createCar, TUNINGS } from './cars/drive.js'
 import { loadPeople } from './person/index.js'
 import { createPedestrians } from './person/pedestrians.js'
@@ -45,7 +45,8 @@ import { createSecurity } from './government/security.js'
 const SAVE = 'deadly-descent-open-1'
 const TRAFFIC = { low: 14, medium: 22, high: 30 }
 // Own cars that wait in the city garages: model, and which of its finishes. Two in each garage, the third bay stays free.
-const CITY_CARS = [['eclass', 1], ['defender', 2], ['ferrari', 2], ['eclass', 2], ['challenger', 1], ['defender', 1]]
+const CITY_CARS = [['eclass', 1], ['defender', 2], ['ferrari', 2], ['eclass', 2], ['challenger', 1], ['defender', 1], ['eclass', 0], ['challenger', 2], ['ferrari', 1], ['defender', 0]]
+const GARAGES = [...CITY_GARAGES, ...BEACH_GARAGES]
 const AIRCRAFT = [['turboprop', 'TBM turboprop'], ['bizjet', 'Falcon business jet'], ['fighter', 'Mirage fighter jet'], ['fighter2', 'Second Mirage'], ['airliner', 'Boeing 737 airliner']]
 const OFFICIAL = [['limo', STATE_GARAGE.bays[0], 'limo-state'], ['state-suv', STATE_GARAGE.bays[1], 'suv-state'], ['limo', HOUSE.stateSlot, 'limo-home']] // Car, where it stands, and its own name.
 const FLEET = [...CAPITAL.aircraft, ...AIR_BASE.aircraft] // The state's own aircraft in the halls of the capital and at the air base.
@@ -116,7 +117,7 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   CAR_MODELS.forEach((item, i) => addCar(item, carGroups[i], HOUSE.carSlots[i], item.finishes[0]))
   CITY_CARS.forEach(([id, finish], i) => {
-    const item = CAR_MODELS.find(car => car.id === id), garage = CITY_GARAGES[Math.floor(i / 2)]
+    const item = CAR_MODELS.find(car => car.id === id), garage = GARAGES[Math.floor(i / 2)]
     addCar(item, cityGroups[i], garage.bays[i % 2], item.finishes[finish % item.finishes.length], `${garage.id}-${i % 2}`)
   })
   OFFICIAL.forEach(([id, slot, own], i) => { const item = STATE_CARS.find(car => car.id === id); addCar(item, stateGroups[i], slot, item.finishes[0], own) })
