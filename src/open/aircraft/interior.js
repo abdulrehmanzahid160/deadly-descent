@@ -162,7 +162,7 @@ function tidyDoorway(root) {
   const hull = root.getObjectByName('hull'), leaf = box => box.min.x < -1.88 && box.max.x < -1.3 && box.min.y > 2.78 && box.max.y < 4.7 && box.min.z > -10.72 && box.max.z < -9.82 && box.max.z - box.min.z > .7
   for (const name of ['hull', 'fittings']) takePieces(root.getObjectByName(name), leaf)
   const bits = takePieces(hull, box => box.max.x < -.6 && box.min.x < -1.8 && box.max.y < 2.6 && box.min.z > -10 && box.max.z < -9)
-  if (bits) { bits.name = 'stairBits'; hull.parent.add(bits) }
+  if (bits) { bits.name = 'stairBits'; bits.visible = false; hull.parent.add(bits) }
 }
 
 function boardingDoor(hull, air) {
