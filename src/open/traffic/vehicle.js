@@ -2,7 +2,7 @@
 // back. moveBody is the physics, planSteer looks at a fan of arcs ahead and picks the best free one.
 import { clamp } from '../core/noise.js'
 
-const GRIP = { asphalt: 1, concrete: 1, paving: .95, gravel: .72, grass: .6, snow: .45, water: .2 }
+const GRIP = { asphalt: 1, concrete: 1, paving: .95, gravel: .72, sand: .55, grass: .6, snow: .45, water: .2 }
 const G = 9.81
 const ground = {}
 

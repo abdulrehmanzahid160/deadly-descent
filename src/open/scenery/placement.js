@@ -1,6 +1,7 @@
 // Where everything in the landscape goes. Pure logic: runs in Node, seeded, no Three.js.
-import { AIRPORT, CAPITAL, HOME_AIRFIELD, HOUSE, LAKE, PLAY_LIMIT } from '../core/mapData.js'
+import { AIRPORT, AMARA, CAPITAL, HOME_AIRFIELD, HOUSE, LAKE, PLAY_LIMIT } from '../core/mapData.js'
 import { seeded, fbm, noise2, ridged, smoothstep, clamp, lerp, wrapAngle } from '../core/noise.js'
+import { coast, sandAt } from '../core/sea.js'
 
 export const TREE_CHUNK = 128
 export const LAND_REACH = 6500 // Outer edge of the land drawn beyond the map.
@@ -23,12 +24,12 @@ export function outerHeight(x, z) {
   const out = Math.hypot(Math.max(0, ax - 2048), Math.max(0, az - 2048))
   // The ridge under the pass runs off the north edge of the map and sinks into the ranges behind it.
   h += smoothstep(-930, -1500, z) * Math.exp(-(((x + 270) / 760) ** 4)) * (188 + ridged(x / 330, z / 330, 4) * 34) * (1 - smoothstep(150, 1500, out))
-  if (out <= 0) return h
+  if (out <= 0) return coast(x, z, h)
   const r = Math.hypot(x, z), low = smoothstep(.1, .8, z / r) // The ranges are lower in the south, under the approach path.
   const wx = x + fbm(x / 900 + 5, z / 900, 2) * 420, wz = z + fbm(x / 900 - 8, z / 900 + 3, 2) * 420
   const peaks = ridged(wx / 1650 + 2.7, wz / 1650 - 1.3, 5), spine = smoothstep(500, 2500, out) * (1 - .45 * smoothstep(3300, 4500, out))
   h += spine * (190 + 1330 * peaks ** 1.25) * lerp(1, .56, low)
-  return h + smoothstep(120, 900, out) * fbm(x / 330 - 4, z / 330 + 6, 3) * 46
+  return coast(x, z, h + smoothstep(120, 900, out) * fbm(x / 330 - 4, z / 330 + 6, 3) * 46, smoothstep(0, 900, out))
 }
 
 export function createRules(map) {
@@ -58,12 +59,14 @@ export function createRules(map) {
   }
   const junctionNear = (x, z, r) => map.junctions.some(j => Math.abs(j.x - x) < r && Math.abs(j.z - z) < r && Math.hypot(j.x - x, j.z - z) < r)
   const inLake = (x, z, y) => y < LAKE.y + .6 && Math.abs(x - LAKE.x) < LAKE.rx * 1.5 && Math.abs(z - LAKE.z) < LAKE.rz * 1.5
+  /** In the sea or on its beach. */
+  const byTheSea = (x, z) => z > 1200 && sandAt(x, z) > .05
   /** May something `size` metres wide stand here? gap = clear space to asphalt. */
   function isFree(x, z, gap = 2.4, padGap = 6) {
     if (padEdge(x, z) < padGap || onApproach(x, z) || pavedEdge(x, z) < gap) return false
-    return !inLake(x, z, map.terrainAt(x, z))
+    return !inLake(x, z, map.terrainAt(x, z)) && !byTheSea(x, z)
   }
-  return { slopeAt, pavedEdge, padEdge, onApproach, sightLine, junctionNear, inLake, isFree }
+  return { slopeAt, pavedEdge, padEdge, onApproach, sightLine, junctionNear, inLake, byTheSea, isFree }
 }
 
 /** Out in the ranges woods and snow begin higher than on the map: metres to take off a height there. Same formula in shared.js. */
@@ -84,7 +87,7 @@ export function forestGrid(map, rules) {
   const { side, cell, half, heights } = map, grid = new Float32Array(side * side)
   for (let j = 0, k = 0; j < side; j++) for (let i = 0; i < side; i++, k++) {
     const x = i * cell - half, z = j * cell - half, y = heights[k]
-    if (rules.inLake(x, z, y - .5)) continue
+    if (rules.inLake(x, z, y - .5) || rules.byTheSea(x, z)) continue
     const pad = rules.padEdge(x, z)
     if (pad < 4 || rules.onApproach(x, z)) continue
     // The estate's hill is wooded, except where trees would hide the lake from the house.
@@ -158,7 +161,7 @@ export function plantForest(map, rules, grid) {
     const roll = rng(), px = x + (rng() - .5) * WIDE, pz = z + (rng() - .5) * WIDE
     if (roll > .8 || (Math.abs(px) < map.half && Math.abs(pz) < map.half)) continue
     const y = outerHeight(px, pz)
-    if (y > 208) continue
+    if (y > 208 || sandAt(px, pz) > .02) continue
     if (roll < forestDensity(px, pz, y) * .8) add(px, y - .8, pz, 11 + rng() * 8, rng() < .5 ? SPECIES.spruce : SPECIES.fir, .9 + rng() * .3)
   }
   const list = [...chunks.values()], total = list.reduce((n, c) => n + c.trees.length + c.bushes.length, 0), data = new Float32Array(total * 8)
@@ -265,7 +268,7 @@ export function planPosts(map, rules, rails) {
 // Where a joining road leads: junction 'a' road id + end ('start' or 'end') -> names on the sign.
 const LEADS = {
   'valley-road:start': ['Home', 'Marlow Town'], 'valley-road:end': ['Marlow Town'], 'avenue:start': ['Marlow Town'], 'avenue:end': ['Marlow Town'],
-  'airport-road:start': [AIRPORT.name], 'pass:start': ['Col de la Mort'], 'pass:end': ['Col de la Mort'], 'capital-road:start': [CAPITAL.name], 'capital-road:end': [CAPITAL.name], 'driveway:start': ['Home'],
+  'airport-road:start': [AIRPORT.name], 'amara-road:start': [AMARA.name], 'pass:start': ['Col de la Mort'], 'pass:end': ['Col de la Mort'], 'capital-road:start': [CAPITAL.name], 'capital-road:end': [CAPITAL.name], 'driveway:start': ['Home'],
 }
 
 /** Signs: { x, y, z, heading (the way the reader travels), type, label, lines, size: {w, h}, lift, posts }. */

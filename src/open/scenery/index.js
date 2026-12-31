@@ -12,7 +12,7 @@ import { createReflections } from './reflections.js'
 
 // Plants and water are optional, so the rest still works while either file is missing or broken.
 const optional = (file, name) => file.then(module => module[name], error => { console.warn(`Scenery runs without ${name}`, error); return null })
-const [createForest, createLake] = await Promise.all([optional(import('./forest.js'), 'createForest'), optional(import('./lake.js'), 'createLake')])
+const [createForest, createLake, createSea] = await Promise.all([optional(import('./forest.js'), 'createForest'), optional(import('./lake.js'), 'createLake'), optional(import('./sea.js'), 'createSea')])
 
 export function createScenery({ scene, renderer, map, colliders, quality = 'medium' }) {
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -37,7 +37,7 @@ export function createScenery({ scene, renderer, map, colliders, quality = 'medi
   const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), eye = new THREE.Vector3(), direction = new THREE.Vector3()
   // What plants and water need besides the shared shader pieces.
   Object.assign(shared, { renderer, anisotropy, terrain: terrain.uniforms, shadow: sky.shadowBounds, view: { eye, look: direction, frustum } })
-  const extras = [createForest, createLake].filter(Boolean).map(create => create({ map, rules, shared, colliders, forest, quality }))
+  const extras = [createForest, createLake, createSea].filter(Boolean).map(create => create({ map, rules, shared, colliders, forest, quality }))
   for (const extra of extras) root.add(extra.group)
   const look = camera => { camera.updateMatrixWorld(); camera.getWorldDirection(direction); eye.setFromMatrixPosition(camera.matrixWorld); frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth) }
   const reflections = createReflections({

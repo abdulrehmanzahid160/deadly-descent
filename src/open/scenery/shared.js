@@ -1,6 +1,6 @@
 // Uniforms and shader pieces used by every scenery material.
 import * as THREE from 'three'
-import { LAKE } from '../core/mapData.js'
+import { LAKE, SEA } from '../core/mapData.js'
 
 export const CAPTURE_LAYER = 7 // Objects on this layer appear in the captured surroundings.
 
@@ -39,6 +39,7 @@ float snowLine(vec3 p, vec4 macro, vec4 mid) { return p.y - rangeLift(p.xz) + (m
 /** Ground colours shared by the map terrain and the land beyond it. */
 export const GROUND = /* glsl */`
 uniform sampler2D uGround;
+float groundSand = 0.; // 0..1, set before groundColour is called.
 ${GRASS}
 /** forest: 0..1, or below 0 for mown lawn. edge: metres from the nearest asphalt (or large). Tilts the normal to add surface relief. */
 vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
@@ -87,6 +88,14 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
   snow = max(snow, steep * smoothstep(224., 262., p.y) * smoothstep(.50, .68, ledges) * .9 * (1. - smoothstep(700., 1500., dist)));
   float ripples = texture2D(uNoise, vec2(turned.x / 9., turned.y / 2.6) + mid.r * .4).g;
   c = mix(c, vec3(.43, .475, .54) * (.66 + .34 * ripples + .20 * near2.g + .26 * macro.r), snow); relief = mix(relief, .20, snow);
+  // Fine sand by the sea: blown ripples, footprints of the wind, and a dark wet strip along the water.
+  if (groundSand > .01) {
+    float sandy = smoothstep(.32, .68, groundSand + (mid.b - .5) * .5 + (near2.b - .5) * .22) * (1. - steep * .8), level = p.y - ${SEA.y.toFixed(1)};
+    float ridge = texture2D(uNoise, vec2(turned.x / 1.9, turned.y / 5.5) + mid.r * .5).g, broadSand = texture2D(uNoise, p.xz / 83.).r;
+    vec3 sand = mix(vec3(.47, .375, .235), vec3(.60, .505, .345), clamp(broadSand * .9 + ridge * .35 - .1, 0., 1.)) * (.84 + .2 * near1.b + .1 * near2.b);
+    float damp = smoothstep(.62, .10, level + (mid.r - .5) * .35);
+    c = mix(c, sand * mix(vec3(1.), vec3(.56, .53, .50), damp), sandy); relief = mix(relief, .22 * (1. - damp * .7), sandy);
+  }
   // Pebble beach round the lake.
   vec2 fromLake = (p.xz - vec2(${LAKE.x.toFixed(1)}, ${LAKE.z.toFixed(1)})) / vec2(${(LAKE.rx * 1.5).toFixed(1)}, ${(LAKE.rz * 1.5).toFixed(1)});
   if (dot(fromLake, fromLake) < 1.) {

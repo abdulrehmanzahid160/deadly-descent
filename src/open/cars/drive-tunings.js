@@ -49,6 +49,7 @@ export const SURFACES = {
   concrete: { grip: .98, roll: .012, soft: 0, bump: 0, loose: 0 },
   paving: { grip: .94, roll: .015, soft: 0, bump: .002, loose: 0 },
   gravel: { grip: .7, roll: .03, soft: .0015, bump: .007, loose: .7 },
+  sand: { grip: .56, roll: .06, soft: .004, bump: .006, loose: .9 },
   grass: { grip: .62, roll: .045, soft: .003, bump: .012, loose: .6 },
   snow: { grip: .44, roll: .05, soft: .003, bump: .008, loose: 1 },
   water: { grip: .45, roll: .08, soft: .006, bump: .01, loose: .8 },

@@ -1,6 +1,7 @@
 // Land beyond the map: wooded hills running into high snowy ranges, so that no edge shows, even from the air.
 import * as THREE from 'three'
 import { clamp } from '../core/noise.js'
+import { sandAt } from '../core/sea.js'
 import { LAND_REACH, forestDensity, outerHeight, rangeLift } from './placement.js'
 import { GROUND } from './shared.js'
 import { dataTexture } from './textures.js'
@@ -18,7 +19,7 @@ export function createOuterLand({ map, shared }) {
     if (Math.abs(x) < inner + cell && Math.abs(z) < inner + cell) continue
     const at = (a, b) => field[clamp(b, 0, SHAPE - 1) * SHAPE + clamp(a, 0, SHAPE - 1)]
     const nx = at(i - 1, j) - at(i + 1, j), nz = at(i, j - 1) - at(i, j + 1), l = Math.hypot(nx, nz, cell * 2)
-    data[k * 4] = half(nx / l); data[k * 4 + 1] = half(nz / l); data[k * 4 + 2] = half(forestDensity(x, z, field[k] - rangeLift(x, z))); data[k * 4 + 3] = half(1)
+    data[k * 4] = half(nx / l); data[k * 4 + 1] = half(nz / l); data[k * 4 + 2] = half(forestDensity(x, z, field[k] - rangeLift(x, z))); data[k * 4 + 3] = half(1 + 2 * sandAt(x, z))
   }
   const shape = dataTexture(data, SHAPE, SHAPE, { type: THREE.HalfFloatType, wrap: THREE.ClampToEdgeWrapping })
   const material = shared.patch(new THREE.MeshLambertMaterial(), 'outer', {
@@ -26,6 +27,7 @@ export function createOuterLand({ map, shared }) {
     pars: `uniform sampler2D uShape; ${GROUND}`,
     colour: `vec4 facts = texture2D(uShape, vAt.xz / ${(reach * 2).toFixed(1)} + .5);
       vec3 groundNormal = vec3(facts.x, sqrt(max(.02, 1. - dot(facts.xy, facts.xy))), facts.y);
+      groundSand = clamp((facts.w - 1.) * .5, 0., 1.);
       diffuseColor.rgb = groundColour(vAt, groundNormal, facts.z, 28., distance(vAt, cameraPosition));`,
     surface: 'normal = toView(groundNormal);',
   })

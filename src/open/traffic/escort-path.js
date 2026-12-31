@@ -85,7 +85,7 @@ export function createEscortPath(map) {
       } else {
         for (let d = 2.5; d <= 45 && tail.arc + d <= zero + 173; d += 2.5) {
           const x = end.x + Math.sin(end.heading) * d, z = end.z - Math.cos(end.heading) * d
-          if (['grass', 'water'].includes(map.groundAt(x, z, scratch).surface)) break
+          if (['grass', 'sand', 'water'].includes(map.groundAt(x, z, scratch).surface)) break
           prediction.push({ ...end, x, z, arc: tail.arc + d })
         }
       }

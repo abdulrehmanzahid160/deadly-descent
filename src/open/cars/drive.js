@@ -1,6 +1,6 @@
 // The player's car: a rigid body on four sprung wheels. Pure logic, runs in Node.
 // Inside this file angular velocity (wx, wy, wz) is right-handed about the world axes; the public yawRate is -wy.
-import { LAKE, PLAY_LIMIT } from '../core/mapData.js'
+import { PLAY_LIMIT } from '../core/mapData.js'
 import { clamp, lerp, smoothstep } from '../core/noise.js'
 import { resolveContact } from '../core/dynamics.js'
 import { DEFAULT_DIMS, SURFACES, TUNINGS } from './drive-tunings.js'
@@ -342,7 +342,7 @@ export function createCar({ map, colliders = null, emit = () => {}, dims, tuning
   }
   function water(h) {
     if (car.surface !== 'water' && wheels[0].surface !== 'water' && wheels[3].surface !== 'water') return
-    const depth = LAKE.y - (cy - T.cg)
+    const depth = (map.waterAt(cx, cz) ?? -1e4) - (cy - T.cg)
     if (depth <= 0) return
     const v = Math.hypot(car.vx, car.vy, car.vz), slow = Math.exp(-(.25 + depth * .9 + depth * v * .1) * h)
     car.vx *= slow; car.vz *= slow; car.vy *= Math.exp(-3 * Math.min(1, depth) * h)

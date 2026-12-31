@@ -5,6 +5,8 @@ import { clamp, smoothstep } from './core/noise.js'
 export const WEATHER = { auto: 'Changing', clear: 'Clear', rain: 'Rain', storm: 'Storm', snow: 'Snow' }
 const LOOK = { clear: { cover: 0, fall: 0 }, cloudy: { cover: .55, fall: 0 }, rain: { cover: .8, fall: .6 }, storm: { cover: 1, fall: 1 }, snow: { cover: .72, fall: .85 } }
 const NORTH = -1080 // North of this line, or high up, rain comes down as snow.
+/** 0..1: how much of the warm sea air one feels here. In it snow never falls, and bad weather is mostly just clouds. */
+export const warmth = (x, z) => smoothstep(1130, 1290, z) * (1 - smoothstep(-420, -160, x))
 const BOX = 32, DROPS = { low: 5000, medium: 11000, high: 16000 }
 
 const vertexShader = `
@@ -59,8 +61,8 @@ export function createWeather({ scene, map, quality = 'medium', play = () => {},
   /** eye: the camera. velocity: how fast it moves, so that drops slant towards a fast car. light: brightness of the day, 0..1. */
   function update(dt, eye, velocity, { night = 0, scale = 700, sheltered = false } = {}) {
     if (state.mode === 'auto' && (state.left -= dt) < 0) { const list = state.now === 'clear' ? ['cloudy', 'cloudy', 'rain'] : state.now === 'cloudy' ? ['clear', 'rain', 'storm'] : ['cloudy', 'clear']; state.now = list[Math.floor(random() * list.length) % list.length]; state.left = state.now === 'clear' ? 200 + random() * 240 : 80 + random() * 110 }
-    const want = LOOK[state.now], cold = state.now === 'snow' || eye.z < NORTH || eye.y > 330 ? 1 : 0, k = 1 - Math.exp(-dt * .35)
-    state.cover += (want.cover - state.cover) * k; if (cold !== state.snow && state.fall < .04) state.snow = cold; const goal = cold === state.snow ? want.fall : 0; state.fall += (goal - state.fall) * (1 - Math.exp(-dt * (goal ? .5 : 1.6)))
+    const want = LOOK[state.now], warm = warmth(eye.x, eye.z), cold = warm < .5 && (state.now === 'snow' || eye.z < NORTH || eye.y > 330) ? 1 : 0, k = 1 - Math.exp(-dt * .35)
+    state.cover += (want.cover * (1 - warm * .55) - state.cover) * k; if (cold !== state.snow && state.fall < .04) state.snow = cold; const dry = state.mode === 'auto' ? 1 : state.now === 'snow' ? 1 : .55, goal = cold === state.snow ? want.fall * (1 - warm * dry) : 0; state.fall += (goal - state.fall) * (1 - Math.exp(-dt * (goal ? .5 : 1.6)))
     const above = 1 - smoothstep(600, 760, eye.y), amount = sheltered || state.fall < .02 ? 0 : state.fall * above, u = uniforms
     rain.visible = amount > 0 && !state.snow; snow.visible = amount > 0 && !!state.snow; u.uAmount.value = amount; u.uSnow.value = state.snow; u.uTime.value += dt; u.uEye.value.copy(eye); u.uScale.value = scale
     const fall = state.snow ? 1.7 : 13, wind = state.now === 'storm' ? 4.5 : state.snow ? .9 : 1.6
