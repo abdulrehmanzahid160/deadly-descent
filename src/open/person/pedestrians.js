@@ -2,10 +2,12 @@
 // Nobody can be hurt. A car that still reaches somebody only shoves them aside; they stumble, recover and hurry off.
 import { clamp, wrapAngle } from '../core/noise.js'
 import { createPaths, onRoad } from './sidewalks.js'
+import { createPose } from './pose.js'
 
 const COUNT = { low: 6, medium: 10, high: 14 }, OUTPOST = { low: 1, medium: 2, high: 2 }
 const RADIUS = .34, HIDE = 140, RECYCLE = 155, NEAR = 30, FAR = 132 // Distances from the player at which people come and go.
 const STROLL = 80 // While the player is slow, everybody is kept this close, so the streets around them look busy.
+const PARADE = 48 // So near the motorcade people stop to wave.
 const KEEP_RIGHT = .45, PERSONAL = .74, RUN = 5.5
 const BUSY = { flee: true, stumble: true }
 const city = zone => zone.id === 'town' || zone.id === 'amara'
@@ -43,7 +45,7 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
       body, zone, loop, i, dir, link: null, pace: between(1, 1.62), offset: KEEP_RIGHT + between(-.18, .22), dodge: 0, clock: 0, turning: 0,
       rest: city(zone) ? between(6, 45) : between(2, 10), chat: between(3, 14), nerve: between(.08, .26), face: null, mate: null, talks: false,
       threat: null, side: 0, stuck: 0, reversed: 0, lean: 0, squeezed: 0, skip: 0, wait: 0, think: random() * .1, frame: random() * .1, away: 0, gone: false,
-      want: 0, course: heading, floor: ground.y, hurry: 0, shaken: false, crossing: null, late: 0, fromX: x, fromZ: z,
+      want: 0, course: heading, fan: random() < .8, wave: 0, sway: random() * 6, floor: ground.y, hurry: 0, shaken: false, crossing: null, late: 0, fromX: x, fromZ: z,
     }
     people.push(p); body.avatar.object.visible = true
     return p
@@ -240,7 +242,16 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
   /** Decides on a heading and a pace. Returns the wanted speed. */
   function decide(p, dt, player) {
     p.clock -= dt; p.rest -= dt; p.chat -= dt; p.skip = Math.max(0, p.skip - p.speed * dt)
+    if (player.parade && p.fan && (p.state === 'walk' || p.state === 'stand' || p.state === 'talk') && !onRoad(map, p.x, p.z) && (p.x - player.x) ** 2 + (p.z - player.z) ** 2 < PARADE ** 2) {
+      if (p.mate) part(p, .5)
+      p.state = 'greet'; p.clock = between(1, 2.5); p.body.avatar.stop?.()
+    }
     switch (p.state) {
+      case 'greet':
+        aim.heading = Math.atan2(player.x - p.x, -(player.z - p.z))
+        if (player.parade && (p.x - player.x) ** 2 + (p.z - player.z) ** 2 < (PARADE + 14) ** 2) p.clock = Math.max(p.clock, .9)
+        if (p.clock <= 0) carryOn(p)
+        return 0
       case 'flee':
         if (p.clock <= 0) { const quick = p.threat && Math.hypot(p.threat.vx || 0, p.threat.vz || 0) > 11; stand(p, quick ? between(.5, 1.1) : between(1, 2.2), p.threat ? Math.atan2(p.threat.x - p.x, -(p.threat.z - p.z)) : null); p.shaken = quick; return 0 }
         aim.heading = p.face
@@ -412,7 +423,9 @@ export function createPedestrians({ scene, map, colliders, library, sidewalks = 
     p.frame += dt
     if (p.frame < every) return
     avatar.setMotion(p.speed < .06 ? 0 : p.speed, { turning: p.turning })
-    avatar.update(p.frame); p.frame = 0
+    avatar.update(p.frame)
+    p.wave = clamp(p.wave + (p.state === 'greet' ? 2.4 : -3) * p.frame, 0, 1); p.sway += p.frame * 7.5; p.frame = 0
+    if (p.wave > 0) (p.body.arm ??= createPose(object))('wave', p.wave * p.wave * (3 - 2 * p.wave), .42 * Math.sin(p.sway))
   }
 
   function update(dt, player, camera, vehicles = []) {

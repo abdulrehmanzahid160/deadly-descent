@@ -1,6 +1,6 @@
 // One list of controls, used by the menu and by the first-time hints.
 export const CONTROLS = [
-  { mode: 'foot', title: 'On foot', keys: [[['W', 'A', 'S', 'D'], 'Walk'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['F'], 'Get in, or go inside'], [['J'], 'Call your plane'], [['T'], 'Your security']] },
+  { mode: 'foot', title: 'On foot', keys: [[['W', 'A', 'S', 'D'], 'Walk'], [['Shift'], 'Run'], [['Space'], 'Jump'], [['F'], 'Get in, or go inside'], [['U'], 'Send me a ride'], [['J'], 'Call your plane'], [['T'], 'Rides and security']] },
   { mode: 'car', title: 'Car', keys: [[['W', 'A', 'S', 'D'], 'Drive'], [['Space'], 'Handbrake'], [['Shift'], 'Boost'], [['C'], 'Camera'], [['H'], 'Horn, or siren in a state car'], [['R'], 'Reset the car'], [['F'], 'Get out'], [['G'], 'Escort'], [['T'], 'Take me there'], [['V'], 'Front or back seat (with escort)']] },
   { mode: 'boat', title: 'Speedboat', keys: [[['W', 'S'], 'Faster, slower or back'], [['A', 'D'], 'Steer'], [['Shift'], 'Boost'], [['C'], 'Camera'], [['R'], 'Back to its jetty'], [['F'], 'Get out, at a jetty or a beach']] },
   { mode: 'heli', title: 'Helicopter', keys: [[['Space'], 'Up'], [['Shift'], 'Down'], [['W', 'S'], 'Forward, back'], [['A', 'D'], 'Turn'], [['Q', 'E'], 'Slide'], [['F'], 'Get out, or jump'], [['G'], 'Escort'], [['L'], 'Land for me']] },

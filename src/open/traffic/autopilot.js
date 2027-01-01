@@ -51,7 +51,7 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
   const places = destinations(), route = []
   const state = { on: false, name: '', left: 0, arrived: false }
   const input = { ...hold }, roadPose = {}, ground = {}, probe = {}, aim = {}
-  let cursor = 0, progress = 0, jam = 0, backing = 0, passing = 0, side = 0, goal = null
+  let cursor = 0, progress = 0, jam = 0, close = 0, backing = 0, passing = 0, side = 0, goal = null
   const pose = (road, s, dir, lane = 0) => {
     const p = map.roadPose(road, s, map.laneOffset(road, lane, dir))
     return { ...p, heading: p.heading + direction(dir), road, s, dir, lane }
@@ -242,7 +242,7 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
     for (let i = route.length - 1; i >= 0; i--) {
       const p = route[i], d = i + 1 < route.length ? route[i + 1].arc - p.arc : 0
       normal = p.speed = Math.min(p.limit, p.bend, Math.sqrt(normal ** 2 + 5 * d))
-      escort = p.escortSpeed = Math.min(p.limit * 1.6, p.bend, Math.sqrt(escort ** 2 + 5 * d))
+      escort = p.escortSpeed = Math.min(p.limit * 1.6, p.bend * (p.connector ? 1.15 : 1.3), Math.sqrt(escort ** 2 + 6.4 * d))
     }
   }
 
@@ -259,7 +259,7 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
     if (!parts) return false
     build(parts)
     if (route.length < 2) return false
-    goal = place; cursor = progress = jam = backing = passing = side = 0
+    goal = place; cursor = progress = close = jam = backing = passing = side = 0
     Object.assign(state, { on: true, name: place.name || 'Destination', left: route.at(-1).arc, arrived: false })
     return true
   }
@@ -283,7 +283,7 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
     return a
   }
 
-  function controls(dt, body, bodies = [], { escorted = false } = {}) {
+  function controls(dt, body, bodies = [], { escorted = false, cleared = false } = {}) {
     if (!state.on) return hold
     locate(body)
     const end = route.at(-1), v = Math.max(0, body.speed), p = route[cursor]
@@ -298,9 +298,18 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
     const passSide = p.road.lanes === 2 && p.lateral < p.road.laneWidth ? p.road.laneWidth : -p.road.laneWidth
     for (const o of bodies) {
       if (o === body || Math.abs(o.y - body.y) > 3) continue
-      const dx = o.x - p.x, dz = o.z - p.z, straight = dx * fx + dz * fz, lateral = dz * fx - dx * fz
+      const dx = o.x - p.x, dz = o.z - p.z
+      let straight = dx * fx + dz * fz, lateral = dz * fx - dx * fz
+      if (cleared && straight > 5 && straight < 75) { // Round a bend: measured from the place on the way that is nearest to it.
+        let best = Infinity, q = p
+        for (let i = cursor; i < Math.min(route.length, cursor + 26); i++) { const d = (o.x - route[i].x) ** 2 + (o.z - route[i].z) ** 2; if (d < best) { best = d; q = route[i] } }
+        const sin = Math.sin(q.heading), cos = -Math.cos(q.heading), x = o.x - q.x, z = o.z - q.z
+        straight = q.arc - p.arc + x * sin + z * cos; lateral = z * sin - x * cos
+      }
       const along = straight - (progress - p.arc), ov = o.vx * fx + o.vz * fz
       const hitWidth = body.hw + o.hw + .35
+      // An escort car right beside this one waits for it, not the other way round.
+      if (o.kind === 'escort' && along < body.hl + o.hl && Math.abs((o.x - body.x) * Math.cos(body.heading) + (o.z - body.z) * Math.sin(body.heading)) > body.hw + o.hw + .1) continue
       if (along < 0 && along > -11 && Math.abs(lateral - side) < hitWidth) behindFree = false
       if (along > -12 && along < 35 + Math.max(0, -ov) * 2 && Math.abs(lateral - passSide) < hitWidth + .45) otherFree = false
       const cross = o.vz * fx - o.vx * fz
@@ -313,10 +322,15 @@ export function createAutopilot({ map, network = createNetwork(map), colliders }
     }
     if (stalled && gap < 20 && gap > 1 && otherFree && !p.connector && Math.abs(p.heading - route[Math.min(cursor + 8, route.length - 1)].heading) < .23) passing = 3.5
     passing = Math.max(0, passing - dt)
-    const shift = passing && otherFree ? passSide : 0
+    // On a road that was cleared for the motorcade one drives in the middle, past the cars at both sides.
+    const middle = cleared && !p.connector && !route[Math.min(cursor + 4, route.length - 1)].connector ? (p.road.lanes === 1 ? .45 : p.lateral - .45) - p.lateral : 0
+    const shift = passing && otherFree ? passSide : middle
     side += clamp(shift - side, -1.7 * dt, 1.7 * dt)
-    if (passing || Math.abs(side) > .3) want = Math.min(want, 7.5)
+    if (passing || (!cleared && Math.abs(side) > .3)) want = Math.min(want, 7.5)
     want = Math.min(want, Math.sqrt(Math.max(0, leader) ** 2 + 8 * Math.max(0, gap - 4 - v * .5)))
+    // The cars in front take the last few metres: that is close enough.
+    close = escorted && state.left < 11 && v < .4 && gap < 9 ? close + dt : 0
+    if (close > 1) { stop('arrived'); return hold }
     jam = v < .4 && state.left > 4 && (!Number.isFinite(gap) || stalled) ? jam + dt : 0
     if (jam > 3 && behindFree && !backing) { backing = 1.3; jam = 0 }
     if (backing > 0 && behindFree) {

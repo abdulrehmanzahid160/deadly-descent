@@ -36,7 +36,7 @@ export function moveBody(b, dt, map, { want = 0, power = 4, brake = 8, grip = 10
   const { y } = map.groundAt(b.x, b.z, ground)
   b.surface = ground.surface; b.groundY = y
   const fall = b.vy - G * dt, fly = b.y + fall * dt
-  if (fly > y + .01) { b.y = fly; b.vy = fall } else { b.vy = clamp((y - b.y) / dt, -14, 9); b.y = y }
+  if (fly > y + .01) { b.y = fly; b.vy = fall } else { const rise = y - b.y; b.vy = rise > .02 + Math.hypot(b.vx, b.vz) * dt * .5 ? 0 : clamp(rise / dt, -14, 9); b.y = y } // A kerb is a step, not a ramp: it throws nobody into the air.
   // Sit on the slope under the four wheels.
   const s2 = Math.sin(b.heading), c2 = Math.cos(b.heading), l = b.wheelbase / 2, t = b.hw * .8
   const pitch = Math.atan2(map.heightAt(b.x + s2 * l, b.z - c2 * l) - map.heightAt(b.x - s2 * l, b.z + c2 * l), l * 2)

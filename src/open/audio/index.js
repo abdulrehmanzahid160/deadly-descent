@@ -73,7 +73,7 @@ export function createAudio({ context = null, seed = 7 } = {}) {
     const loose = channel(loop('gravel'), 'lowpass', 2000, .5), squeal = channel(loop('squeal'), 'lowpass', 2600, .5), scrape = channel(loop('scrape'), 'lowpass', 3200, .5)
     const crickets = channel(loop('crickets'), 'highpass', 1500, .5)
     loose.rate = knob(loose.source.playbackRate, .08); squeal.rate = knob(squeal.source.playbackRate, .1)
-    graph = { out, mix, world, engines, shots, noise, rain, road, wind, air, loose, squeal, scrape, crickets, siren: null, loudness: knob(out.gain, .04) }
+    graph = { out, mix, world, engines, shots, noise, rain, road, wind, air, loose, squeal, scrape, crickets, siren: null, rotor: null, loudness: knob(out.gain, .04) }
     last = ctx.currentTime; nextBird = last + 1.5
   }
   /** A wailing siren: soft harmonics whose pitch swings slowly, plus one echo from the far side of the valley. */
@@ -88,6 +88,12 @@ export function createAudio({ context = null, seed = 7 } = {}) {
     late.delayTime.value = .31; link(level, late, far, back, side, graph.world)
     voice.start(); swing.start()
     graph.siren = { level: knob(level.gain, .12), hz: knob(tone.frequency, .15), pan: knob(pan.pan, .1), side: knob(side.pan, .2), bend: knob(voice.detune, .15), stop() { voice.stop(); swing.stop() } }
+  }
+
+  /** The rotor of a helicopter that somebody else flies. */
+  function buildRotor() {
+    const source = loop('engine-heli0'), tone = filter('lowpass', 800, .5), level = gain(0), pan = panner(0); link(source, tone, level, pan, graph.world)
+    graph.rotor = { level: knob(level.gain, .15), hz: knob(tone.frequency, .2), pan: knob(pan.pan, .12) }
   }
 
   // ---- Engines ----
@@ -218,6 +224,13 @@ export function createAudio({ context = null, seed = 7 } = {}) {
       }
       g.siren.level(on ? sirenLevel(distance) : 0)
       if (on) { g.siren.hz(sirenHz(distance)); g.siren.pan(pan); g.siren.side(-pan * .6); g.siren.bend(dopplerCents(sirenState.rate)) }
+    }
+
+    const rotor = playing ? s.rotor : null
+    if (rotor?.on && !g.rotor) buildRotor()
+    if (g.rotor) {
+      const d = Math.max(0, finite(rotor?.distance)); g.rotor.level(rotor?.on ? .3 / (1 + (d / 45) ** 1.6) * (foot ? 1 : .5) * (1 - smoothstep(350, 600, d)) : 0)
+      if (rotor?.on) { g.rotor.hz(lerp(420, 2600, Math.exp(-d / 90))); g.rotor.pan(clamp(finite(rotor.pan), -1, 1) * .8) }
     }
 
     const pace = foot ? stepsPerSecond(finite(s.foot?.speed)) : 0

@@ -4,6 +4,7 @@ import { useGame, useHud, useOverlayKeys } from './store.js'
 const COUNTS = [
   ['suvs', 'SUVs in the motorcade', 10],
   ['police', 'Police cars in the motorcade', 6],
+  ['heli', 'Helicopter above the motorcade', 1, ['Off', 'On']],
   ['guards', 'Security cars at home', 12],
   ['bodyguards', 'Bodyguards on foot', 6],
   ['soldiers', 'Soldiers on guard', 2, ['Normal', 'High', 'Highest']],
@@ -55,8 +56,9 @@ export function ServiceActions({ onDesk, open }) {
   const canRide = hasService && mode === 'car' && typeof game.getPlaces === 'function' && typeof game.autoDrive === 'function'
   const canOpen = canRide || canLand || (hasDesk && typeof game.setDesk === 'function' && (mode === 'car' || mode === 'foot'))
   const canEscort = escort && typeof game.setEscort === 'function'
+  const ride = useHud(hud => hud.ride || ''), stranded = useHud(hud => !!hud.canRide) && typeof game.callRide === 'function'
   const call = useHud(hud => hud.call ?? null), war = useHud(hud => !!hud.ultra), coming = useHud(hud => hud.ultra?.coming ?? 0), loaded = useHud(hud => !!hud.ultra?.loaded)
-  if (!canEscort && !canOpen && !auto && !canLand && !landing && !call) return null
+  if (!canEscort && !canOpen && !auto && !canLand && !landing && !call && !ride && !stranded) return null
   const count = kind === 'heli' ? '2 helicopters' : kind === 'plane' ? '4 jets'
     : suvs != null && police != null ? `${suvs} ${suvs === 1 ? 'SUV' : 'SUVs'}, ${police} police` : fallback
   const button = touch ? 'dd-touch' : 'dd-link'
@@ -68,7 +70,9 @@ export function ServiceActions({ onDesk, open }) {
         {typeof game.autoDrive === 'function' && <button type="button" className={button} aria-keyshortcuts="T" onClick={() => game.autoDrive(null)}>{escorted ? 'Stop here' : <>Drive myself {cap('T')}</>}</button>}
       </div>}
       {landing && <div className="dd-auto"><p>Landing at {landingName}{landingDistance && `, ${landingDistance}`}</p></div>}
+      {ride && <div className="dd-auto"><p>{ride}</p></div>}
       <div className="dd-service-buttons">
+        {stranded && <button type="button" className={button} aria-keyshortcuts="U" onClick={() => game.callRide()}>Send me a ride {cap('U')}</button>}
         {war && typeof game.salvo === 'function' && <button type="button" className={button} aria-keyshortcuts="N" aria-disabled={!loaded} onClick={() => game.salvo()}><span>Fire missiles {cap('N')}</span><small>{coming} coming in</small></button>}
         {canEscort && <button type="button" className={`${button} dd-escort`} aria-keyshortcuts="G" onClick={() => game.setEscort(!escorted)}>
           <span>{escorted ? 'Dismiss escort' : 'Escort'} {cap('G')}</span>
@@ -82,10 +86,22 @@ export function ServiceActions({ onDesk, open }) {
           {landing ? 'Fly myself' : 'Land for me'} {cap('L')}
         </button>}
         {(!auto || escorted) && canOpen && !canLand && <button type="button" className={button} aria-keyshortcuts="T" aria-haspopup="dialog" aria-expanded={open} onClick={onDesk}>
-            {canRide ? auto ? 'Somewhere else' : 'Take me there' : 'Your security'} {cap('T')}
+            {canRide ? auto ? 'Somewhere else' : 'Take me there' : 'Rides and security'} {cap('T')}
           </button>}
       </div>
     </div>
+  )
+}
+
+/** What can come to the player on foot. */
+function Rides({ onClose }) {
+  const { game } = useGame(), [list] = useState(() => game.getRides?.() || [])
+  if (!list.length) return null
+  return (
+    <section aria-label="Send me a ride">
+      <h3>Send me a ride</h3>
+      <ul>{list.map(({ id, name, text }) => <li key={id}><button type="button" className="dd-place" onClick={() => { game.callRide(id); onClose() }}><span>{name}</span><small>{text}</small></button></li>)}</ul>
+    </section>
   )
 }
 
@@ -155,7 +171,7 @@ function DeskMenu({ onClose, keysRef }) {
     <div className="dd-desk-layer">
       <section ref={root} className="dd-desk" role="dialog" aria-modal="true" aria-labelledby="dd-desk-title" tabIndex={-1} data-game-input-block>
         <header>
-          <h2 id="dd-desk-title" className="dd-display">{flying ? 'Land where?' : driving ? 'Take me there' : 'Your security'}</h2>
+          <h2 id="dd-desk-title" className="dd-display">{flying ? 'Land where?' : driving ? 'Take me there' : 'Rides and security'}</h2>
           <button type="button" className="dd-link" onClick={onClose}>Close</button>
         </header>
         {!flying && typeof game.callPlane === 'function' && <button type="button" className="dd-link" onClick={() => { game.callPlane(); onClose() }}>Call my plane to the nearest airport {<kbd aria-hidden="true">J</kbd>}</button>}
@@ -166,9 +182,10 @@ function DeskMenu({ onClose, keysRef }) {
             </button>
           </li>)}
         </ul>}
+        {!flying && !driving && <Rides onClose={onClose} />}
         <Missions onClose={onClose} />
         {hasDesk && !flying && <section aria-label="Security">
-          {driving && <h3>Security</h3>}
+          <h3>Security</h3>
           <Security />
         </section>}
       </section>

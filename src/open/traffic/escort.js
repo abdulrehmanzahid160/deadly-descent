@@ -1,4 +1,4 @@
-﻿import * as THREE from 'three'
+import * as THREE from 'three'
 import { clamp, seeded, wrapAngle } from '../core/noise.js'
 import { coastUnit, collide, driveUnit, hitWalls, planPath, UNIT } from './police-driver.js'
 import { createGlow, flash } from './police-glow.js'
@@ -20,15 +20,15 @@ function transform(value, x, y, z) {
 }
 
 export function createEscort({ scene, map, colliders, emit = () => {}, traffic, makePolice, makeSuv }) {
-  const units = [], retiring = [], pool = { police: [], suv: [] }
+  const lines = [[], []], units = [], retiring = [], pool = { police: [], suv: [] }
   const vehicleLists = [units, retiring]
   const state = { on: false, count: 0, loud: 0 }
   const path = createEscortPath(map), glow = createGlow(scene, 16), random = seeded(917)
   const ctx = { map, colliders, bodies: traffic.bodies, prey: null }
-  const location = {}, target = {}, ownPose = {}, ground = {}, probe = { ...UNIT }, position = {}
+  const location = {}, target = {}, bend = {}, ownPose = {}, ground = {}, probe = { ...UNIT }, position = {}
   const boxes = new THREE.BoxGeometry(.2, .065, .04)
   const strobes = new Map()
-  let serial = 0, time = 0, frontPolice = 0, frontSuvs = 0
+  let cleared = false, order = 0, serial = 0, time = 0, frontPolice = 0, frontSuvs = 0
 
   function modelFor(role) {
     const model = pool[role].pop() || (role === 'police' ? makePolice() : makeSuv())
@@ -105,6 +105,28 @@ export function createEscort({ scene, map, colliders, emit = () => {}, traffic, 
     u.front = front; u.row = 1 + Math.floor(i / (paired ? 2 : 1)); u.column = paired ? i % 2 : 0
   }
 
+  /** Two lines of cars, one in front of the player and one behind, each from the player outwards. They keep their order, so nobody
+   *  fights for a place: every car follows the one before it. */
+  function arrange() {
+    const paired = path.road?.lanes === 2, across = paired ? 2 : 1
+    for (const list of lines) for (let i = list.length - 1; i >= 0; i--) if (!units.includes(list[i]) || list[i].lost || list[i].front !== (list === lines[0])) list.splice(i, 1)
+    for (const u of units) { const list = lines[u.front ? 0 : 1]; if (!u.waiting && !u.lost && u.arc !== undefined && !list.includes(u)) { let i = list.length; while (i > 0 && (u.front ? list[i - 1].arc > u.arc : list[i - 1].arc < u.arc)) i--; list.splice(i, 0, u) } }
+    const [ahead, behind] = lines
+    // A car in front that was left behind changes places with the first one that follows the player.
+    const slow = units.find(u => u.front && !u.waiting && u.arc < -25), quick = behind[0]
+    if (slow && quick && quick.arc > -24 && quick.arc > slow.arc + 12) {
+      slow.front = false; quick.front = true; behind.shift(); ahead.unshift(quick)
+      if (ahead.includes(slow)) { ahead.splice(ahead.indexOf(slow), 1); let i = behind.length; while (i > 0 && behind[i - 1].arc < slow.arc) i--; behind.splice(i, 0, slow) }
+    }
+    for (const list of lines) {
+      const way = list === ahead ? 1 : -1
+      for (let i = 1; i < list.length; i++) if ((list[i].arc - list[i - 1].arc) * way < -2.5) [list[i - 1], list[i]] = [list[i], list[i - 1]]
+      list.forEach((u, i) => { u.row = 1 + Math.floor(i / across); u.column = i % across })
+      list.forEach((u, i) => { u.leader = list[i + way * across] || null })
+    }
+    for (const u of units) if (u.lost) { u.leader = null; u.row ||= 1 }
+  }
+
   function offset(p, lateral, out) {
     const delta = lateral - p.lateral
     out.x = p.x + Math.cos(p.heading) * delta
@@ -124,7 +146,9 @@ export function createEscort({ scene, map, colliders, emit = () => {}, traffic, 
   }
 
   function lane(p, column) {
-    return p.road ? Math.abs(map.laneOffset(p.road, Math.min(column, p.road.lanes - 1), p.dir)) : 1.6
+    if (!p.road) return 1.6
+    const offset_ = Math.abs(map.laneOffset(p.road, Math.min(column, p.road.lanes - 1), p.dir))
+    return !cleared ? offset_ : p.road.lanes === 1 ? .45 : offset_ - .35 // The middle of a cleared road is free.
   }
 
   function start(player, { suvs = 6, police = 4 } = {}) {
@@ -145,12 +169,12 @@ export function createEscort({ scene, map, colliders, emit = () => {}, traffic, 
       police: path.road.lanes === 2 ? Math.min(2, police) : frontPolice,
       suv: path.road.lanes === 2 ? Math.min(2, suvs) : frontSuvs,
     }
-    const order = []
+    const places = []
     for (const [role, first, end] of [['police', 0, fronts.police], ['suv', 0, fronts.suv],
       ['suv', fronts.suv, suvs], ['police', fronts.police, police]]) {
-      for (let i = first; i < end; i++) order.push({ role, i })
+      for (let i = first; i < end; i++) places.push({ role, i })
     }
-    for (const { role, i } of order) {
+    for (const { role, i } of places) {
       const id = ++serial, model = modelFor(role), dims = model.userData?.dims
       const u = {
         ...UNIT, kind: 'escort', mode: 'escort', id: 10000 + id, role, order: i, police, suvs, model, dims, heavy: false,
@@ -225,7 +249,6 @@ export function createEscort({ scene, map, colliders, emit = () => {}, traffic, 
     path.project(u.x, u.z, location, u.arc)
     if (location.index < 0) { u.want = 0; return }
     const arc = location.arc, road = location.point.road, paired = path.road?.lanes === 2
-    rank(u, paired)
     u.arc = arc
     if (u.waiting) {
       if (arc > -6 && !(location.distance > 12 && along < -10)) { u.want = 0; return }
@@ -281,6 +304,13 @@ export function createEscort({ scene, map, colliders, emit = () => {}, traffic, 
         want = Math.min(want, Math.sqrt(speed * speed + 13 * Math.max(0, df - u.hl - player.body.hl - 3)))
       }
     }
+    // Slow enough for the bends to come, before reaching them.
+    if (want > 6) for (const d of [7, 15, 25, 38, 54]) {
+      if (!path.sample(arc + d, bend)) break
+      const h = bend.heading; path.sample(arc + d + 7, bend)
+      const k = Math.abs(wrapAngle(bend.heading - h)) / 7
+      if (k > .004) want = Math.min(want, Math.sqrt(7.2 / k + 11 * Math.max(0, d - 4)))
+    }
     u.want = want
     planPath(u, ctx)
     // Keep the intended line beside the player. A fan arc that crosses their lane can be clear
@@ -290,8 +320,10 @@ export function createEscort({ scene, map, colliders, emit = () => {}, traffic, 
     }
   }
 
-  function update(dt, player, night = 0) {
+  /** clear: traffic has pulled over, so the middle of the road belongs to the motorcade (see clearway.js). */
+  function update(dt, player, night = 0, clear = false) {
     if (!(dt > 0)) return
+    cleared = clear
     dt = Math.min(dt, .1); time += dt
     path.update(dt, player)
     const h = player.body?.heading ?? player.heading ?? 0, fx = Math.sin(h), fz = -Math.cos(h)
@@ -304,6 +336,7 @@ export function createEscort({ scene, map, colliders, emit = () => {}, traffic, 
       if (!u.rails) { coastUnit(u, dt, map, false); u.retry -= dt; if (u.retry < 0) { traffic.adopt(u); u.retry = 1 } }
       show(u, dt, player, night)
     }
+    if (driving && (order -= dt) <= 0) { order = THINK; arrange() }
     for (const u of units) {
       u.retry -= dt
       if (driving && (u.think -= dt) <= 0) { u.think += THINK; think(u, player, fx, fz) }
@@ -329,6 +362,11 @@ export function createEscort({ scene, map, colliders, emit = () => {}, traffic, 
             const allowed = Math.sqrt(12 * Math.max(0, separation - space)) / Math.max(.3, Math.abs(Math.sin(angle)))
             u.want = Math.min(u.want, allowed)
           }
+        }
+        const { leader } = u
+        if (leader && leader.arc > u.arc && !leader.waiting && !u.lost && wish > 0) { // Side by side the one that is ahead goes first.
+          const gap = leader.arc - u.arc - leader.hl - u.hl, v = Math.max(0, leader.speed)
+          u.want = Math.min(u.want, gap < 1.5 ? Math.max(0, v - 3) : Math.sqrt(v * v + 11 * Math.max(0, gap - 2.5 - v * .12)))
         }
         driveUnit(u, dt, ctx)
         u.want = wish

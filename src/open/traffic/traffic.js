@@ -19,6 +19,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
   const walker = { kind: 'person', x: 0, y: 0, z: 0, heading: 0, hl: .4, hw: .4, height: 1.8, vx: 0, vz: 0, mass: 80 }
   const view = { x: 0, y: 0, z: 0, fx: 0, fz: 0, speed: 0, vx: 0, vz: 0, body: null, road: null }
   let target = count ?? COUNTS[quality], time = 0, spawnClock = 0, serial = 0, fresh = true
+  let clearway = null // The motorcade's road (see clearway.js): who has to pull over, and which junctions are shut.
   const isTraffic = road => road.traffic
   const laneT = (road, lane) => map.laneOffset(road, lane, 1)
 
@@ -43,7 +44,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
     Object.assign(c, {
       mode: 'lane', road, dir, lane, s: map.wrapS(road, s), t: laneT(road, lane), tv: 0, skew: 0, v, speed: v, goal: laneT(road, lane), off: 0, u: 0,
       move: null, granted: false, past: null, grants: 0, dist: Infinity, wait: 0, cruise: Math.max(v, 8), gap: Infinity, leadV: 0, leadRest: 2, lead: null, pull: 0,
-      changeT: 2, yieldT: 0, swerveT: 0, passing: null, still: 0, stuck: 0, tries: 0, hornT: 0, hurt: 0, rest: 0, hazard: false, blink: 0, braking: false,
+      changeT: 2, yieldT: 0, swerveT: 0, passing: null, still: 0, stuck: 0, tries: 0, hornT: 0, hurt: 0, rest: 0, hazard: false, blink: 0, braking: false, order: 0, parked: false, halt: false, leaveT: 0,
       vx: 0, vy: 0, vz: 0, yawRate: 0, steer: 0, curve: 0, free: Infinity, freeT: 0, reverseT: 0, surface: 'asphalt', think: random() * .12,
     })
     map.roadPose(c.road, c.s, c.t * dir, pose)
@@ -75,6 +76,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
       const { road } = p, dir = pickDirection(p, d), lane = road.lanes > 1 && random() < .62 ? 1 : 0, s = map.wrapS(road, p.s + random() * 16 - 8)
       if (network.stops.get(road).some(stop => Math.min(ahead(road, 1, s, stop.s), ahead(road, -1, s, stop.s)) < 34)) continue
       if (!anywhere && !hidden(p.x, p.z, p.y)) continue
+      if (clearway?.reserved(road, s)) { if (spawnParked(road, dir, s)) return true; continue }
       const v = network.calmSpeed(road, dir, s) * .85
       if (bodies.some(b => (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < (b.mode === 'lane' && b.road === road && (b.dir !== dir || b.lane !== lane) ? 100 : (16 + v * 1.1) ** 2))) continue
       const c = setOnRoad(newCar(), road, dir, lane, s, v)
@@ -82,6 +84,15 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
       return true
     }
     return false
+  }
+  /** On the motorcade's way new cars already stand at the roadside. */
+  function spawnParked(road, dir, s) {
+    if (bodies.some(b => { map.roadPose(road, s, 0, pose); return (b.x - pose.x) ** 2 + (b.z - pose.z) ** 2 < 196 })) return false
+    const c = setOnRoad(newCar(), road, dir, road.lanes - 1, s, 0); c.order = clearway.order(c)
+    if (c.order !== 1 && cars.filter(o => o.parked).length > 9) return false
+    c.t = c.goal = edgeOf(c); c.parked = c.halt = c.hazard = true; followLane(c, 0)
+    cars.push(c); bodies.push(c); fleet.add(c)
+    return true
   }
   function recycle(c) {
     leaveJunctions(c)
@@ -121,6 +132,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
   }
   function mayGo(c, m) {
     const { node } = m, long = c.wait > 20
+    if (clearway && (c.order === 1 || (c.order !== 2 && clearway.shut(node)))) return false
     for (const g of node.inside) if (g.car !== c && network.clashes(m, g.move)) return false
     const clear = c.dist / Math.max(c.v, 3.5) + (m.length + c.hl * 2) / Math.max(m.stay ? c.v : m.speed * .8, 3.5) + .8
     if (!long) for (const list of [cars, units]) for (const o of list) {
@@ -306,9 +318,44 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
     emit('horn', { x: c.x, z: c.z })
   }
 
+  /** Where a car stands that has pulled over: half on the verge where that is open, otherwise along the kerb or the rail. */
+  function edgeOf(c) {
+    const { road, dir } = c, tight = road.halfWidth - c.hw - .06
+    for (const on of [-.6, .6]) {
+      const p = map.roadPose(road, c.s + on * c.hl, (road.halfWidth + .5) * dir, pose)
+      if (map.groundAt(p.x, p.z, verge).surface !== 'gravel') return tight
+      let hit = false
+      colliders.query(p.x, p.z, .5, shape => { if (shape.minY < p.y + 1.5 && shape.maxY > p.y + .1 && colliders.circleHit(shape, p.x, p.z, .5, contact)) { hit = true; return true } })
+      if (hit) return tight
+    }
+    return tight + .85
+  }
+  const verge = {}
+  /** Makes room for the motorcade: over to the edge, and there it stops. order 2: out of the junction first. */
+  function pullOver(c) {
+    const last = c.road.lanes - 1
+    if (!c.parked) { c.parked = true; c.leaveT = .3 + random() * 1.6; c.passing = null }
+    if (c.lane !== last) {
+      if (front[last] > 5 && back[last] > 5 + Math.max(0, backV[last] - c.v) * 1.5) { c.lane = last; if (!c.granted) c.move = null } else { c.cruise = Math.min(c.cruise, 11); return }
+    }
+    if (c.v > .2 || c.edge === undefined) c.edge = edgeOf(c)
+    if (c.swerveT <= 0) c.goal = c.edge
+    const there = Math.abs(c.goal - c.t) < .3
+    c.blink = 0; c.hazard = true; c.changeT = 2
+    // The first of a row drives on until the ones behind it have left the lane too.
+    const room = !there || !cars.some(o => o !== c && o.mode === 'lane' && o.road === c.road && o.dir === c.dir && !o.halt && Math.abs(o.t - c.edge) > .5 && ahead(c.road, -c.dir, c.s, o.s) < 13 + c.hl + o.hl)
+    c.leadRest = Math.min(c.leadRest, .7)
+    c.halt = c.order === 1 && there && room; c.cruise = Math.min(c.cruise, c.halt ? 0 : c.order === 2 ? 11 : 8)
+  }
+  function carryOn(c, dt) {
+    if ((c.leaveT -= dt) > 0) { c.cruise = 0; c.goal = c.edge ?? c.t; return } // Not everybody at once.
+    c.parked = c.halt = c.hazard = false; c.edge = undefined; c.changeT = 2; c.still = c.stuck = 0
+  }
+
   /** Decisions, about eight times a second. */
   function think(c, dt) {
     c.changeT -= dt; c.yieldT -= dt; c.hornT -= dt
+    c.order = clearway && c.kind === 'traffic' ? clearway.order(c) : 0
     if (c.mode === 'turn') { lookAlong(c); c.cruise = c.move.speed; blocked(c, dt); return }
     planJunction(c)
     lookAhead(c)
@@ -331,12 +378,14 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
       c.swerveT = .9
     }
     if (c.swerveT > 0) c.goal = clamp(c.swerveTo, -road.halfWidth + c.hw, road.halfWidth - c.hw + .7)
+    if (c.order) pullOver(c); else if (c.parked) carryOn(c, dt)
     blocked(c, dt)
     if (!c.granted && m && c.v < .5 && c.dist < 14) c.wait += dt
   }
   /** Patience runs out: hoot, go round, and in the end turn round. */
   function blocked(c, dt) {
     c.stuck = c.v < .4 ? c.stuck + dt : 0
+    if (c.parked || c.lead?.kind === 'post' || (c.move && clearway?.shut(c.move.node))) { c.still = 0; return } // Told to wait.
     if (!c.lead || !c.leadStill || c.gap > 24) { c.still = Math.max(0, c.still - dt); return }
     if (c.v < 3) c.still += dt
     if (c.still > 2 && c.v < .5 && !c.passing && c.lead.kind !== 'traffic' && c.lead.kind !== 'police') honk(c)
@@ -359,17 +408,18 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
       }
       if (c.move && !c.move.stay) { const limit = Math.sqrt(c.move.speed ** 2 + 3.8 * Math.max(0, c.dist)); if (v > limit) a = Math.min(a, -3 * (v / limit - 1) * 6 - .5) }
     }
+    if (c.halt) a = -3.6
     a = clamp(a - drag, -HARD, PULL)
     c.pull = a; c.v = Math.max(0, v + a * dt)
     if (c.v < .05 && a <= 0) c.v = 0
     c.braking = a < -1 || (c.v < .3 && a <= .2)
   }
-  const sideSpeed = c => c.swerveT > 0 ? Math.min(5.5, .42 * c.v) : c.passing ? Math.min(2.4, .6 * c.v) : Math.min(1.7, .3 * c.v)
+  const sideSpeed = c => c.swerveT > 0 ? Math.min(5.5, .42 * c.v) : c.passing ? Math.min(2.4, .6 * c.v) : c.parked ? Math.min(2.6, .58 * c.v) : Math.min(1.7, .3 * c.v)
   function followLane(c, dt) {
     const { road, dir } = c
     const swerving = c.swerveT > 0, pass = c.passing, k = swerving ? 3.2 : pass ? 1.5 : 1, most = sideSpeed(c)
     c.swerveT -= dt
-    const push = (swerving ? 11 : pass ? 5 : 1.8) * dt
+    const push = (swerving ? 11 : pass || c.parked ? 5 : 1.8) * dt
     c.tv = clamp(c.tv + clamp(clamp((c.goal - c.t) * k, -most, most) - c.tv, -push, push), -.62 * c.v, .62 * c.v)
     c.t += c.tv * dt
     map.roadPose(road, c.s, c.t * dir, pose)
@@ -419,7 +469,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
   // ---------------------------------------------------------------- crashes
   /** A rail car becomes a free body. speed: how hard it was hit, m/s. */
   function knock(c, speed) {
-    if (c.mode === 'lane' || c.mode === 'turn') { leaveJunctions(c); c.groundY = c.y; c.vy = 0; c.passing = null; c.swerveT = 0; c.hurt = 0 }
+    if (c.mode === 'lane' || c.mode === 'turn') { leaveJunctions(c); c.groundY = c.y; c.vy = 0; c.passing = null; c.swerveT = 0; c.hurt = 0; c.parked = c.halt = false }
     if (c.mode !== 'crash') { c.mode = 'crash'; c.rest = 0 }
     c.hurt = Math.max(c.hurt, speed); c.braking = true; c.blink = 0; c.lead = null
     if (c.hurt > 3) c.hazard = true
@@ -555,7 +605,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
     const room = Math.min(target, Math.round(roadLength / 60))
     for (let i = cars.length - 1; i >= 0; i--) {
       const c = cars[i], d = Math.hypot(c.x - view.x, c.z - view.z), behind = (c.x - view.x) * view.fx + (c.z - view.z) * view.fz < 0
-      const useless = c.stuck > 14 || (c.mode === 'crash' && c.rest > 5) || c.freeT > 30 && c.mode === 'free' || c.surface === 'water' || cars.length > room
+      const useless = (c.stuck > 14 && !c.parked) || (c.mode === 'crash' && c.rest > 5) || c.freeT > 30 && c.mode === 'free' || c.surface === 'water' || cars.length > room
       if (d > FAR + 60 || (behind && view.speed > 20 && d > 380) || (useless && hidden(c.x, c.z, c.y))) recycle(c)
     }
     if (fresh) { fresh = false; for (let i = 0; i < room * 3 && cars.length < room; i++) spawnOne(true) } else if (cars.length < room) spawnOne(false)
@@ -585,7 +635,7 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
     else { setIdle(c); if (!goFree(c)) { c.rails = false; return false } }
     return true
   }
-  function setIdle(c) { Object.assign(c, { move: null, granted: false, past: null, grants: c.grants || 0, tv: 0, off: 0, goal: 0, changeT: 2, yieldT: 0, swerveT: 0, passing: null, still: 0, stuck: 0, tries: 0, hornT: 0, hurt: 0, rest: 0, hazard: false, blink: 0, wait: 0, leadRest: 2 }) }
+  function setIdle(c) { Object.assign(c, { move: null, granted: false, past: null, grants: c.grants || 0, tv: 0, off: 0, goal: 0, order: 0, parked: false, halt: false, leaveT: 0, changeT: 2, yieldT: 0, swerveT: 0, passing: null, still: 0, stuck: 0, tries: 0, hornT: 0, hurt: 0, rest: 0, hazard: false, blink: 0, wait: 0, leadRest: 2 }) }
   function release(c) { leaveJunctions(c); c.rails = false; c.mode = 'free'; c.groundY = c.y; c.speed = c.v ?? 0; c.curve = 0; c.blink = 0; c.hazard = false }
   function reset() { for (const c of [...cars]) recycle(c); fresh = true; spawnClock = 0 }
   return {
@@ -609,6 +659,8 @@ export function createTraffic({ scene, map, colliders, emit = () => {}, models, 
     place(road, dir, lane, s, v = 0) { const c = setOnRoad(newCar(), map.roadById[road], dir, lane, s, v); cars.push(c); fleet.add(c); fresh = false; return c },
     /** A bare body to push into units, for demos and tests. */
     newUnit: () => ({ kind: 'police', mode: 'free', siren: true, x: 0, y: 0, z: 0, heading: 0, vx: 0, vz: 0, yawRate: 0, hl: 2.4, hw: .95, height: 1.5, mass: 1700, wheelbase: 2.8, maxSteer: .62 }),
+    /** The motorcade's road: { order(car), shut(node), reserved(road, s) }, or null. See clearway.js. */
+    setClearway(next) { clearway = next },
     setQuality(q) { target = COUNTS[q] ?? target },
     destroy() { for (const c of [...cars]) recycle(c); fleet.destroy() },
   }

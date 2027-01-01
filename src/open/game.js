@@ -20,6 +20,8 @@ import { createTraffic } from './traffic/traffic.js'
 import { createPolice } from './traffic/police.js'
 import { createEscort } from './traffic/escort.js'
 import { createAutopilot } from './traffic/autopilot.js'
+import { createClearway } from './traffic/clearway.js'
+import { createOverwatch } from './traffic/overwatch.js'
 import { createGuards } from './traffic/guards.js'
 import { createHelicopter, createPlane } from './aircraft/index.js'
 import { createAutoland, PADS } from './aircraft/autoland.js'
@@ -28,6 +30,7 @@ import { createWeather, WEATHER } from './weather.js'
 import { createMissions } from './missions.js'
 import { createRescueScene } from './rescue.js'
 import { createParachute, JUMP_FROM } from './parachute.js'
+import { RIDES, createPickup } from './pickup.js'
 import { createShuttle } from './aircraft/shuttle.js'
 import { createReception } from './aircraft/reception.js'
 import { createJet } from './aircraft/jets.js'
@@ -55,7 +58,7 @@ const GARAGES = [...CITY_GARAGES, ...BEACH_GARAGES]
 const AIRCRAFT = [['turboprop', 'TBM turboprop'], ['bizjet', 'Falcon business jet'], ['fighter', 'Mirage fighter jet'], ['fighter2', 'Second Mirage'], ['airliner', 'Boeing 737 airliner']]
 const OFFICIAL = [['limo', STATE_GARAGE.bays[0], 'limo-state'], ['state-suv', STATE_GARAGE.bays[1], 'suv-state'], ['limo', HOUSE.stateSlot, 'limo-home']] // Car, where it stands, and its own name.
 const FLEET = [...CAPITAL.aircraft, ...AIR_BASE.aircraft] // The state's own aircraft in the halls of the capital and at the air base.
-const DESK = { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6], bodyguards: [0, 6, 4], soldiers: [0, 2, 2] } // Least, most, and what the player starts with.
+const DESK = { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6], bodyguards: [0, 6, 4], soldiers: [0, 2, 2], heli: [0, 1, 1] } // Least, most, and what the player starts with.
 const HOUR = 150 // Real seconds per hour of game time.
 const STATS = {
   super: { speed: 1, acceleration: 1, grip: .95, offroad: .2 }, sedan: { speed: .8, acceleration: .72, grip: .8, offroad: .35 }, pickup: { speed: .55, acceleration: .5, grip: .55, offroad: .9 }, muscle: { speed: .82, acceleration: .8, grip: .6, offroad: .35 },
@@ -152,6 +155,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const desk = {}
   for (const [name, [least, most, usual]] of Object.entries(DESK)) desk[name] = clamp(Math.round(saved.desk?.[name] ?? usual), least, most)
   const escort = createEscort({ scene, map, colliders, emit, traffic, makePolice, makeSuv })
+  const clearway = createClearway({ scene, map, colliders, traffic, makePolice, makeOfficer: () => people.createOfficer() }) // Everybody makes way for the motorcade.
   const autopilot = createAutopilot({ map, network: traffic.network, colliders })
   const autoland = createAutoland({ map, occupied: (pad, pilot) => vehicles.some(({ body }) =>
     body !== pilot && Math.abs(body.y - map.heightAt(pad.x, pad.z)) < 8 && Math.hypot(body.x - pad.x, body.z - pad.z) < pad.r + body.hw) })
@@ -159,6 +163,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const security = createSecurity({ scene, map, colliders, people }); security.setLevel(desk.soldiers) // Soldiers, barriers and searchlights at every guarded place.
   const quiet = { map, colliders, emit: () => {} }
   const wingmen = createWingmen({ scene, map, makeHeli: () => createHelicopter(quiet), makeJet: () => createJet('fighter', quiet) })
+  const overwatch = createOverwatch({ scene, map, colliders, makeHeli: () => createHelicopter(quiet) })
   const crowd = createPedestrians({ scene, map, colliders, library: people, sidewalks: [...(buildings.sidewalks || []), ...(airports.sidewalks || [])], quality: state.quality })
   const avatar = people.createPlayer(); scene.add(avatar.object)
   const staff = createStaff({ scene, people })
@@ -181,7 +186,17 @@ export async function createOpenWorld(canvas, callbacks) {
     const { waypoint } = state, far = waypoint ? Math.hypot(waypoint.x - x, waypoint.z - z) : Infinity
     if (water) toast('Splash! You swam to the shore'); else if (far < 60) { const prize = far < 12 ? 1000 : far < 30 ? 500 : 200; earn(prize); toast(`Landed ${Math.round(far)} m from your marker: $${prize}`) } else toast('Safe landing')
     government.guards.join(desk.bodyguards, walker)
-  } })
+    if (pickup.stranded(walker)) pickup.call(null, walker)
+  }, onWater(x, z) { const coming = pickup.callBoat({ x, y: map.waterAt(x, z), z, heading: walker.heading }); if (coming) government.guards.dismiss(); return coming } })
+  const pickup = createPickup({
+    scene, map, colliders, traffic, people, pose, park, vehicles: () => vehicles, current: () => current, busy: vehicle => shuttle.has(vehicle), play: (name, options) => audio.play(name, options), tell: text => toast(text), dust: effects.dust,
+    sendHome(vehicle) { vehicle.away = 14; vehicle.body.onGround = false }, onBoat(vehicle) { chute.end(); enter(vehicle); toast('Safe on board. The speedboat is yours') },
+  })
+  /** kind: one of RIDES, or null for whatever can reach the player. */
+  function callRide(kind = null) {
+    if (state.phase !== 'playing' || current || action || state.busy || government.state.where || chute.state.on) return false
+    return pickup.call(kind, walker)
+  }
   const makeFighter = () => createJet('fighter', { map, colliders, emit: () => {} })
   // Ultra war: missiles and dogfights around the player, wherever that is, as long as it is outside.
   const dogfights = createDogfights({ scene, map, sparks: government.sparks, makeJet: makeFighter, bail: jet => combat.bail(jet) })
@@ -415,7 +430,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (aloft(current) && canJump()) { jump(); return }
     if (current) { leave(); return }
     if (government.use()) return
-    const vehicle = closest()
+    const vehicle = pickup.hatch(walker) || closest()
     if (vehicle) { if (vehicle.wrecked) { park(vehicle); toast(`${vehicle.name} was towed home`) } else enter(vehicle); return }
     const other = traffic.cars.find(car => Math.hypot(car.x - walker.x, car.z - walker.z) < car.hl + 1.6)
     if (other) toast('Not your car. You can only drive your own.')
@@ -434,8 +449,8 @@ export async function createOpenWorld(canvas, callbacks) {
     if (police.state.status !== 'clear') { toast('Lose the police first'); return }
     if (!desk.suvs && !desk.police) { toast('Choose at least one escort car first'); return }
     if (escort.start(player, desk) === false) { toast('No road close enough for the escort'); return }
-    if (autopilot.state.on) { toast('Your driver takes over'); return }
-    front = false; toast('Your driver is ready. Pick a place, or drive with the keys'); callbacks.onEvent?.({ type: 'desk' })
+    if (autopilot.state.on || backing) { toast('Your driver takes over. The road is being cleared'); return }
+    front = false; toast('The road is being cleared. Pick a place, or drive with the keys'); callbacks.onEvent?.({ type: 'desk' })
   }
   /** The chauffeur: a place id or a point to be driven to, null to take the wheel again. */
   function autoDrive(target) {
@@ -479,7 +494,7 @@ export async function createOpenWorld(canvas, callbacks) {
       return { throttle: 0, brake: .55, steer: 0, handbrake: false, boost: false }
     }
     if (!autopilot.state.on) return input.car()
-    const controls = autopilot.controls(dt, body, clearOfEscort(body), { escorted: escort.state.on })
+    const controls = autopilot.controls(dt, body, clearOfEscort(body), { escorted: escort.state.on, cleared: clearway.state.full })
     if (autopilot.state.arrived) { toast(`You have arrived: ${autopilot.state.name}`); autopilot.stop('arrived'); escort.setRoute(null) }
     return controls
   }
@@ -500,7 +515,7 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   function toHome() {
     for (const vehicle of vehicles) vehicle.away = 0
-    shuttle.clear()
+    shuttle.clear(); pickup.clear(); clearway.reset(); overwatch.reset()
     chute.reset(); combat.end(); ultra.clear(); dogfights.clear(); government.reset(); reception.reset(); backing = null; stopping = false; escort.reset(); wingmen.reset(); autopilot.stop('home'); autoland.stop(); escort.setRoute(null)
     current = null; action = null; state.mode = 'foot'; state.combo = 0; avatar.stop()
     police.reset(); crowd.reset(); vehicles.forEach(park)
@@ -538,6 +553,7 @@ export async function createOpenWorld(canvas, callbacks) {
       else if (name === 'escort') setEscort(!escorted())
       else if (name === 'land') { if (autoland.state.on) { setAutoland(false); toast('You have the controls') } else if (aloft(current) && !current.body.onGround) callbacks.onEvent?.({ type: 'desk' }) }
       else if (name === 'plane') callPlane()
+      else if (name === 'ride') callRide()
       else if (name === 'salvo') salvo()
       else if (name === 'flares') airBattle('flares')
       else if (name === 'seat') setSeat(!front)
@@ -560,6 +576,7 @@ export async function createOpenWorld(canvas, callbacks) {
     for (const vehicle of vehicles) if (vehicle !== current && Math.hypot(vehicle.body.x - player.x, vehicle.body.z - player.z) < 500) player.parked.push(vehicle.body)
     for (const body of guards.bodies) if (Math.hypot(body.x - player.x, body.z - player.z) < 500) player.parked.push(body)
     player.escorted = escort.state.on || !!current?.official // Nobody stops a state car.
+    player.parade = riding() // People on the pavement stop and wave.
   }
   function touching(a, b) {
     const contact = bodyOverlap(a, b)
@@ -567,7 +584,8 @@ export async function createOpenWorld(canvas, callbacks) {
     const speed = resolveContact(a, b, contact)
     if (speed > 1.5) emit('impact', { x: contact.px, y: a.y + .5, z: contact.pz, speed, nx: contact.nx, nz: contact.nz, kind: 'vehicle', body: a, other: b })
   }
-  const nearBodies = [], around = []
+  const nearBodies = [], around = [], reach = { x: 0, y: 0, z: 0, vx: 0, vz: 0, heading: 0 } // reach: where somebody who comes for the player has to go.
+  let joy = 4
   function simulate(dt) {
     state.elapsed += dt; state.hours = (state.hours + dt / HOUR) % 24
     if (action) { action.left -= dt; if (action.left <= 0) action.finish() }
@@ -579,10 +597,12 @@ export async function createOpenWorld(canvas, callbacks) {
       const at = government.spot(); prompt = at ? { key: 'F', text: at.text } : null
       return
     }
+    if (!action) { const { x, y, z, vx, vz, heading } = walker; Object.assign(reach, { x, y, z, vx, vz, heading }) }
     for (const vehicle of vehicles) {
       const { body } = vehicle, driven = vehicle === current
       if (vehicle.away > 0) { flyHome(vehicle, dt); continue }
       if (shuttle.has(vehicle)) { shuttle.step(vehicle, dt); continue }
+      if (!driven && pickup.has(vehicle)) { pickup.step(vehicle, dt, reach); continue }
       const sent = driven ? null : reception.drive(vehicle)
       if (vehicle.kind === 'boat' && !driven && Math.hypot(body.x - player.x, body.z - player.z) < 160) vehicle.awake = 1 // It rocks on the waves.
       if (!driven && !sent && (vehicle.awake || 0) <= 0 && Math.hypot(body.vx, body.vz) < .05) continue
@@ -601,11 +621,11 @@ export async function createOpenWorld(canvas, callbacks) {
       nearBodies.length = 0
       for (const vehicle of vehicles) if (Math.hypot(vehicle.body.x - walker.x, vehicle.body.z - walker.z) < vehicle.body.hl + 10) nearBodies.push(vehicle.body)
       for (const car of traffic.cars) if (Math.hypot(car.x - walker.x, car.z - walker.z) < 8) nearBodies.push(car)
-      for (const list of [police.units, escort.units, guards.bodies]) for (const unit of list) if (Math.hypot(unit.x - walker.x, unit.z - walker.z) < 8) nearBodies.push(unit)
+      for (const list of [police.units, escort.units, clearway.posts, guards.bodies]) for (const unit of list) if (Math.hypot(unit.x - walker.x, unit.z - walker.z) < 8) nearBodies.push(unit)
       if (chute.state.on) chute.update(dt, input.foot()); else { chute.update(dt); if (!action && !frozen && !government.frozen) walker.update(dt, input.foot(), rig.yaw, nearBodies) }
       syncAvatar(dt); chute.show(dt)
-      const board = !action && !frozen && !chute.state.on && government.spot()?.id === 'board', vehicle = action || current || frozen || chute.state.on || board ? null : closest() // Getting in may have finished during this very step.
-      prompt = vehicle ? { key: 'F', text: vehicle.wrecked ? `Tow ${vehicle.name}` : `${aloft(vehicle) ? 'Fly' : 'Drive'} ${vehicle.name}` } : null
+      const board = !action && !frozen && !chute.state.on && government.spot()?.id === 'board', lift = action || frozen || chute.state.on ? null : pickup.hatch(walker), vehicle = action || current || frozen || chute.state.on || board ? null : lift || closest() // Getting in may have finished during this very step.
+      prompt = vehicle ? { key: 'F', text: lift ? 'Climb up to the helicopter' : vehicle.wrecked ? `Tow ${vehicle.name}` : `${aloft(vehicle) ? 'Fly' : 'Drive'} ${vehicle.name}` } : null
       const at = action || vehicle ? null : government.spot(); if (at) prompt = { key: 'F', text: at.text }
       if (chute.state.on) prompt = chute.state.phase === 'fall' ? { key: 'F', text: `Open the parachute (${Math.round(chute.state.height / 5) * 5} m)` } : null
     }
@@ -617,14 +637,17 @@ export async function createOpenWorld(canvas, callbacks) {
     around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body)
     reception.update(dt, current, around)
     refreshPlayer(); government.update(dt, player); updateMissions(dt)
+    clearway.update(dt, player, { on: riding() || !!current?.body.siren, full: riding(), route: autopilot.state.on ? autopilot.route : null, left: autopilot.state.left, units: escort.units, night: scenery.night })
     traffic.update(dt, player, scenery.night)
     if (!frozen) police.update(dt, player, scenery.night)
     if (current?.kind === 'car') limousine = current
     staff.update(dt, escort.state.on ? limousine : null, CAMERA_MODES.car[rig.modes.car % CAMERA_MODES.car.length] === 'cockpit' && riding(), riding() && front)
-    escort.update(dt, player, scenery.night); wingmen.update(dt, player, scenery.night); guards.update(dt, player, scenery.night)
+    pickup.update(dt, player, { escorted: escort.state.on })
+    escort.update(dt, player, scenery.night, clearway.state.full); overwatch.update(dt, player, { on: riding() && desk.heli > 0, night: scenery.night }); wingmen.update(dt, player, scenery.night); guards.update(dt, player, scenery.night)
     flashing.length = 0; if (current?.body.siren) flashing.push(current.body); stateGlow.update(flashing, state.elapsed, scenery.night)
-    around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const list of [police.units, escort.units]) for (const unit of list) around.push(unit)
+    around.length = 0; for (const vehicle of vehicles) around.push(vehicle.body); for (const car of traffic.cars) around.push(car); for (const list of [police.units, escort.units, clearway.posts]) for (const unit of list) around.push(unit)
     crowd.update(dt, player, camera, around)
+    if (player.parade && (joy -= dt) < 0) { const fans = crowd.people.filter(p => p.state === 'greet').length; joy = fans ? 5 + Math.random() * 5 : 1; if (fans) audio.play('cheer', { volume: Math.min(.3, .1 + fans * .03) }) }
     if (current?.kind === 'car') tyreEffects(current, dt)
     for (const { body, wake } of boats) { wake.update(dt, body, map.waterAt(body.x, body.z) ?? body.y, scenery.night); if (body.speed > 9 && body === current?.body) spray(body, dt) }
     effects.update(dt)
@@ -678,7 +701,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (state.phase === 'ready') rig.title(dt, { x: HOUSE.garage.x, y: map.pads.house.y, z: HOUSE.garage.z - 3 })
     else if (playing) {
       const body = current ? current.body : walker
-      Object.assign(view, { mode: state.mode, x: body.x, y: body.y, z: body.z, heading: body.heading, pitch: body.pitch || 0, roll: body.roll || 0, vx: body.vx, vz: body.vz, speed: body.speed ?? player.speed, wide: chute.state.on ? chute.state.phase === 'fall' ? 5.6 : 12.5 : 0, model: current?.model, seat: inBack() ? staff.eye(current) : current?.seat, cabin: current?.body.cabin || null, hint: current?.body.camera || null, length: current ? body.hl * 2 : 0, boost: current?.kind === 'car' && input.held.shift && body.boost > .02 })
+      Object.assign(view, { mode: state.mode, x: body.x, y: body.y, z: body.z, heading: body.heading, pitch: body.pitch || 0, roll: body.roll || 0, vx: body.vx, vz: body.vz, speed: body.speed ?? player.speed, wide: chute.state.on ? ({ fall: 5.6, float: 7.5 }[chute.state.phase] || 12.5) : 0, model: current?.model, seat: inBack() ? staff.eye(current) : current?.seat, cabin: current?.body.cabin || null, hint: current?.body.camera || null, length: current ? body.hl * 2 : 0, boost: current?.kind === 'car' && input.held.shift && body.boost > .02 })
       const name = rig.update(dt, view, input.look), shot = government.shot(); state.shot = !!shot
       if (shot) { camera.position.copy(shot.eye); camera.lookAt(shot.aim); camera.fov = shot.fov + (camera.aspect < 1 ? 22 : 0); camera.updateProjectionMatrix() }
       if (state.mode === 'foot') avatar.object.visible = !government.state.where || government.indoors && !(shot && name)
@@ -695,7 +718,7 @@ export async function createOpenWorld(canvas, callbacks) {
       // Parked cars and aircraft are too small to see from far away, and cost drawing time.
       vehicle.model.visible = vehicle === current || Math.hypot(vehicle.body.x - camera.position.x, vehicle.body.z - camera.position.z) < vehicle.body.hl * 170
       const lights = vehicle.model.userData.headLights
-      if (lights) lights.emissiveIntensity = vehicle === current ? 1.2 + night * 5 : .15
+      if (lights) lights.emissiveIntensity = vehicle === current || pickup.has(vehicle) ? 1.2 + night * 5 : .15
       if (vehicle.kind !== 'car') vehicle.body.setNight(night)
     }
     const lit = current?.kind === 'car' ? night : 0
@@ -707,13 +730,19 @@ export async function createOpenWorld(canvas, callbacks) {
     }
     hear(dt, playing, night); draw()
   }
+  /** The rotor of the helicopter above the motorcade, or of the one that comes for the player. */
+  const rotor = { on: false, distance: 0, pan: 0 }
+  function nearestRotor() {
+    const body = overwatch.state.here ? overwatch.body : pickup.state.kind === 'heli' ? pickup.state.vehicle.body : null; rotor.on = !!body; if (!body) return null
+    const dx = body.x - camera.position.x, dz = body.z - camera.position.z; rotor.distance = Math.hypot(dx, body.y - camera.position.y, dz); rotor.pan = clamp((dx * Math.cos(rig.yaw) + dz * Math.sin(rig.yaw)) / Math.max(rotor.distance, 1), -1, 1); return rotor
+  }
   function hear(dt, playing, night) {
     const body = current?.body, siren = playing && !government.state.where ? nearestSiren() : null
     audio.update(dt, {
       mode: playing ? state.mode : 'menu',
       engine: { type: current?.type || 'super', rpm: body ? body.rpm ?? body.engine ?? 0 : 0, load: body?.throttle ?? (current?.kind === 'car' ? Number(!!(input.held.forward || input.held.arrowUp)) : .6), on: playing && !!current && !current.wrecked },
       speed: playing ? player.speed : 0, slip: body?.slip || 0, surface: body?.surface || walker.surface, wind: clamp(player.speed / 70, 0, 1), rain: government.state.where ? 0 : weather.wet, storm: government.state.where ? 0 : weather.wind,
-      siren: { on: !!siren, distance: siren?.distance || 0, pan: siren?.pan || 0 }, night, foot: { speed: playing && !current ? walker.speed : 0, surface: walker.surface },
+      siren: { on: !!siren, distance: siren?.distance || 0, pan: siren?.pan || 0 }, rotor: playing && !government.state.where ? nearestRotor() : null, night, foot: { speed: playing && !current ? walker.speed : 0, surface: walker.surface },
     })
     if (playing && input.held.horn && !state.horn && current?.kind === 'car') {
       if (current.official) { current.body.siren = !current.body.siren; toast(current.body.siren ? 'Siren on. Traffic makes way for you' : 'Siren off') } else audio.play('horn')
@@ -732,6 +761,7 @@ export async function createOpenWorld(canvas, callbacks) {
     callbacks.onHud?.({
       ultra: ultra.hud(), threat: state.threat, weather: state.weather, battle: { on: combat.hud(), can: !!fighting() && !combat.busy && !autoland.state.on }, government: government.hud(), mode: state.mode, place, time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, cash: Math.round(state.cash),
       camera: names[rig.modes[state.mode] % names.length], fps: state.fps, quality: state.quality, prompt, wanted: { level, status, evade, busted },
+      ride: pickup.hud(), canRide: !current && !action && !government.state.where && !chute.state.on && pickup.state.phase === 'none' && pickup.stranded(walker),
       mission: missions.hud(), call: !government.state.where && (!current || current.kind === 'car') && distanceTo(nearestStop()) < 900 ? nearestStop().name : null,
       escort: { can: !!current && current.kind !== 'boat' || escort.state.on, on: escorted(), kind: current?.kind || 'car', front: riding() ? front : null }, desk: { ...desk }, auto: { on: autopilot.state.on, name: autopilot.state.name, left: autopilot.state.left },
       landing: { ...autoland.state, can: aloft(current) && !body.onGround && !body.crashed },
@@ -772,7 +802,7 @@ export async function createOpenWorld(canvas, callbacks) {
 
   const game = {
     cars: vehicles.filter(vehicle => vehicle.kind === 'car' && !vehicle.city).map(({ id, name, item, color, type }) => ({ id, name, tagline: item.tagline, finishes: item.finishes, color, stats: STATS[type] })),
-    start, pause, resume, setQuality, airBattle, salvo, callPlane, getMissions: () => missions.list(player), startMission: id => missions.start(id), cancelMission: () => missions.cancel(),
+    start, pause, resume, setQuality, airBattle, salvo, callPlane, callRide, getRides: () => RIDES, getMissions: () => missions.list(player), startMission: id => missions.start(id), cancelMission: () => missions.cancel(),
     setWeather(name) { if (name in WEATHER) { state.weather = name; weather.set(name); save(); sendHud() } },
     setThreat(threat) { if (threat in THREAT) { state.threat = threat; save(); sendHud() } },
     setMuted(muted) { state.muted = muted; audio.setMuted(muted) }, setVolume(volume) { audio.setVolume(volume) },
@@ -796,11 +826,11 @@ export async function createOpenWorld(canvas, callbacks) {
     destroy() {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
-      rescue.destroy(); weather.destroy(); chute.destroy(); combat.destroy(); for (const { wake, model } of boats) { wake.destroy(); model.dispose() } dogfights.destroy(); government.destroy(); stateGlow.destroy(); reception.destroy(); staff.destroy(); crowd.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); security.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
+      rescue.destroy(); weather.destroy(); chute.destroy(); combat.destroy(); for (const { wake, model } of boats) { wake.destroy(); model.dispose() } dogfights.destroy(); government.destroy(); stateGlow.destroy(); reception.destroy(); staff.destroy(); crowd.destroy(); pickup.destroy(); overwatch.destroy(); clearway.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); security.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
       composer.dispose(); target.dispose(); renderer.dispose()
     },
   }
   if (import.meta.env?.DEV) window.__open = game
-  if (import.meta.env?.DEV) game.debug = { ultra, dogfights, salvo, missions, doors: buildings.doors, shuttle, statePlanes, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, security, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  if (import.meta.env?.DEV) game.debug = { clearway, overwatch, pickup, callRide, ultra, dogfights, salvo, missions, doors: buildings.doors, shuttle, statePlanes, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, security, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
   return game
 }

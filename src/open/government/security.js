@@ -6,6 +6,7 @@ import { clamp, wrapAngle } from '../core/noise.js'
 import { RADIUS } from '../walker.js'
 import { SITES } from './security-sites.js'
 import { boxes, createSoldier, disposeSoldiers } from './soldiers.js'
+import { beamShape, shine, spotShape } from '../searchlight.js'
 
 export const LEVELS = [{ name: 'Normal', count: 8 }, { name: 'High', count: 12 }, { name: 'Highest', count: 16 }]
 const REACH = 230, CLOSE = 90, PACE = 1.25, REST = 4, OPEN = 1.42 // Metres, metres, m/s, seconds at the end of a patrol, angle of an open bar.
@@ -82,12 +83,7 @@ export function createSecurity({ scene, map, colliders, people, make = createSol
   }
 
   // ---- searchlights ----
-  const beamGeometry = new THREE.ConeGeometry(1, 1, 20, 6, true).translate(0, -.5, 0).rotateX(Math.PI / 2), spotGeometry = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2)
-  { // The beam starts at the lamp, points to -z and fades on its way. The spot fades towards its edge.
-    const p = beamGeometry.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.fill(Math.max(0, 1 - Math.abs(p.getZ(i))) ** 1.6, i * 3, i * 3 + 3); beamGeometry.setAttribute('color', new THREE.BufferAttribute(c, 3))
-    const n = spotGeometry.attributes.position.count, e = new Float32Array(n * 3); e.fill(1, 0, 3); spotGeometry.setAttribute('color', new THREE.BufferAttribute(e, 3))
-  }
-  const shine = opacity => new THREE.MeshBasicMaterial({ color: 0xdfeaff, vertexColors: true, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), beamMaterial = shine(.2), spotMaterial = shine(.35)
+  const beamGeometry = beamShape(), spotGeometry = spotShape(), beamMaterial = shine(.2), spotMaterial = shine(.35)
   const lampGeometry = boxes([[0x2a2f2c, .44, .44, .4, 0, 0, .1], [0x2a2f2c, .52, .06, .12, 0, -.28, .1], [0xf4f8ff, .36, .36, .02, 0, 0, -.11]])
   const lamps = SITES.flatMap(site => site.towers.map((tower, i) => {
     const y = map.heightAt(tower.x, tower.z) + TOWER.lamp, out = Math.atan2(tower.x - site.x, site.z - tower.z), head = new THREE.Group(), body = new THREE.Mesh(lampGeometry, striped), beam = new THREE.Mesh(beamGeometry, beamMaterial), spot = new THREE.Mesh(spotGeometry, spotMaterial)
