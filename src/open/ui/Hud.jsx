@@ -81,6 +81,16 @@ function AirPanel({ children }) {
   )
 }
 
+/** In the tank: whether the gun is loaded, and how far away the thing in the middle of the picture is. */
+function Gun() {
+  const { game, touch } = useGame(), on = useHud(hud => !!hud.tank), loaded = useHud(hud => !!hud.tank?.loaded), far = useHud(hud => hud.tank?.far ?? 0)
+  if (!on) return null
+  return <div className="dd-battle">
+    <p className={`dd-battle-note ${loaded ? 'is-hot' : ''}`}>{loaded ? <>Loaded, {far} m{!touch && <> <kbd>Click</kbd> or <kbd>Space</kbd></>}</> : 'Loading the gun'}</p>
+    {touch && <div className="dd-battle-keys"><button type="button" className="dd-touch" onClick={() => game.fireGun()}>Fire</button></div>}
+  </div>
+}
+
 /** The air battle: how many are left, the lock, and the missile that is coming. */
 function AirBattle() {
   const { game, touch } = useGame(), can = useHud(hud => !!hud.battle?.can), on = useHud(hud => !!hud.battle?.on), left = useHud(hud => hud.battle?.on?.left ?? 0), loaded = useHud(hud => !!hud.battle?.on?.loaded)
@@ -169,7 +179,7 @@ function Prompt() {
 const HINT_TIME = 12000 // Matches dd-hints in ui.css, which fades the list out at the end.
 /** The controls for each way of moving: shown the first time, then whenever the player presses K. */
 function Hints() {
-  const mode = useHud(hud => hud.mode), [seen, setSeen] = useState(() => readSettings().hints || {}), [called, setCalled] = useState('')
+  const mode = useHud(hud => hud.tank ? 'tank' : hud.mode), [seen, setSeen] = useState(() => readSettings().hints || {}), [called, setCalled] = useState('')
   const list = CONTROLS.find(item => item.mode === mode), open = !!list && (called === mode || !seen[mode])
   useEffect(() => {
     const hide = () => { const next = { ...readSettings().hints, [mode]: 1 }; writeSettings({ hints: next }); setSeen(next); setCalled('') }
@@ -223,7 +233,7 @@ export default function Hud({ onPause, onMap, onDesk, deskOpen }) {
       {driving && <CarPanel>{services}</CarPanel>}
       {flying && <AirPanel>{services}</AirPanel>}
       <Mission />
-      {flying && <AirBattle />}
+      {flying && <AirBattle />}<Gun />
       {!driving && !flying && services}
       <CameraNote />
       {touch && <Touch onPause={onPause} onMap={onMap} />}

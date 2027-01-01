@@ -23,7 +23,8 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
   const rooms = createRooms({ scene, colliders, screens: screens.materials, view: view.texture })
   const state = { where: null, panel: null, cover: false, tower: null, trip: null }
   const floorAt = (x, z, y) => { const roof = colliders.roofAt(x, z, y), base = state.where ? ROOMS[state.where].y : map.heightAt(x, z); return roof !== null && roof > base ? roof : base }
-  const guards = createBodyguards({ scene, colliders, people, floorAt })
+  const footing = (x, z, y) => { const roof = colliders.roofAt(x, z, y - .4, .05), base = state.where ? ROOMS[state.where].y : map.heightAt(x, z); return roof !== null && roof > base ? roof : base }
+  const guards = createBodyguards({ scene, colliders, people, floorAt, footing })
   const strike = createStrike({ scene, map, screens, country, audio, camera, renderer, tell })
   // Things in the sky are heard late and faintly when they are far away.
   const ear = { x: 0, y: 0, z: 0 }, sparks = createSparks({ scene, sound(name, { x, y, z, volume = 1, rate = 1 }) { if (state.where) return; const d = Math.hypot(x - ear.x, y - ear.y, z - ear.z), loud = volume * Math.min(1, 260 / (d + 60)); if (loud > .02) sparks.later(d / 343, () => audio.play(name, { volume: loud, rate, pan: Math.max(-.7, Math.min(.7, ((x - ear.x) * Math.cos(rig.yaw) + (z - ear.z) * Math.sin(rig.yaw)) / (d + 40))) })) } })
@@ -130,7 +131,7 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
   }
   const captain = () => { const k = state.trip; if (!k) return null; return k.t < TRIP.up ? `Captain: Welcome aboard. We are taking off for ${k.to.name}` : k.t < TRIP.up + 9 ? 'Captain: Two fighters are with us. Feel free to walk around' : k.t < TRIP.down ? null : `Captain: We are landing at ${k.to.name}` }
   function spot() {
-    if (move || state.panel || strike.busy() || events.state.watching) return null
+    if (move || state.panel || strike.busy() || events.state.watching || works()?.shot) return null
     if (!state.where) {
       const tower = TOWERS.find(({ door }) => Math.hypot(walker.x - door.x, walker.z - door.z) < 3.4); if (tower && Math.abs(walker.y - map.heightAt(walker.x, walker.z)) < 2) return { id: 'tower', tower, text: 'Go up the control tower' }
       const jet = host.stateOne(); if (jet && Math.hypot(walker.x - jet.x, walker.z - jet.z) < 3.6) return { id: 'board', jet, text: `Board ${jet.name}` }
@@ -144,7 +145,7 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
   }
   /** The use key. Returns true when there was something to do here. */
   function use() {
-    if (events.skip()) { host.refresh(); return true }
+    if (events.skip() || works()?.skip()) { host.refresh(); return true }
     if (strike.state.phase === 'lift' || strike.state.phase === 'flight' || strike.state.phase === 'impact') { strike.skip(); return true }
     const at = spot(); if (!at) return !!state.where
     if (at.id === 'board' || at.id === 'home') {
@@ -182,7 +183,7 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     }
     if (state.tower) followFight(dt)
     if (attacked && (wail -= dt) <= 0) { wail = state.where ? 1.5 : 4.6; audio.play(state.where ? 'alarm' : 'airraid', { volume: state.where ? .6 : 1 }) } else if (!attacked) wail = 0
-    if (!state.where) events.update(dt, player)
+    if (!state.where) { events.update(dt, player); works()?.update(dt) }
     ear.x = camera.position.x; ear.y = camera.position.y; ear.z = camera.position.z
     sparks.update(dt, host.pixels(), 1 - host.night())
     const busy = strike.busy() && strike.state.real || attacked, goal = busy ? 1 : [0, .12, .55][country.state.alert]; alarm += (goal - alarm) * (1 - Math.exp(-3 * dt))
@@ -207,10 +208,12 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     towerShot.eye.set(tower.x + s * 3.55, y, tower.z + c * 3.55); v.set(towerShot.eye.x + s * 10, y + Math.tan(towerShot.pitch) * 10, towerShot.eye.z + c * 10)
   }
   /** Where the camera has to be instead of behind the player, or null. */
+  const works = () => host.works?.() // The building sites; they come after the government.
   function shot() {
     if (state.tower) return towerShot
     if (strike.shot) return strike.shot
     if (events.shot && !state.where) return events.shot
+    if (works()?.shot && !state.where) return works().shot
     if (!state.where || move && !move.done) return null
     const o = origin(state.where), { eye, aim } = roomShot, at = (v, x, y, z) => v.set(o.x + x, o.y + y, o.z + z)
     const { phase, t } = strike.state
@@ -243,6 +246,15 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
       if (id !== 'speech' && country.state.treasury < EVENTS[id].cost) { host.toast('Not enough money in the treasury'); return false }
       go(null, false, () => events.begin(id, topic)); return true
     },
+    /** A skyscraper for a plot. From the office the player walks out and sees it grow. */
+    offer: (id, style) => works()?.offer(id, style) || null, redesign(id) { audio.play('click'); works()?.again(id); host.refresh() },
+    build(id, style) {
+      if (!state.where || move || strike.busy() || defence.active()) return false
+      const plan = works()?.order(id, style); if (!plan) { audio.play('busted', { volume: .25 }); return false }
+      audio.play('cash', { volume: .7 }); host.toast(`${plan.name}: the builders have started`); go(null, false, () => works().look(id)); return true
+    },
+    lookAt(id) { if (!state.where || move || strike.busy() || defence.active() || !works()) return false; go(null, false, () => works().look(id)); return true },
+    tearDown(id) { const ok = works()?.tearDown(id); if (ok) audio.play('break-concrete', { volume: .5 }); host.refresh(); return !!ok },
     /** A full exercise from the office: out of the house, and on to the control tower. */
     exercise() { if (state.where !== 'office' || move || defence.active()) return false; go(null, false, () => defence.begin(true, 5, true)); return true },
     drill() { const ok = (inBunkerNow() && !strike.busy() || !!state.tower) && defence.begin(true); if (ok) strike.clear(); host.refresh(); return ok },
@@ -259,13 +271,13 @@ export function createGovernment({ scene, renderer, camera, map, colliders, peop
     return {
       where: state.where, panel: state.panel, cover: state.cover, phase: strike.state.phase, real: strike.state.real, left: strike.state.phase === 'countdown' ? Math.max(0, COUNTDOWN - Math.floor(strike.state.t)) : 0, target: strike.names, result: strike.state.result, code: state.panel === 'command' ? code : '',
       treasury, mood, goal: country.moodGoal(), tension, income, spending, taxes: { ...taxes }, budgets: { ...budgets }, alert, decision, news: [...news], protest: country.protest,
-      surprise: surprise.hud(), raid: { ...defence.hud(), goal: goal && !state.tower ? { name: goal.name, far: Math.round(Math.hypot(host.at().x - goal.door.x, host.at().z - goal.door.z)) } : null }, watching: events.state.watching ? events.state.id : null, caption: events.caption || captain(), stateOne: state.where === 'cabin' ? { name: planeName, at: host.stateOneAt(), flying: !!state.trip } : null,
+      surprise: surprise.hud(), raid: { ...defence.hud(), goal: goal && !state.tower ? { name: goal.name, far: Math.round(Math.hypot(host.at().x - goal.door.x, host.at().z - goal.door.z)) } : null }, watching: events.state.watching ? events.state.id : works()?.shot ? 'tower' : null, works: works()?.hud() || null, caption: events.caption || captain(), stateOne: state.where === 'cabin' ? { name: planeName, at: host.stateOneAt(), flying: !!state.trip } : null,
     }
   }
   return {
     get title() { return state.where === 'cabin' ? planeName : state.where ? ROOMS[state.where].title || null : null }, state, country, guards, strike, rooms, crowd, events, defence, surprise, sparks, towers: TOWERS, actions, hud, update, shot, spot, use, go, lightRoom, code: () => code,
-    get frozen() { return !!move || !!state.panel || strike.busy() || events.state.watching }, get indoors() { return !!state.where && !worldShown }, get focus() { if (!strike.outside) return null; const s = CAPITAL.silos[strike.state.silo]; return { x: s.x, y: map.pads.silo.y, z: s.z } },
-    reset() { events.reset(); defence.stop(); surprise.stop(); if (goal) host.guide(null); goal = null; state.tower = null; state.trip = null; way = null; if (state.where) { staff[state.where]?.show(false); showWorld(true); state.where = null; rooms.show(null); walker.inside = rig.inside = null } move = null; state.panel = null; state.cover = false; guards.dismiss() },
+    get frozen() { return !!move || !!state.panel || strike.busy() || events.state.watching || !!works()?.shot }, get indoors() { return !!state.where && !worldShown }, get focus() { if (works()?.shot && !state.where) return works().site; if (!strike.outside) return null; const s = CAPITAL.silos[strike.state.silo]; return { x: s.x, y: map.pads.silo.y, z: s.z } },
+    reset() { events.reset(); works()?.skip(); defence.stop(); surprise.stop(); if (goal) host.guide(null); goal = null; state.tower = null; state.trip = null; way = null; if (state.where) { staff[state.where]?.show(false); showWorld(true); state.where = null; rooms.show(null); walker.inside = rig.inside = null } move = null; state.panel = null; state.cover = false; guards.dismiss() },
     destroy() { guards.destroy(); events.destroy(); sparks.destroy(); sentries.destroy(); crowd.destroy(); for (const posts of Object.values(staff)) posts.destroy(); strike.destroy(); rooms.destroy(); screens.destroy(); view.dispose() },
   }
 }

@@ -1,6 +1,7 @@
 // Uniforms and shader pieces used by every scenery material.
 import * as THREE from 'three'
 import { LAKE, SEA } from '../core/mapData.js'
+import { WET } from '../wet.js'
 
 export const CAPTURE_LAYER = 7 // Objects on this layer appear in the captured surroundings.
 
@@ -113,13 +114,13 @@ vec3 groundColour(vec3 p, inout vec3 n, float forest, float edge, float dist) {
 export function createShared(textures) {
   const uniforms = {
     uEye: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color() }, uHazeSun: { value: new THREE.Color() },
-    uTime: { value: 0 }, uHazeDensity: { value: 1.36e-4 }, uNight: { value: 0 }, uSunLow: { value: 0 }, uWet: { value: 0 },
+    uTime: { value: 0 }, uHazeDensity: { value: 1.36e-4 }, uNight: { value: 0 }, uSunLow: { value: 0 }, ...WET,
     // For the lake: the captured surroundings, sun or moon colour x strength, and the light of the sky.
     uAround: { value: null }, uLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() },
     uNoise: { value: textures.noise }, uDetail: { value: textures.detail }, uRelief: { value: textures.relief }, uGround: { value: textures.ground },
   }
   /** Adds world position, haze and custom stages to a built-in material. Every stage is optional GLSL. */
-  function patch(material, key, { uniforms: own = {}, vertexPars = '', normal, position, pars = '', colour, surface, light = '', roughness, metalness } = {}) {
+  function patch(material, key, { uniforms: own = {}, vertexPars = '', normal, position, pars = '', colour, surface, light = '', roughness, metalness, last = '' } = {}) {
     material.fog = false // Replaced by the haze above.
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms, own)
@@ -128,7 +129,7 @@ export function createShared(textures) {
         .replace('#include <beginnormal_vertex>', normal || '#include <beginnormal_vertex>')
         .replace('#include <begin_vertex>', `${position || '#include <begin_vertex>'}\nvAt = (modelMatrix * vec4(transformed, 1.)).xyz;`)
       let f = shader.fragmentShader.replace('#include <common>', `#include <common>\n${HAZE}\n${NOISE}\nvarying vec3 vAt;\n${pars}`)
-        .replace('#include <opaque_fragment>', 'outgoingLight = applyHaze(outgoingLight, vAt - cameraPosition);\n#include <opaque_fragment>')
+        .replace('#include <opaque_fragment>', 'outgoingLight = applyHaze(outgoingLight, vAt - cameraPosition);\n#include <opaque_fragment>\n' + last)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${light}`)
       if (colour) f = f.replace('#include <color_fragment>', colour)
       if (surface) f = f.replace('#include <normal_fragment_maps>', surface)

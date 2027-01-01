@@ -1,6 +1,7 @@
 // Red and blue light that the sirens throw on the road, plus glare around the light bar. One instanced mesh and one point
 // cloud for all units: two draw calls, no real lights.
 import * as THREE from 'three'
+import { WET } from '../wet.js'
 
 function radial(size = 64) {
   const data = new Uint8Array(size * size * 4)
@@ -49,7 +50,7 @@ export function createGlow(scene, most) {
       if (night > .15 && !u.wrecked) {
         // Headlights on the road ahead.
         item.position.set(u.x + s * 11, u.y + .12 + Math.sin(u.pitch) * 11, u.z - c * 11); item.rotation.set(u.pitch, -u.heading, -u.roll); item.scale.set(8, 1, 19); item.updateMatrix()
-        pools.setMatrixAt(n, item.matrix); pools.setColorAt(n++, color.setRGB(.5, .46, .36).multiplyScalar(night))
+        pools.setMatrixAt(n, item.matrix); pools.setColorAt(n++, color.setRGB(.5, .46, .36).multiplyScalar(night * (1 - .6 * WET.uWet.value))) // A wet road throws most of the light on, away from the car.
       }
     }
     pools.count = n; cloud.setDrawRange(0, p)

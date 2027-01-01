@@ -101,7 +101,7 @@ export function engineLoop(type, layer, seed = 5) {
   // Diesel fuel lights all at once: a short, hard ring in the block with every stroke.
   function knock(at, level) {
     const from = Math.round(at * cycle), hz = 1150 + random() * 850, amp = level * (.5 + random() * .7)
-    for (let i = 0; i < 380; i++) { const j = (from + i) % length, t = i / RATE; out[j] += amp * Math.sin(TAU * hz * t) * Math.exp(-t / .0016) * Math.min(1, i / 12) }
+    for (let i = 0; i < 380; i++) { const j = ((from + i) % length + length) % length, t = i / RATE; out[j] += amp * Math.sin(TAU * hz * t) * Math.exp(-t / .0016) * Math.min(1, i / 12) }
   }
   if (spec.tail) { const turns = Math.round(spec.tail * length / RATE); for (let i = 0; i < length; i++) { const a = TAU * turns * i / length; out[i] += .05 * Math.sin(a) + .035 * Math.sin(a * 2) + .02 * Math.sin(a * 4) } }
   return toRms(out, .2)
@@ -270,6 +270,23 @@ function boom(random) {
   ring(out, 0, [[31, 1.6, .5], [47, 1.1, .35], [68, .7, .2]], .004); puff(out, 0, 1.6, .06, random, 'low', 900, .7, .002)
   return finish(out, 1, .003, 1)
 }
+/** A big gun close by: a crack that hurts, the blow in the chest, then the echo running round the valley. */
+function cannon(random) {
+  const seconds = 3.4, out = make(seconds), low = filter(white(out.length, random), 'low', 190, .8), mid = filter(white(out.length, random), 'band', 900, .6)
+  for (let i = 0; i < out.length; i++) { const t = i / RATE; out[i] = low[i] * 3.6 * (Math.exp(-t * 4.2) + .3 * Math.exp(-(((t - .62) / .2) ** 2)) + .16 * Math.exp(-(((t - 1.5) / .4) ** 2))) + mid[i] * 1.5 * Math.exp(-t * 17) }
+  ring(out, 0, [[38, 1.9, .28], [57, 1.3, .2], [91, .8, .09]], .001); puff(out, 0, 2, .012, random, 'high', 1500, .7, .0006); puff(out, .24, .35, .03, random, 'band', 2300, 1.4, .004) // The breech opens.
+  return finish(out, 1, .0008, .6)
+}
+/** Something solid comes apart: one blow, then the pieces landing. low and high: how heavy and how bright it sounds. */
+function breaking(random, { seconds, low, hz, q = .9, kind = 'band', bits, spread, grain, blow = 1, bright = null }) {
+  const out = make(seconds)
+  ring(out, 0, [[low, blow, .07], [low * 1.7, blow * .5, .045]], .002); puff(out, 0, 1.1, .03, random, kind, hz, q, .001)
+  for (let k = 0; k < bits; k++) {
+    const u = random() ** 1.7, at = .012 + u * spread, loud = (1 - u * .75) * (.18 + random() * .5), tone = hz * (.55 + random() * 1.1); puff(out, at, loud, grain * (.6 + random()), random, 'band', tone, q * 1.6, .0008)
+    if (bright && random() < bright.share) ring(out, at, [[bright.hz * (.7 + random() * .9), loud * .5, bright.decay * (.5 + random())], [bright.hz * (1.6 + random()), loud * .22, bright.decay * .5]], .0006)
+  }
+  return finish(out, 1, .0008, .15)
+}
 function beep() { const out = make(.16); ring(out, 0, [[1240, .6, .06], [2480, .16, .03]], .002); return finish(out, 1, .002, .04) }
 /** The lift: doors, a motor humming down, a stop and a soft bell. */
 function lift(random) {
@@ -361,6 +378,12 @@ function bird(kind, random) {
 const SHOTS = {
   crash0: r => crash(r, 0), crash1: r => crash(r, .45), crash2: r => crash(r, .5), crash3: r => crash(r, .85), crash4: r => crash(r, 1),
   horn, door, engineStart, turbineStart, splash, cash, click, busted, escaped, whoosh, alarm, rocket, boom, beep, lift,
+  cannon,
+  'break-concrete': r => breaking(r, { seconds: 1.7, low: 62, hz: 700, bits: 60, spread: 1.3, grain: .014, blow: 1.3 }),
+  'break-brick': r => breaking(r, { seconds: 1.6, low: 88, hz: 1250, bits: 90, spread: 1.25, grain: .008, blow: 1, bright: { share: .3, hz: 1500, decay: .012 } }),
+  'break-wood': r => breaking(r, { seconds: 1.1, low: 130, hz: 950, q: 1.6, bits: 34, spread: .7, grain: .011, blow: .8, bright: { share: .6, hz: 620, decay: .03 } }),
+  'break-glass': r => breaking(r, { seconds: 1.5, low: 420, hz: 5200, bits: 120, spread: 1.15, grain: .0025, blow: .18, bright: { share: .8, hz: 4200, decay: .05 } }),
+  'break-metal': r => breaking(r, { seconds: 1.5, low: 105, hz: 1700, bits: 30, spread: 1, grain: .008, blow: .9, bright: { share: 1, hz: 880, decay: .16 } }),
   firework, sparkle, thump, flyby, applause: r => applause(r), cheer, airraid,
 }
 for (const kind of ['hard', 'gravel', 'grass', 'snow', 'water']) for (let i = 0; i < 3; i++) SHOTS[`step-${kind}${i}`] = r => step(kind, r)

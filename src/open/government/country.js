@@ -61,7 +61,7 @@ export function createCountry(saved = {}, random = Math.random) {
     treasury: number(saved.treasury, 900, -500, 1e6), mood: number(saved.mood, 64, 0, 100), tension: number(saved.tension, 35, 0, 100),
     taxes: Object.fromEntries(taxes.map(([id, tax]) => [id, Math.round(number(saved.taxes?.[id], tax.start, 0, tax.max))])),
     budgets: Object.fromEntries(budgets.map(([id, item]) => [id, Math.round(number(saved.budgets?.[id], item.start, 0, STEPS))])),
-    alert: Math.round(number(saved.alert, 0, 0, 2)), launched: Math.round(number(saved.launched, 0, 0, 1e6)), decision: null, news: [],
+    alert: Math.round(number(saved.alert, 0, 0, 2)), launched: Math.round(number(saved.launched, 0, 0, 1e6)), decision: null, news: [], rent: 0, // rent: what the president's own towers bring in, set by works.js.
   }
   let next = 60 + random() * 60, protest = state.mood < 35
   let deck = []
@@ -70,7 +70,7 @@ export function createCountry(saved = {}, random = Math.random) {
   const income = () => taxes.reduce((sum, [id, tax]) => {
     // Very high rates bring in less than they promise: people work, buy and drive less.
     const rate = state.taxes[id]; return sum + rate * tax.yield * (1 - .55 * (rate / tax.max) ** 2)
-  }, 0)
+  }, 0) + state.rent
   const spending = () => budgets.reduce((sum, [id, item]) => sum + state.budgets[id] * item.cost, 0)
   /** Where the mood is heading with these taxes and this spending. */
   const moodGoal = () => {

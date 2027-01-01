@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { FILLET, buildRoads } from './roadGeometry.js'
 import { GRASS } from './shared.js'
+import { WET_ALPHA, WET_GLSL } from '../wet.js'
 
 export function createRoads({ map, rules, shared, asphalt }) {
   const material = shared.patch(new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'road', {
@@ -9,7 +10,7 @@ export function createRoads({ map, rules, shared, asphalt }) {
     vertexPars: 'attribute vec4 aRoad, aPaint, aKind; varying vec4 vRoad; flat varying vec4 vPaint, vKind;',
     normal: '#include <beginnormal_vertex>\nvRoad = aRoad; vPaint = aPaint; vKind = aKind;',
     pars: /* glsl */`
-      varying vec4 vRoad; flat varying vec4 vPaint, vKind; uniform sampler2D uAsphalt; ${GRASS}
+      varying vec4 vRoad; flat varying vec4 vPaint, vKind; uniform sampler2D uAsphalt; ${GRASS} ${WET_GLSL}
       /** Share of a pixel w wide, centred d from the middle of a stripe, that a stripe 2h wide covers. */
       float band(float d, float h, float w) { return clamp((min(d + w * .5, h) - max(d - w * .5, -h)) / w, 0., 1.); }
       float dash(float s, float on, float period, float w) { return band(mod(s, period) - period * .5, on * .5, min(w, period * .9)); }`,
@@ -79,10 +80,13 @@ export function createRoads({ map, rules, shared, asphalt }) {
       float cold = smoothstep(181., 200., snowLine(vAt, macro, mid));
       float drift = cold * max(smoothstep(-.75, .35, off + (mid.b - .5) * 1.3), .5 * smoothstep(.58, .80, mid.g + speck.a * .16 - tracks * .28));
       road = mix(road, vec3(.78, .82, .88), drift); roadGlow *= 1. - drift;
-      diffuseColor.rgb = road;`,
-    roughness: 'float roughnessFactor = mix(clamp(roadRough - drift * .2, .3, 1.), .2, uWet * .8); diffuseColor.rgb *= 1. - uWet * .45;',
-    surface: 'normal = toView(tilt(toWorld(normal), slopesAt(vAt.xz / 2.9).ba * mix(.45, .10, paved) * (1. - drift * .8)));',
+      // Rain stands in the wheel tracks and along the gutters, and is thrown off the crown of the road.
+      float pool = puddleAt(vAt.xz, tracks * .035 + .09 * smoothstep(-1.6, -.1, off) - .03 * smoothstep(1.2, .2, side), dist) * paved * (1. - drift) * smoothstep(420., 160., dist);
+      diffuseColor.rgb = road * (1. - .4 * pool);`,
+    roughness: 'float roughnessFactor = mix(mix(clamp(roadRough - drift * .2, .3, 1.), .24, uWet * .8), .04, pool); diffuseColor.rgb *= 1. - uWet * .45;',
+    surface: 'normal = toView(tilt(toWorld(normal), slopesAt(vAt.xz / 2.9).ba * mix(.45, .10, paved) * (1. - drift * .8) * (1. - pool) + (pool > .01 ? dropRings(vAt.xz, dist) * pool : vec2(0.))));',
     light: 'reflectedLight.directDiffuse += diffuseColor.rgb * roadGlow * uNight * .16 * exp(-dist / 70.);', // Glass beads in the paint catch a little headlight.
+    last: WET_ALPHA('mix(max(pool, .32 * uWet * paved * (1. - drift)), .42 * uWet * paved * (1. - drift), smoothstep(35., 130., dist))'), // Far off, single puddles would flicker.
   })
   const group = new THREE.Group(); group.name = 'roads'
   for (const chunk of buildRoads(map, rules)) {

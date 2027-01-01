@@ -7,13 +7,18 @@ const WALK = 1.7, RUN = 5.6, GRAVITY = 18, STEP_UP = .55
 /** Moves a person: camera-relative walking, running, jumping, slopes, walls, roofs and parked vehicles. */
 export function createWalker({ map, colliders }) {
   const me = { x: 0, y: 0, z: 0, heading: 0, vx: 0, vy: 0, vz: 0, speed: 0, turning: 0, grounded: true, surface: 'paving', inside: null }
-  const ground = {}, contact = { nx: 0, nz: 0, depth: 0 }, box = { kind: 'box', x: 0, z: 0, hx: 0, hz: 0, cos: 1, sin: 0 }
+  const ground = {}, under = {}, contact = { nx: 0, nz: 0, depth: 0 }, box = { kind: 'box', x: 0, z: 0, hx: 0, hz: 0, cos: 1, sin: 0 }
   function floorAt(x, z) {
     // In a room below ground the landscape above does not count.
     if (me.inside) { ground.y = me.inside.y; ground.surface = me.inside.surface } else map.groundAt(x, z, ground)
     const roof = colliders.roofAt(x, z, me.y)
     if (roof !== null && roof > ground.y) { ground.y = roof; ground.surface = 'concrete' }
     return ground
+  }
+  /** The height of what a foot at this point stands on, for somebody at height y. */
+  function footing(x, z, y) {
+    const floor = me.inside ? me.inside.y : map.groundAt(x, z, under).y, roof = colliders.roofAt(x, z, y - .4, .05)
+    return roof !== null && roof > floor ? roof : floor
   }
   function avoid(body) {
     if (me.y > body.y + (body.height || 1.4) || me.y + 1.8 < body.y) return
@@ -52,5 +57,5 @@ export function createWalker({ map, colliders }) {
     me.surface = floor.surface
     me.speed = Math.hypot(me.x - fromX, me.z - fromZ) / Math.max(dt, 1e-4)
   }
-  return Object.assign(me, { place, update })
+  return Object.assign(me, { place, update, footing })
 }

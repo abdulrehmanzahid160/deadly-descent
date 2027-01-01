@@ -119,14 +119,18 @@ export function createSparks({ scene, sound = () => {} }) {
   /** An explosion in the sky or on the ground, orange and grey. */
   function blast(x, y, z, size, ground = false) {
     for (let i = 0; i < 90; i++) { const a = random() * 6.283, up = ground ? random() : random() * 2 - 1, s = Math.sqrt(1 - up * up), v = size * (1 + random() * 2.2); const stay = 1.1 + random() * .9; streak(x, y, z, Math.cos(a) * s * v, up * v, Math.sin(a) * s * v, { life: stay, drag: 1.6, fall: 9, color: bright([1, .5, .16], 4.5), length: .14 }); if (i % 2) glow.add(x, y, z, Math.cos(a) * s * v, up * v, Math.sin(a) * s * v, { life: stay, size: size * .03, drag: 1.6, fall: 9, color: bright([1, .5, .16], 3.4) }) }
-    glow.add(x, y, z, 0, 0, 0, { life: .3, size: size * 1.6, color: [5, 4, 2.6] }); glow.add(x, y, z, 0, 0, 0, { life: 1.1, size: size * .9, color: [2.4, 1, .25] })
-    for (let i = 0; i < 26; i++) { const a = random() * 6.283, v = size * .35 * random(), tone = .16 + random() * .2; smoke.add(x + Math.cos(a) * size * .2, y + (random() - .3) * size * .3, z + Math.sin(a) * size * .2, Math.cos(a) * v, ground ? size * (.15 + random() * .5) : (random() - .5) * v, Math.sin(a) * v, { life: (ground ? 22 : 9) * (.6 + random() * .5), size: size * .16, grow: size * (ground ? .75 : .45), drag: .35, color: [tone, tone, tone * 1.04] }) }
+    // With real fire in the middle, only a short flash and less smoke are left for the flat sprites.
+    if (layers.fire) { layers.fire(x, y, z, size, ground); glow.add(x, y, z, 0, 0, 0, { life: .16, size: size * 1.3, color: [4, 3.2, 2] }) }
+    else { glow.add(x, y, z, 0, 0, 0, { life: .3, size: size * 1.6, color: [5, 4, 2.6] }); glow.add(x, y, z, 0, 0, 0, { life: 1.1, size: size * .9, color: [2.4, 1, .25] }) }
+    for (let i = layers.fire ? 14 : 0; i < 26; i++) { const a = random() * 6.283, v = size * .35 * random(), tone = .16 + random() * .2; smoke.add(x + Math.cos(a) * size * .2, y + (random() - .3) * size * .3, z + Math.sin(a) * size * .2, Math.cos(a) * v, ground ? size * (.15 + random() * .5) : (random() - .5) * v, Math.sin(a) * v, { life: (ground ? 22 : 9) * (.6 + random() * .5), size: size * .16, grow: size * (ground ? .75 : .45), drag: .35, color: [tone, tone, tone * 1.04] }) }
     sound('boom', { x, y, z, volume: Math.min(1, size / 90) })
   }
-  return {
+  const layers = {
+    fire: null, // fire(x, y, z, size, ground): set by the game, draws the burning middle of a blast.
     glow, smoke, burst, shell, blast, later,
     update(dt, scale, day) { time += dt; for (let i = 0; i < waiting.length; i++) if (waiting[i].at <= time) { const [{ fn }] = waiting.splice(i--, 1); fn() } glow.update(dt, scale, day); trails.update(dt, scale, day); smoke.update(dt, scale, day) },
     clear() { waiting.length = 0; glow.clear(); trails.clear(); smoke.clear() },
     destroy() { scene.remove(glow.object, trails.object, smoke.object); glow.dispose(); trails.dispose(); smoke.dispose() },
   }
+  return layers
 }

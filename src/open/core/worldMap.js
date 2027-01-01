@@ -283,6 +283,7 @@ export function createWorldMap() {
   const speedLimitAt = (x, z) => { const r = quickRoad(x, z); return r && r.dist < r.road.halfWidth + 1 ? r.road.limit : null }
   function placeName(x, z) {
     if (padDistance(pads.house, x, z) < 30) return 'Home'
+    if (x > -552 && x < -358 && z > 744 && z < 846) return 'Proving Ground'
     if (padDistance(pads.strip, x, z) < 30) return 'Home Airfield'
     if (padDistance(pads.town, x, z) < 40) return 'Marlow Town'
     if (padDistance(pads.airport, x, z) < 30) return 'Valley International'

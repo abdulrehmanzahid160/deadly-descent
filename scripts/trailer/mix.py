@@ -1,9 +1,10 @@
-# Puts a voice-over onto the trailer's music: python mix.py voice.wav track.wav out.wav. Each line of the voice is moved to its picture; the music goes down while somebody speaks.
+# Puts a voice-over onto the trailer's music: python mix.py voice.wav track.wav out.wav [second]. Each line of the voice is moved to its picture; the music goes down while somebody speaks.
 import sys, subprocess, wave, numpy as np, imageio_ffmpeg
 from scipy.signal import butter, sosfilt
 SR=48000; FF=imageio_ffmpeg.get_ffmpeg_exe(); voice,track,out=sys.argv[1:4]; TEMPO=1.06
 # start and end of each line in the voice file, where it starts in the video
 LINES=[(0,2.50,.10),(2.90,5.80,2.50),(5.98,8.50,5.35),(8.58,12.18,8.00),(12.33,14.55,11.50),(14.70,16.58,14.50),(16.68,18.85,16.15),(19.10,21.58,18.10),(21.69,24.18,20.90),(24.26,29.00,24.20)]
+if sys.argv[4:5]==['second']: LINES=[(.04,2.16,.2),(2.34,3.5,2.5),(3.85,7.58,3.95),(7.87,9.08,7.7),(9.32,11.02,9.0),(11.33,14.28,11.3),(14.58,16.58,14.4),(16.96,19.4,16.65),(19.71,21.74,19.3),(21.99,23.2,21.5),(23.47,26.03,22.8),(26.3,27.42,25.5)] # The second video.
 def read(path,ch,extra=()): 
     b=subprocess.run([FF,'-loglevel','error','-i',path,*extra,'-ac',str(ch),'-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout; return np.frombuffer(b,np.float32).reshape(-1,ch).T.astype(float)
 M=read(track,2); N=M.shape[1]; V=np.zeros(N)

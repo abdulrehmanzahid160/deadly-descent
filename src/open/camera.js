@@ -44,7 +44,8 @@ export function createCameraRig(camera, { map, colliders }) {
     time += dt
     const idle = performance.now() - look.last > 1400, list = CAMERA_MODES[view.mode], name = list[rig.modes[view.mode] % list.length]
     const foot = view.mode === 'foot'
-    if (foot) { rig.yaw = wrapAngle(rig.yaw + look.x); rig.pitch = clamp(rig.pitch + look.y, -.35, 1.1) } else {
+    const gun = !foot && view.hint?.free // A tank: the camera turns on its own, and the gun follows it.
+    if (gun) { rig.yaw = wrapAngle(rig.yaw + look.x); rig.pitch = clamp(rig.pitch + look.y * .8, -.3, .6) } else if (foot) { rig.yaw = wrapAngle(rig.yaw + look.x); rig.pitch = clamp(rig.pitch + look.y, -.35, 1.1) } else {
       rig.lookYaw = clamp(rig.lookYaw + look.x, -Math.PI, Math.PI); rig.lookPitch = clamp(rig.lookPitch + look.y, -.5, .9)
       if (idle) { const back = ease(3, dt); rig.lookYaw -= rig.lookYaw * back; rig.lookPitch -= rig.lookPitch * back }
     }
@@ -54,6 +55,14 @@ export function createCameraRig(camera, { map, colliders }) {
       if (idle && view.speed > .6) rig.yaw = wrapAngle(rig.yaw + wrapAngle(view.heading - rig.yaw) * ease(view.speed > 3 ? 1.6 : .9, dt))
       orbit(dt, view.x, view.y + (view.wide ? 1.9 : 1.5), view.z, rig.yaw, rig.pitch, view.wide || (name === 'far' ? 5.4 : 3.1), view.wide ? 0 : .38)
       camera.position.copy(position); camera.lookAt(target); applyFov(view.wide ? 64 : 58, dt, .12)
+      return name
+    }
+    if (gun) {
+      const sight = name === 'hood' || name === 'cockpit', c = Math.cos(rig.pitch)
+      if (sight) { // The gunner's sight on the roof of the turret, with some magnification.
+        camera.position.set(view.x + Math.sin(rig.yaw) * 2.7, view.y + 2.75, view.z - Math.cos(rig.yaw) * 2.7); target.set(camera.position.x + Math.sin(rig.yaw) * c, camera.position.y - Math.sin(rig.pitch), camera.position.z - Math.cos(rig.yaw) * c)
+      } else { orbit(dt, view.x, view.y + 3.7, view.z, rig.yaw, rig.pitch, view.hint.distance * (name === 'far' ? 1.5 : 1)); camera.position.copy(position) }
+      camera.lookAt(target); jitter(view.speed); applyFov(sight ? 24 : 54, dt, sight ? .3 : .2)
       return name
     }
     if (name === 'cockpit' || name === 'hood' || name === 'cabin') {
@@ -91,5 +100,5 @@ export function createCameraRig(camera, { map, colliders }) {
     camera.position.y = Math.max(camera.position.y, map.heightAt(camera.position.x, camera.position.z) + 1)
     camera.lookAt(focus.x + (portrait ? 0 : 3.4), focus.y + 1.3, focus.z); applyFov(46, dt, .2)
   }
-  return Object.assign(rig, { update, title, cycle(mode) { rig.modes[mode] = (rig.modes[mode] + 1) % CAMERA_MODES[mode].length }, snap(yaw) { rig.yaw = yaw; rig.lookYaw = rig.lookPitch = 0; rig.distance = 3 } })
+  return Object.assign(rig, { update, title, cycle(mode) { rig.modes[mode] = (rig.modes[mode] + 1) % CAMERA_MODES[mode].length }, snap(yaw, pitch = rig.pitch) { rig.yaw = yaw; rig.pitch = pitch; rig.lookYaw = rig.lookPitch = 0; rig.distance = 3 } })
 }

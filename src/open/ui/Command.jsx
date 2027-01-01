@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ALERTS, BUDGETS, COUNTRY, estimate, EVENTS, SPEECHES, STEPS, SUPPLY, TARGETS, TAXES, YIELDS } from '../government/country.js'
 import { STATE_ONE } from '../core/mapData.js'
+import { STYLES } from '../towers/grammar.js'
 import { GREEN } from '../government/defence.js'
 import { useGame, useHud, useOverlayKeys } from './store.js'
 
@@ -144,7 +145,22 @@ function CabinPage({ gov }) {
   </>
 }
 
-const PAGES = { cabin: ['Flight', CabinPage], events: ['Events', EventsPage], defence: ['Defence', DefencePage], country: ['Country', CountryPage], decisions: ['Decisions', DecisionPage], simulation: ['Simulation', SimulationPage], launch: ['Launch', LaunchPage] }
+const KINDS = Object.entries(STYLES)
+function WorksPage({ gov }) {
+  const { game: { government } } = useGame(), { works } = gov, free = works.plots.find(plot => !plot.built), [id, setId] = useState(free?.id || works.plots[0].id), [style, setStyle] = useState('twist')
+  const plot = works.plots.find(item => item.id === id), plan = plot.built || government.offer(id, style), poor = gov.treasury < plan.cost
+  return <>
+    <div className="dd-meters"><Meter label="Treasury" value={money(gov.treasury)} tone={gov.treasury < 0 ? 'is-bad' : ''} /><Meter label="Rent an hour" value={signed(works.rent)} tone={works.rent ? 'is-good' : ''} /></div>
+    <h3>Where</h3>
+    <ul className="dd-options">{works.plots.map(item => <li key={item.id}><button type="button" className="dd-place" aria-pressed={item.id === id} onClick={() => setId(item.id)}><span>{item.name}</span><small>{!item.built ? 'free' : item.progress < 1 ? 'being built' : item.built.name}</small></button></li>)}</ul>
+    {!plot.built && <><h3>What</h3><div className="dd-choice is-wide" role="group" aria-label="Kind of tower">{KINDS.map(([name, text]) => <button key={name} type="button" aria-pressed={style === name} onClick={() => setStyle(name)}>{text}</button>)}</div></>}
+    <h3>{plan.name}</h3><p>{plan.floors} floors, {Math.round(plan.height)} m high. {plot.built ? `It brings in ${money(plan.cost * .06)} every hour.` : `It costs ${money(plan.cost)} and then brings in ${money(plan.cost * .06)} every hour.`}</p>
+    <div className="dd-command-row">{plot.built ? <><button type="button" className="dd-action" onClick={() => government.lookAt(id)}>Look at it</button>{plot.progress >= 1 && <button type="button" className="dd-link" onClick={() => government.tearDown(id)}>Tear it down</button>}</>
+      : <><button type="button" className="dd-action" aria-disabled={poor || works.busy} onClick={() => government.build(id, style)}>{works.busy ? 'The builders are busy' : poor ? 'Not enough money' : 'Build it and watch'}</button><button type="button" className="dd-link" onClick={() => government.redesign(id)}>Another design</button></>}</div>
+  </>
+}
+
+const PAGES = { works: ['Build', WorksPage], cabin: ['Flight', CabinPage], events: ['Events', EventsPage], defence: ['Defence', DefencePage], country: ['Country', CountryPage], decisions: ['Decisions', DecisionPage], simulation: ['Simulation', SimulationPage], launch: ['Launch', LaunchPage] }
 
 /** Over the picture while the player is outside: what is said, what is being watched, and an attack. */
 export function Occasion() {
@@ -158,12 +174,12 @@ function Overlay() {
     {attack && <div className="dd-attack" role="alert"><b>{raid.drill ? 'Exercise' : 'Korvath attacks'}</b><span>{raid.phase === 'warning' ? raid.goal ? <>Control tower, {raid.goal.name}: {raid.goal.far.toLocaleString('en-US')} m</> : 'Take the lift to the war room' : `${raid.coming} coming, ${raid.down} shot down${raid.hit ? `, ${raid.hit} got through` : ''}`}</span>{raid.phase === 'warning' && <strong className="dd-display">{clock}</strong>}</div>}
     {surprise && !attack && !watching && <div className="dd-attack is-small"><b>Missile warning: {surprise.place}</b><span>{surprise.flying ? 'It comes from the east. Look up!' : 'Sirens on, air defence ready'}</span></div>}
     {caption && <p key={caption} className="dd-caption">{caption}</p>}
-    {watching && <div className="dd-watch"><button type="button" className="dd-link" onClick={() => game.government.use()}>{watching === 'speech' ? 'End the speech' : 'Look around yourself'}{!touch && <> <kbd aria-hidden="true">F</kbd></>}</button></div>}
+    {watching && <div className="dd-watch"><button type="button" className="dd-link" onClick={() => game.government.use()}>{watching === 'speech' ? 'End the speech' : watching === 'tower' ? 'Stop watching' : 'Look around yourself'}{!touch && <> <kbd aria-hidden="true">F</kbd></>}</button></div>}
   </>
 }
 
 export default function Command({ keysRef }) {
-  const { game } = useGame(), gov = useHud(hud => hud.government), bunker = gov.panel === 'command', tower = gov.panel === 'tower', cabin = gov.panel === 'cabin', names = cabin ? ['cabin'] : tower ? ['defence'] : bunker ? ['launch', 'defence', 'simulation', 'decisions', 'country'] : ['country', 'decisions', 'events']
+  const { game } = useGame(), gov = useHud(hud => hud.government), bunker = gov.panel === 'command', tower = gov.panel === 'tower', cabin = gov.panel === 'cabin', names = cabin ? ['cabin'] : tower ? ['defence'] : bunker ? ['launch', 'defence', 'simulation', 'decisions', 'country', 'works'] : ['country', 'works', 'decisions', 'events']
   const [page, setPage] = useState(() => gov.decision && !cabin ? 'decisions' : names[0]), root = useRef(null), watching = WATCHING.has(gov.phase), locked = gov.phase === 'countdown'
   const raided = (bunker || tower) && gov.raid.phase !== 'quiet', shown = locked || watching || gov.phase === 'result' ? 'launch' : raided ? 'defence' : gov.phase === 'simulation' ? 'simulation' : names.includes(page) ? page : names[0], Page = PAGES[shown][1]
   useLayoutEffect(() => { (root.current?.querySelector('[role=tab][aria-selected=true]') || root.current)?.focus({ preventScroll: true }) }, [])

@@ -124,7 +124,7 @@ export function reliefPixels(map, size) {
 export function createRouter(map) {
   const nodes = map.junctions.map((j, i) => ({ id: i, at: [j.a, j.b] }))
   return function route(from, to) {
-    const start = map.nearestRoad(from.x, from.z, 260), end = map.nearestRoad(to.x, to.z, 260)
+    const start = map.nearestRoad(from.x, from.z, 260), end = map.nearestRoad(to.x, to.z, 260) || map.nearestRoad(to.x, to.z, 520) // A place off the road: as near as the roads go.
     if (!start || !end) return null
     const direct = Math.hypot(to.x - from.x, to.z - from.z)
     if (direct < start.dist + end.dist) return { points: [from.x, from.z, to.x, to.z], length: direct } // Closer than the road.

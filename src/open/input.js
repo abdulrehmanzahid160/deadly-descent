@@ -36,7 +36,7 @@ export function createInput(canvas, { onPress, isPlaying }) {
   function turn(dx, dy) { look.x += dx; look.y += dy; look.last = performance.now() }
   function pointerDown(event) {
     if (!isPlaying()) return
-    if (event.pointerType === 'mouse') { if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {}) }
+    if (event.pointerType === 'mouse') { if (document.pointerLockElement === canvas && !event.button) onPress('fire'); if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {}) }
     dragging = { id: event.pointerId, x: event.clientX, y: event.clientY }
   }
   function pointerMove(event) {

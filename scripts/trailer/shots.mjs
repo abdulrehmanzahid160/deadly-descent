@@ -85,4 +85,48 @@ export const SHOTS = {
       const b = d.player.body, m = f.mine && d.combat.state.missiles.includes(f.mine) ? f.mine : t < .3 ? f.mine = d.combat.state.missiles.find(k => k.own) : null
       if (m) { const e = m.target, n = Math.hypot(e.x - m.x, e.y - m.y, e.z - m.z) || 1, k = Math.min(1, t / .5), far = 5 + 6 * k; f.e.set(m.x - (e.x - m.x) / n * far + 1.2, m.y - (e.y - m.y) / n * far + 1.5, m.z - (e.z - m.z) / n * far); f.a.set(e.x, e.y, e.z); f.hit = e } else if (!f.hit) { f.by(b, 2, 3, -15, f.e); f.by(b, 0, 2, 60, f.a) }
       return { eye: f.e, aim: f.a, fov: 58 } } },
+  // ---- The second video: the motorcade at night in the rain, with the helicopter above it ----
+  arrive: { seconds: 2.6,
+    async ready() {
+      const d = window.__open.debug, f = window.__f; await f.convoy(330); f.air = [1.5, 15, 2]; for (let i = 0; i < 15; i++) { f.hover(); d.simulate(1 / 30) }
+      const b = d.player.body, lead = Math.max(b.x, ...d.escort.units.map(u => u.x)), at = d.map.nearestRoad(lead + 30, b.z, 60), p = d.map.roadPose(at.road, at.s, 0); f.spot = { x: p.x, y: p.y, z: p.z, h: p.heading }; f.info = { me: [b.x, b.z], lead, spot: [p.x, p.z], speed: b.speed, heli: d.overwatch.state.here, units: d.escort.units.map(u => [Math.round(u.x - b.x), Math.round(u.z - b.z)]) }
+    },
+    each() { window.__f.hover() },
+    view(t, d, f) { const s = f.spot; f.e.set(s.x + t * .8, s.y + .55 + t * .1, s.z - .2); f.a.set(s.x - 30, s.y + 4.6, s.z + .2); f.shine(s.x - 52 + t * 9, s.z + 3 - t * 2); return { eye: f.e, aim: f.a, fov: 60 } } },
+  follow: { seconds: 2.4,
+    async ready() { const d = window.__open.debug, f = window.__f; await f.convoy(400); f.air = [.8, 20, -17]; f.turn = .1; for (let i = 0; i < 15; i++) { f.hover(); d.simulate(1 / 30) } },
+    each() { window.__f.hover() },
+    view(t, d, f) { const b = d.player.body; return { eye: f.by(b, 4.4 - t * 1.6, 25.5 - t * .6, -35 + t * 2, f.e), aim: f.by(b, .6, 5, 18, f.a), fov: 66, roll: -.03 } } },
+  beside: { seconds: 1.8,
+    async ready() { await window.__f.convoy(440) },
+    view(t, d, f) { const b = d.player.body; return { eye: f.by(b, -2.9, .6, 8.4 - t * 2.4, f.e), aim: f.by(b, .2, 1.15, -1 - t * 1.2, f.a), fov: 62 } } },
+  // Straight down on the cars, with the blue light running over the wet road.
+  above: { seconds: 1.5,
+    async ready() { await window.__f.convoy(450) },
+    view(t, d, f) { const b = d.player.body; f.by(b, .35, 0, 1, f.u); f.u.x -= b.x; f.u.y = 0; f.u.z -= b.z; return { eye: f.by(b, 1, 27 - t * 3, 9 + t * 5, f.e), aim: f.by(b, 1, 0, 11 + t * 5, f.a), up: f.u, fov: 74 } } },
+  tankroll: { seconds: 1.6,
+    ready() { const d = window.__open.debug, t = window.__t, f = window.__f; d.state.hours = 8.3; t.sit('tank'); const b = d.player.body; b.place(-520, 786, Math.PI / 2 + .1, 6); b.aim.yaw = Math.PI / 2 + .1; b.aim.pitch = .03; t.skip(.6, () => t.keys({ forward: true })); f.info = [b.x, b.z, b.speed] },
+    each(t) { const b = window.__open.debug.player.body; window.__t.keys({ forward: true }); b.aim.yaw = b.heading - .16 - t * .22; b.aim.pitch = .05 },
+    view(t, d, f) { const b = d.player.body; return { eye: f.by(b, -2.9 - t * .5, .75, 9.6 - t * .7, f.e), aim: f.by(b, .2, 1.95, 0, f.a), fov: 52, roll: .03 } } },
+  // Fires at the brick wall. Time slows down when the shell is there.
+  tankfire: { seconds: 1,
+    ready() { const d = window.__open.debug, t = window.__t, f = window.__f; d.state.hours = 8.3; t.sit('tank'); const b = d.player.body; b.place(-506, 782, Math.PI / 2); t.skip(1.2, () => { b.aim.yaw = Math.PI / 2; b.aim.pitch = .035; return true }); f.shot = false },
+    each(t) { const f = window.__f; if (t > .22 && !f.shot) { f.shot = true; window.__open.debug.fireGun() } }, slow(t) { return t > .2 && t < .6 ? .4 : 1 },
+    view(t, d, f) { const b = d.player.body; return { eye: f.by(b, -3.4, 1.5, 11.5, f.e), aim: f.by(b, 1, 2.3, 2.5, f.a), fov: 58 } } },
+  smash: { seconds: 1.4,
+    ready() {
+      const d = window.__open.debug, t = window.__t, f = window.__f; d.state.hours = 8.3; t.sit('tank'); const b = d.player.body, bricks = d.arms.fracture.pieces.filter(k => k.kind === 'brick'), near = [...bricks].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0], group = bricks.filter(k => Math.hypot(k.x - near.x, k.z - near.z) < 7)
+      const w = f.wall = { x: group.reduce((s, k) => s + k.x, 0) / group.length, z: group.reduce((s, k) => s + k.z, 0) / group.length, y: d.map.heightAt(near.x, near.z) }; b.place(w.x - 9, w.z, Math.PI / 2, 15); b.aim.yaw = Math.PI / 2; b.aim.pitch = .12
+    },
+    each() { window.__t.keys({ forward: true }) }, slow(t) { return t > .15 && t < .95 ? .42 : 1 },
+    view(t, d, f) { const w = f.wall; f.e.set(w.x + 9.4, w.y + .9, w.z + 3.6); f.a.set(w.x - 1, w.y + 1.8, w.z); return { eye: f.e, aim: f.a, fov: 64 } } },
+  // Forty seconds of building and a whole evening in less than three.
+  tower: { seconds: 2.8,
+    ready() { const d = window.__open.debug, f = window.__f; d.standAt(470, 60, 0); window.__t.skip(3); d.state.hours = 18.2; if (d.towers.plots[0].built) d.towers.tearDown('north-gate'); d.towers.order('north-gate', { seed: 77, style: 'needle' }); f.info = d.towers.preview('north-gate', 77, 'needle') },
+    each(t, dt) { const d = window.__open.debug; d.state.hours = 18.2 + Math.min(1, t / 2.5) * 1.95; d.towers.update(dt * 16.2, d.player, d.camera) },
+    view(t, d, f) { const p = d.towers.plots[0], a = 2.55 + t * .16, k = Math.min(1, t / 2.5), r = 92 + k * 62; f.e.set(p.x + Math.sin(a) * r, p.y + 13 + k * 26, p.z - Math.cos(a) * r); f.a.set(p.x, p.y + 22 + k * 74, p.z); return { eye: f.e, aim: f.a, fov: 66 } } },
+  race: { seconds: 1.3,
+    ready() { const d = window.__open.debug, t = window.__t; window.__f.rain(20.1, 'rain'); t.sit('ferrari'); t.onRoad('ferrari', 'highway', 5200, 1, 230); t.skip(3, () => t.steer(240)) },
+    each() { window.__t.steer(260) },
+    view(t, d, f) { const b = d.player.body; return { eye: f.by(b, -2.5 + t * .5, .5, 6.2 - t * 1.4, f.e), aim: f.by(b, .2, .85, -2, f.a), fov: 64, roll: .08 } } },
 }

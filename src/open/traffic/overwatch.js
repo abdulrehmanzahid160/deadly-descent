@@ -18,7 +18,7 @@ export function createOverwatch({ scene, map, colliders = null, makeHeli }) {
   /** The height of the roofs here and where it will be in a moment. */
   function roofs() {
     let top = -Infinity
-    for (const t of [0, 1.2, 2.4]) colliders?.query(body.x + body.vx * t, body.z + body.vz * t, 15, shape => { if (shape.tag === 'building' && shape.maxY < 900) top = Math.max(top, shape.maxY) })
+    for (const t of [0, 1.2, 2.4]) colliders?.query(body.x + body.vx * t, body.z + body.vz * t, 15, shape => { if ((shape.tag === 'building' || shape.tag === 'tower') && shape.maxY < 900) top = Math.max(top, shape.maxY) })
     return top
   }
   function hide() { state.here = false; light.aim(0, 0, 0, 0, 0, 0, 0); if (body) body.model.visible = false }

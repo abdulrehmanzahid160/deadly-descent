@@ -249,6 +249,7 @@ export const BATTERIES = [
 export const PLACES = [
   { id: 'home', name: 'Home', x: -784, z: 690, icon: 'home' },
   { id: 'home-airfield', name: 'Home Airfield', x: -730, z: 850, icon: 'airport' },
+  { id: 'range', name: 'Proving Ground', x: -455, z: 794, icon: 'tank' },
   { id: 'town', name: 'Marlow Town', x: 500, z: 250, icon: 'town' },
   { id: 'airport', name: 'Valley International', x: 540, z: 1370, icon: 'airport' },
   { id: 'summit', name: 'Col de la Mort', x: -180, z: -1520, icon: 'summit' },

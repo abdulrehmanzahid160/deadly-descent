@@ -3,11 +3,12 @@
 import * as THREE from 'three'
 import { makeSurfaces, L } from './textures.js'
 import { paintAtlas } from './atlas.js'
+import { WET, WET_ALPHA, WET_GLSL } from '../wet.js'
 
 const HEAD_VERTEX = `
 attribute vec4 tint; attribute vec4 aux; attribute vec2 tuv;
 uniform float uNight, uTime;
-varying vec2 vTuv; varying vec3 vTint; flat varying vec3 vAux; varying float vSnow;
+varying vec2 vTuv; varying vec3 vTint; flat varying vec3 vAux; varying float vSnow; varying vec4 vGround;
 float glowOf() {
   float g = aux.y / 255.; g = g * g * 8.; int m = int(aux.z + .5);
   if (m == 0) return g * uNight;
@@ -19,10 +20,11 @@ float glowOf() {
 }`
 // Above SNOW_LINE everything that faces up carries snow: roofs, ledges and trees of the capital, not its cleared streets.
 const SNOW_LINE = '238.4'
-const BODY_VERTEX = `vSnow = step(${SNOW_LINE}, (modelMatrix * vec4(position, 1.)).y) * smoothstep(.28, .62, normal.y); vTuv = tuv + (int(aux.x + .5) == ${L.water} ? vec2(uTime * .021, sin(uTime * .4) * .03) : vec2(0.)); vTint = pow(tint.rgb, vec3(2.2)); vAux = vec3(aux.x, glowOf(), aux.w);`
+const BODY_VERTEX = `vSnow = step(${SNOW_LINE}, (modelMatrix * vec4(position, 1.)).y) * smoothstep(.28, .62, normal.y); vTuv = tuv + (int(aux.x + .5) == ${L.water} ? vec2(uTime * .021, sin(uTime * .4) * .03) : vec2(0.)); vTint = pow(tint.rgb, vec3(2.2)); vAux = vec3(aux.x, glowOf(), aux.w); vGround = vec4((modelMatrix * vec4(position, 1.)).xyz, normal.y);`
 const HEAD_FRAGMENT = `
-uniform sampler2DArray uColour, uSurface; uniform float uNight;
-varying vec2 vTuv; varying vec3 vTint; flat varying vec3 vAux; varying float vSnow;
+uniform sampler2DArray uColour, uSurface; uniform float uNight, uWet;
+varying vec2 vTuv; varying vec3 vTint; flat varying vec3 vAux; varying float vSnow; varying vec4 vGround;
+${WET_GLSL}
 vec4 surfaceTexel; float snowCover;
 vec3 roomLight(vec3 c) { return vAux.y < 0. ? c * -vAux.y * vec3(1.12, .9, .66) : c * vAux.y; }
 vec3 bumped(vec3 eye, vec3 N, vec2 uv, vec2 m) {
@@ -31,6 +33,12 @@ vec3 bumped(vec3 eye, vec3 N, vec2 uv, vec2 m) {
   float d = max(dot(T, T), dot(B, B)), k = d == 0. ? 0. : inversesqrt(d);
   return normalize(T * k * m.x + B * k * m.y + N * sqrt(max(.05, 1. - dot(m, m))));
 }`
+
+const STONY = `(${['concrete', 'paving', 'asphalt', 'setts', 'deck'].map(name => `abs(vAux.x - ${L[name]}.) < .5`).join(' || ')})`
+// Ground that faces the sky, in the open (floors under a roof glow a little) and free of snow.
+const RAINED = `
+          float open = vAux.y == 0. && ${STONY} ? smoothstep(.96, .995, vGround.w) * (1. - snowCover) : 0., soaked = uWet * open, pool = open > 0. ? puddleAt(vGround.xz, .02, length(vViewPosition)) * open : 0.;
+          diffuseColor.rgb *= (1. - .42 * soaked) * (1. - .35 * pool);`
 
 function patch(material, uniforms, kind) {
   material.onBeforeCompile = shader => {
@@ -50,16 +58,18 @@ function patch(material, uniforms, kind) {
           vec4 texel = texture(uColour, vec3(vTuv, vAux.x));
           surfaceTexel = texture(uSurface, vec3(vTuv, vAux.x));
           ${kind === 'atlas' ? 'diffuseColor.rgb = texel.rgb * vTint;' : 'diffuseColor.rgb = texel.rgb * mix(vTint, vec3(1.), surfaceTexel.b);'}
-          ${kind === 'atlas' ? '' : 'snowCover = smoothstep(.25, .6, vSnow * (.7 + .5 * texel.g)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .95) * (.92 + .1 * texel.r), snowCover);'}`)
+          ${kind === 'atlas' ? '' : 'snowCover = smoothstep(.25, .6, vSnow * (.7 + .5 * texel.g)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .95) * (.92 + .1 * texel.r), snowCover);'}
+          ${kind === 'atlas' ? '' : RAINED}`)
       if (kind === 'atlas') {
         f = f.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(.04, texel.a);')
           .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = roomLight(surfaceTexel.rgb);')
       } else {
-        f = f.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(clamp(texel.a * vAux.z / 128., .04, 1.), .82, snowCover);')
+        f = f.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(mix(clamp(texel.a * vAux.z / 128., .04, 1.), .82, snowCover), .26, soaked * .8), .04, pool);')
           .replace('#include <metalnessmap_fragment>', `
           bool distant = vAux.x > ${L.farShutter - .5} && vAux.x < ${L.farModern + .5};
           float metalnessFactor = distant ? 0. : surfaceTexel.a * (1. - snowCover);`)
-          .replace('#include <normal_fragment_maps>', 'normal = bumped(-vViewPosition, normal, vTuv, (surfaceTexel.xy * 2. - 1.) * faceDirection);')
+          .replace('#include <normal_fragment_maps>', 'normal = bumped(-vViewPosition, normal, vTuv, (surfaceTexel.xy * 2. - 1.) * faceDirection * (1. - pool)); if (pool > .01) { vec2 ring = dropRings(vGround.xz, length(vViewPosition)) * pool; normal = normalize(normal - (viewMatrix * vec4(ring.x, 0., ring.y, 0.)).xyz); }')
+          .replace('#include <opaque_fragment>', `#include <opaque_fragment>${'\n'}${WET_ALPHA('mix(max(pool, .3 * soaked), .4 * soaked, smoothstep(35., 130., length(vViewPosition)))')}`)
           .replace('#include <emissivemap_fragment>', `
           totalEmissiveRadiance = roomLight(diffuseColor.rgb);
           if (distant) {
@@ -101,7 +111,7 @@ export function createMaterials(quality) {
   const wire = canvasTexture(64, 64, (g, w) => { g.clearRect(0, 0, w, w); g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(-4, -4); g.lineTo(w + 4, w + 4); g.moveTo(w + 4, -4); g.lineTo(-4, w + 4); g.stroke() })
   wire.wrapS = wire.wrapT = THREE.RepeatWrapping
   textures.push(pool, wire)
-  const uniforms = { uColour: { value: textures[0] }, uSurface: { value: textures[1] }, uNight: night, uTime: time }
+  const uniforms = { uColour: { value: textures[0] }, uSurface: { value: textures[1] }, uNight: night, uTime: time, ...WET }
   const pictures = { ...uniforms, uColour: { value: textures[2] }, uSurface: { value: textures[3] } }
   const solid = patch(new THREE.MeshStandardMaterial(), uniforms, 'solid')
   const marks = patch(new THREE.MeshStandardMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), uniforms, 'solid')

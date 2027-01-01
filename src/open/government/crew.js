@@ -1,4 +1,5 @@
 // People around the president: bodyguards in dark suits who walk along, sentries, staff in the rooms, and an angry crowd on the square.
+import { createFootIk } from '../person/ik.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CAPITAL } from '../core/mapData.js'
@@ -48,7 +49,7 @@ function glasses(avatar) {
 }
 
 const SLOTS = [[-1.75, 1.7], [1.75, 1.7], [-2.2, -1.1], [2.2, -1.1], [-1.1, 3.6], [1.1, 3.6]] // Right and forward of the player.
-export function createBodyguards({ scene, colliders, people, floorAt, max = 6 }) {
+export function createBodyguards({ scene, colliders, people, floorAt, footing = null, max = 6 }) {
   const team = [], state = { on: false, count: 0 }
   let facing = 0
   function hire() { const avatar = bodyguard(people, team.length); avatar.object.visible = false; scene.add(avatar.object); team.push({ avatar, x: 0, y: 0, z: 0, heading: 0, speed: 0, moving: false, out: false, stuck: 0, home: null }) }
@@ -94,6 +95,7 @@ export function createBodyguards({ scene, colliders, people, floorAt, max = 6 })
       const floor = floorAt(g.x, g.z, g.y + .5); g.y += clamp(floor - g.y, -6 * dt, 6 * dt)
       const { object } = g.avatar; object.visible = !eye || Math.hypot(eye.x - g.x, eye.z - g.z) > 1.8 || Math.abs(eye.y - g.y - 1) > 1.6; object.position.set(g.x, g.y, g.z); object.rotation.set(0, -g.heading, 0)
       g.avatar.setMotion(g.moving ? Math.min(went, g.speed) : 0, { turning: turn / Math.max(dt, .001) }); g.avatar.update(dt)
+      if (footing && object.visible && Math.hypot(g.x - player.x, g.z - player.z) < 18) { g.feet ??= createFootIk(g.avatar, footing); g.feet.update(dt) } // One foot per step.
     }
   }
   return { state, team, join, dismiss, update, destroy() { for (const g of team) g.avatar.dispose(); for (const m of suits.values()) m.dispose(); suits.clear(); if (shades) { shades.geometry.dispose(); shades.material.dispose(); shades = null } } }

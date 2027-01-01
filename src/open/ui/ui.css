@@ -442,6 +442,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-choice { display: flex; border: 1px solid var(--line); }
 .dd .dd-choice button { flex: 1; min-height: 2.7em; padding: .4em .3em; display: grid; place-content: center; justify-items: center; line-height: 1.2; }
 .dd .dd-choice button + button { border-left: 1px solid var(--line); }
+.dd-choice.is-wide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); } .dd .dd-choice.is-wide button { border: 0; background-color: #10191c; } .dd .dd-choice.is-wide button[aria-pressed='true'] { background: var(--acid); }
 .dd .dd-choice button[aria-pressed='true'] { background: var(--acid); color: var(--ink); } .dd-choice button[aria-pressed='true'] small { color: rgba(11, 19, 22, .75); }
 .dd-keys i { width: 1.6em; height: 1.6em; margin-bottom: .3em; border: 2px solid currentColor; border-radius: 50%; background: linear-gradient(currentColor, currentColor) center / .3em 1em no-repeat; transition: rotate .25s ease-out; }
 .dd-keys button[aria-pressed='true'] i { rotate: 90deg; } .dd .dd-keys button[aria-pressed='true'] { background: var(--red); }

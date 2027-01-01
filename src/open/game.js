@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { FilmPass } from './film.js'
+import { WET } from './wet.js'
 import { createWorldMap } from './core/worldMap.js'
 import { createColliders } from './core/colliders.js'
 import { bodyOverlap, resolveContact } from './core/dynamics.js'
@@ -13,6 +14,8 @@ import { loadPeople } from './person/index.js'
 import { createPedestrians } from './person/pedestrians.js'
 import { createScenery } from './scenery/index.js'
 import { createBuildings, extendGround } from './buildings/index.js'
+import { createTowers } from './towers/index.js'
+import { createWorks } from './government/works.js'
 import { createAirports } from './airports/index.js'
 import { createEffects } from './cars/effects.js'
 import { CAR_MODELS, STATE_CARS, loadCarModel, loadPoliceModel, loadTrafficModels, disposeCarModels } from './cars/models.js'
@@ -38,6 +41,9 @@ import { createWingmen } from './aircraft/wingmen.js'
 import { createAudio } from './audio/index.js'
 import { createInput } from './input.js'
 import { createCameraRig, CAMERA_MODES } from './camera.js'
+import { createArms, TANK } from './arms.js'
+import { createFire } from './fire.js'
+import { createFootIk, createHandIk } from './person/ik.js'
 import { createWalker } from './walker.js'
 import { createStaff } from './staff.js'
 import { createGlow } from './traffic/police-glow.js'
@@ -62,7 +68,7 @@ const DESK = { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6], bodyguar
 const HOUR = 150 // Real seconds per hour of game time.
 const STATS = {
   super: { speed: 1, acceleration: 1, grip: .95, offroad: .2 }, sedan: { speed: .8, acceleration: .72, grip: .8, offroad: .35 }, pickup: { speed: .55, acceleration: .5, grip: .55, offroad: .9 }, muscle: { speed: .82, acceleration: .8, grip: .6, offroad: .35 },
-  suv: { speed: .62, acceleration: .6, grip: .65, offroad: .95 }, classic: { speed: .6, acceleration: .55, grip: .75, offroad: .4 },
+  tank: { speed: .3, acceleration: .3, grip: .9, offroad: 1 }, suv: { speed: .62, acceleration: .6, grip: .65, offroad: .95 }, classic: { speed: .6, acceleration: .55, grip: .75, offroad: .4 },
 }
 const KMH = 3.6, COMBAT_REWARD = REWARD
 
@@ -77,10 +83,10 @@ export async function createOpenWorld(canvas, callbacks) {
   const state = {
     phase: 'loading', mode: 'foot', quality: mobile ? 'low' : 'medium', cash: saved.cash ?? 2500, paints: saved.paints || {},
     hours: 9.2, fps: 60, scale: 1, busy: false, muted: false, place: '', waypoint: null, combo: 0, comboUntil: 0, elapsed: 0, over: false,
-    threat: saved.threat in THREAT ? saved.threat : 'normal', weather: saved.weather in WEATHER ? saved.weather : 'auto', kills: Math.max(0, Math.round(saved.kills) || 0),
+    threat: saved.threat in THREAT ? saved.threat : 'normal', weather: saved.weather in WEATHER ? saved.weather : 'auto', film: 'full', tired: false, kills: Math.max(0, Math.round(saved.kills) || 0),
   }
-  let disposed = false, government = null, missions = null
-  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ cash: Math.round(state.cash), paints: state.paints, threat: state.threat, weather: state.weather, kills: state.kills, desk, missions: missions?.save() ?? saved.missions, country: government?.country.save() ?? saved.country })) } catch { /* Private browsing. */ } }
+  let disposed = false, government = null, missions = null, works = null, towers = null
+  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ cash: Math.round(state.cash), paints: state.paints, threat: state.threat, weather: state.weather, kills: state.kills, desk, missions: missions?.save() ?? saved.missions, country: government?.country.save() ?? saved.country, towers: towers?.save() ?? saved.towers })) } catch { /* Private browsing. */ } }
 
   report(.03, 'Surveying the valley'); await breathe()
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -166,6 +172,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const overwatch = createOverwatch({ scene, map, colliders, makeHeli: () => createHelicopter(quiet) })
   const crowd = createPedestrians({ scene, map, colliders, library: people, sidewalks: [...(buildings.sidewalks || []), ...(airports.sidewalks || [])], quality: state.quality })
   const avatar = people.createPlayer(); scene.add(avatar.object)
+  const hands = createHandIk(avatar)
   const staff = createStaff({ scene, people })
   const walker = createWalker({ map, colliders })
   const rig = createCameraRig(camera, { map, colliders })
@@ -177,7 +184,7 @@ export async function createOpenWorld(canvas, callbacks) {
       stateOne: boarding, stateOneAt: () => stateOneAt(), landStateOne, aboard(jet) { boarded = jet }, chased: () => police.state.status !== 'clear', pilot() { enter(boarded || statePlanes[0]) },
       threat: () => state.threat, at: () => current ? current.body : walker, guide(point) { state.waypoint = point ? { x: point.x, z: point.z } : null }, readyPlane,
       setHours(hours) { state.hours = hours }, act(name) { if (name) avatar.play(name); else avatar.stop() }, pixels: () => { renderer.getDrawingBufferSize(pixels); return pixels.y / (2 * Math.tan(camera.fov * Math.PI / 360)) },
-      avatar: avatar.object, hour: HOUR, guards: () => desk.bodyguards, night: () => scenery.night, hours: () => state.hours, toast: text => toast(text), event: data => callbacks.onEvent?.(data), save, refresh: () => sendHud(), earn,
+      avatar: avatar.object, hour: HOUR, guards: () => desk.bodyguards, night: () => scenery.night, hours: () => state.hours, toast: text => toast(text), event: data => callbacks.onEvent?.(data), save, refresh: () => sendHud(), earn, works: () => works,
       renderWorld(eye, into, focus) { showWorldTo(eye, focus); renderer.setRenderTarget(into); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(null) },
     },
   })
@@ -199,6 +206,36 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   const makeFighter = () => createJet('fighter', { map, colliders, emit: () => {} })
   // Ultra war: missiles and dogfights around the player, wherever that is, as long as it is outside.
+  // Every blast has burning gas in its middle, and what is wrecked goes on burning.
+  const fire = createFire({ scene }); fire.setQuality(state.quality)
+  government.sparks.fire = (x, y, z, size, ground) => fire.explode(x, ground ? map.heightAt(x, z) : y, z, Math.min(46, size * .42), { ground })
+  // The proving ground, the tank, and everything that breaks.
+  const arms = createArms({
+    scene, map, colliders, emit, quality: state.quality, sparks: government.sparks, fire, earn, tell: text => toast(text), play: (name, options) => audio.play(name, options), shake(amount) { rig.shake = Math.max(rig.shake, amount) },
+    bodies: () => around,
+    /** A shell hits something that moves: it is thrown aside, and that has to be paid for. */
+    struck(target, hit) {
+      target.vx += hit.dx * 11; target.vz += hit.dz * 11; target.yawRate = (target.yawRate || 0) + (Math.random() - .5) * 4
+      const own = vehicles.find(vehicle => vehicle.body === target)
+      if (own) { own.awake = 3; if (own.kind === 'car') { target.health = Math.max(0, target.health - 60); if (!target.health) target.engineOn = false } return }
+      if (traffic.cars.includes(target)) traffic.knock?.(target, 14)
+      const cost = Math.min(state.cash, 400); earn(-cost); toast(`You hit a car. Repairs cost $${cost}`); if (!escort.state.on && !current?.official) police.provoke(Math.min(5, police.state.level + 1))
+    },
+  })
+  // The skyscrapers that the president orders. They stand in the towns and pay rent.
+  towers = createTowers({ scene, map, colliders, quality: state.quality, sound: (name, options) => arms.sound(name === 'scrape' ? 'sparkle' : name, options), event: (name, at) => works?.event(name, at) }); extendGround(map, towers.surfaceAt); towers.load(saved.towers)
+  works = createWorks({ towers, country: government.country, map, sparks: government.sparks, toast: text => toast(text), save, refresh: () => sendHud() })
+  vehicles.push({ id: 'tank', name: TANK.name, kind: 'car', official: false, city: false, type: 'tank', item: TANK, body: arms.tank.body, model: arms.tank.model, slot: arms.range.spots.tank, color: state.paints.tank || TANK.finishes[0].color, door: arms.tank.door, seat: arms.tank.seat })
+  arms.tank.body.camera.free = true; if (state.paints.tank) arms.tank.model.userData.paint.color.set(state.paints.tank)
+  const inTank = () => current?.type === 'tank', blastFire = government.sparks.fire
+  government.sparks.fire = (x, y, z, size, ground) => { blastFire(x, y, z, size, ground); arms.blast(x, y, z, size) }
+  function fireGun() { if (inTank() && !action && !state.busy && state.phase === 'playing') arms.fire() }
+  const ashes = vehicle => (vehicle.kind === 'car' ? vehicle.body.health <= 0 : vehicle.kind !== 'boat' && (vehicle.wrecked || vehicle.body.crashed))
+  function burnWrecks() {
+    const alight = (key, body, along, up, size) => { if (Math.hypot(body.x - camera.position.x, body.z - camera.position.z) < 900 && map.waterAt(body.x, body.z) === null) fire.burn(key, body.x + Math.sin(body.heading) * along, body.y + up, body.z - Math.cos(body.heading) * along, size) }
+    for (const vehicle of vehicles) if (ashes(vehicle)) alight(vehicle, vehicle.body, vehicle.kind === 'car' ? vehicle.body.hl * .62 : 0, vehicle.kind === 'car' ? .55 : .3, vehicle.kind === 'car' ? .95 : 2.6)
+    for (const unit of police.units) if (unit.wrecked) alight(unit, unit, unit.hl * .6, .55, .9)
+  }
   const dogfights = createDogfights({ scene, map, sparks: government.sparks, makeJet: makeFighter, bail: jet => combat.bail(jet) })
   const ultra = createUltra({ map, sparks: government.sparks, places: BATTERIES, play: (name, options) => audio.play(name, options), onHit(target) { if (!target.other) { earn(BOUNTY); return } combat.bail(target); state.kills++; earn(COMBAT_REWARD) } })
   const focus = () => { const at = current ? current.body : walker; return { x: at.x, z: at.z, vx: at.vx || 0, vz: at.vz || 0, heading: rig.yaw } }
@@ -308,6 +345,7 @@ export async function createOpenWorld(canvas, callbacks) {
     const near = data.x === undefined ? 1 : clamp(1 - Math.hypot(data.x - player.x, data.z - player.z) / 160, 0, 1)
     if (type === 'impact') {
       if (near <= 0) return
+      if (data.speed > 8 && !data.ground && (data.body?.kind || 'car') === 'car') arms.debris(data.x, data.y + .3, data.z, { kind: 'glass', count: Math.min(16, Math.round(data.speed * .6)), speed: 2 + data.speed * .25, size: .09 })
       effects.sparks(data.x, data.y, data.z, data.nx || 0, data.nz || 0, clamp(data.speed / 22, .1, 1), data.body?.vx || 0, data.body?.vz || 0)
       audio.play(data.speed > 5 ? 'crash' : 'scrape', { volume: clamp(data.speed / 24, .12, 1) * near })
       if (current && (data.body === current.body || data.other === current.body)) { rig.shake = Math.max(rig.shake, clamp(data.speed / 16, 0, 1.4)); state.combo = 0 }
@@ -319,16 +357,19 @@ export async function createOpenWorld(canvas, callbacks) {
     else if (type === 'escaped') { earn(data.reward || 0); audio.play('escaped'); callbacks.onEvent?.({ ...data, type }) }
     else if (type === 'horn') audio.play('horn', { volume: near * .5 })
     else if (type === 'splash') { if (near > 0) audio.play('splash', { volume: near }) }
-    else if (type === 'crashed' && data.kind === 'car') { if (current?.kind === 'car' && current.body.health <= 0) { rig.shake = 1.6; toast('Your car is wrecked. Press R to recover it') } }
-    else if (type === 'crashed') { if (current && !current.wrecked) { current.wrecked = state.elapsed; rig.shake = 1.6; callbacks.onEvent?.({ ...data, type }) } }
+    else if (type === 'crashed' && data.kind === 'car') { if (current?.kind === 'car' && current.body.health <= 0) { rig.shake = 1.6; const { x, y, z, heading, hl } = current.body; government.sparks.blast(x + Math.sin(heading) * hl * .6, y + .8, z - Math.cos(heading) * hl * .6, 8, true); toast('Your car is wrecked. Press R to recover it') } }
+    else if (type === 'crashed') { if (current && !current.wrecked) { current.wrecked = state.elapsed; rig.shake = 1.6; if (current.kind !== 'boat') government.sparks.blast(current.body.x, current.body.y + 1, current.body.z, 30, true); callbacks.onEvent?.({ ...data, type }) } }
     else callbacks.onEvent?.({ ...data, type })
   }
 
   function standAt(x, z, heading, y = null) { walker.place(x, z, heading, y); avatar.object.visible = true; syncAvatar(0) }
+  const feet = createFootIk(avatar, walker.footing)
   function syncAvatar(dt) {
+    avatar.head.scale.setScalar(1)
     if (!action || dt === 0) { avatar.object.position.set(walker.x, walker.y, walker.z); avatar.object.rotation.set(0, -walker.heading, 0) }
     if (!action) avatar.setMotion(walker.speed, { grounded: walker.grounded, turning: walker.turning })
     avatar.update(action ? dt * 1.5 : dt) // Getting in and out is played a little faster than it was captured.
+    feet.update(dt, !action && walker.grounded && walker.surface !== 'water' && !avatar.current)
   }
   /** The driver stays visible at the wheel, except from inside the car. */
   // With the motorcade on there is a driver at the wheel, the secretary in front and the player in the back, or at the wheel if they
@@ -345,10 +386,13 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   function seatDriver(dt) {
     const list = CAMERA_MODES[current.kind], camera_ = list[rig.modes[current.kind] % list.length]
-    avatar.object.visible = !aloft(current) && camera_ !== 'cockpit' && camera_ !== 'hood'
+    // From the driver's eyes the player sees their own arms and legs; the head would be in the way.
+    const own = camera_ === 'cockpit' && current.kind === 'car' && !inBack()
+    avatar.object.visible = !aloft(current) && !inTank() && (own || camera_ !== 'cockpit' && camera_ !== 'hood'); avatar.head.scale.setScalar(own ? .001 : 1)
     if (!avatar.object.visible) return
     avatar.passenger = inBack()
     avatar.placeAtCar(current.model, 'drive', avatar.passenger ? staff.seat(current) : chair(current)); avatar.setMotion(0, { turning: avatar.passenger ? 0 : (current.body.steerAngle ?? (current.kind === 'boat' ? current.body.steer * .4 : 0)) * 2 }); avatar.update(dt)
+    if (!avatar.passenger && !action) hands.update(current.model)
   }
   /** The escort's SUVs near the player: the bodyguards ride in them. */
   const suvs = () => escort.state.on ? escort.units.filter(unit => !unit.police && Math.hypot(unit.x - player.x, unit.z - player.z) < 60).sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z)).slice(0, 4) : []
@@ -374,11 +418,11 @@ export async function createOpenWorld(canvas, callbacks) {
     const finish = once(() => {
       action = null; current = vehicle; state.mode = vehicle.kind; vehicle.awake = 2
       if (!aloft(vehicle)) { vehicle.body.engineOn = true; avatar.placeAtCar(vehicle.model, 'drive', chair(vehicle)); avatar.play('drive') } else avatar.stop()
-      fitCamera(); rig.snap(vehicle.body.heading); input.clear(); audio.play('engineStart')
+      fitCamera(); rig.snap(vehicle.body.heading, .06); input.clear(); audio.play('engineStart')
     })
     // The timer is a safety net: a clip that never finishes must not trap the player.
     action = { name: 'enter', left: 2.6, finish }
-    if (vehicle.kind !== 'car' || escort.state.on) { action.left = .45; syncAvatar(0); return }
+    if (vehicle.kind !== 'car' || vehicle.type === 'tank' || escort.state.on) { action.left = .45; syncAvatar(0); return }
     pose(vehicle); avatar.placeAtCar(vehicle.model, 'enterCar', chair(vehicle)); avatar.play('enterCar', { onDone: finish })
   }
   /** Somewhere to step to from a boat: a jetty, the sand, or water one can stand in. */
@@ -418,7 +462,7 @@ export async function createOpenWorld(canvas, callbacks) {
     current = null; state.mode = 'foot'; input.clear()
     const rides = suvs(); government.guards.join(desk.bodyguards, walker, rides.length || vehicle.kind !== 'car' ? rides : [body])
     avatar.passenger = false
-    if (vehicle.kind !== 'car' || rear || free !== spots[0]) { avatar.stop(); return }
+    if (vehicle.kind !== 'car' || vehicle.type === 'tank' || rear || free !== spots[0]) { avatar.stop(); return }
     const finish = once(() => { action = null; walker.place(avatar.object.position.x, avatar.object.position.z, body.heading - Math.PI / 2, body.y + .3) })
     action = { name: 'leave', left: 2.4, finish }
     pose(vehicle); avatar.placeAtCar(vehicle.model, 'exitCar', chair(vehicle)); avatar.play('exitCar', { onDone: finish })
@@ -516,7 +560,7 @@ export async function createOpenWorld(canvas, callbacks) {
   function toHome() {
     for (const vehicle of vehicles) vehicle.away = 0
     shuttle.clear(); pickup.clear(); clearway.reset(); overwatch.reset()
-    chute.reset(); combat.end(); ultra.clear(); dogfights.clear(); government.reset(); reception.reset(); backing = null; stopping = false; escort.reset(); wingmen.reset(); autopilot.stop('home'); autoland.stop(); escort.setRoute(null)
+    arms.reset(); chute.reset(); combat.end(); ultra.clear(); dogfights.clear(); government.reset(); reception.reset(); backing = null; stopping = false; escort.reset(); wingmen.reset(); autopilot.stop('home'); autoland.stop(); escort.setRoute(null)
     current = null; action = null; state.mode = 'foot'; state.combo = 0; avatar.stop()
     police.reset(); crowd.reset(); vehicles.forEach(park)
     standAt(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.heading); rig.snap(HOUSE.spawn.heading); input.clear(); refreshPlayer()
@@ -555,6 +599,7 @@ export async function createOpenWorld(canvas, callbacks) {
       else if (name === 'plane') callPlane()
       else if (name === 'ride') callRide()
       else if (name === 'salvo') salvo()
+      else if (name === 'fire') fireGun()
       else if (name === 'flares') airBattle('flares')
       else if (name === 'seat') setSeat(!front)
       else if (name === 'desk') callbacks.onEvent?.({ type: 'desk' })
@@ -607,7 +652,11 @@ export async function createOpenWorld(canvas, callbacks) {
       if (vehicle.kind === 'boat' && !driven && Math.hypot(body.x - player.x, body.z - player.z) < 160) vehicle.awake = 1 // It rocks on the waves.
       if (!driven && !sent && (vehicle.awake || 0) <= 0 && Math.hypot(body.vx, body.vz) < .05) continue
       vehicle.awake = driven ? 2 : (vehicle.awake || 0) - dt
-      if (vehicle.kind === 'car') body.update(dt, driven && !frozen ? drive(dt, body) : sent || idleCar)
+      if (vehicle.kind === 'car') {
+        const keys = driven && !frozen ? drive(dt, body) : sent || idleCar; arms.sweep(body, dt)
+        if (driven && inTank()) { if (input.held.space) { fireGun(); keys.handbrake = false } } // The same key as in the fighter.
+        body.update(dt, keys)
+      }
       else body.update(dt, driven && !frozen && !vehicle.wrecked ? vehicle.kind === 'boat' ? input.car() : fly(dt, body) : null)
       pose(vehicle)
     }
@@ -650,6 +699,7 @@ export async function createOpenWorld(canvas, callbacks) {
     if (player.parade && (joy -= dt) < 0) { const fans = crowd.people.filter(p => p.state === 'greet').length; joy = fans ? 5 + Math.random() * 5 : 1; if (fans) audio.play('cheer', { volume: Math.min(.3, .1 + fans * .03) }) }
     if (current?.kind === 'car') tyreEffects(current, dt)
     for (const { body, wake } of boats) { wake.update(dt, body, map.waterAt(body.x, body.z) ?? body.y, scenery.night); if (body.speed > 9 && body === current?.body) spray(body, dt) }
+    arms.update(dt, player, camera, rig.yaw)
     effects.update(dt)
   }
   /** White water thrown aside where the bow cuts through it. */
@@ -664,19 +714,20 @@ export async function createOpenWorld(canvas, callbacks) {
   }
 
   // ---- Presentation -----------------------------------------------------------------------------------------------
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
-  const composer = new EffectComposer(renderer, target)
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  const composer = new EffectComposer(renderer, target), film = new FilmPass(scene, camera, state.quality)
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .22, .5, 1)
-  composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass())
+  composer.addPass(film); composer.addPass(bloom); composer.addPass(new OutputPass())
   function resize() {
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight)
     const ratio = Math.min(devicePixelRatio || 1, state.quality === 'low' ? .85 : state.quality === 'medium' ? 1.1 : 1.5) * state.scale
     renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); composer.setPixelRatio(ratio); composer.setSize(width, height)
+    film.setSize(Math.floor(width * ratio), Math.floor(height * ratio))
     camera.aspect = width / height; camera.updateProjectionMatrix()
   }
   function setQuality(quality) {
     if (!(quality in TRAFFIC)) return
-    state.quality = quality; state.scale = 1
+    state.quality = quality; state.scale = 1; state.tired = false; film.setQuality(quality); fire.setQuality(quality); arms.setQuality(quality); towers.setQuality(quality)
     weather.setQuality(quality); scenery.setQuality(quality); buildings.setQuality(quality); airports.setQuality(quality); traffic.setQuality(quality); crowd.setQuality(quality); resize(); sendHud()
   }
   const listener = { distance: 0, pan: 0 }
@@ -694,7 +745,7 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   /** Everything outdoors for one camera. */
   function showWorldTo(eye, focus) {
-    scenery.setTimeOfDay(state.hours); scenery.update(0, focus, eye); buildings.setNight(scenery.night); buildings.update(0, focus, eye); airports.setNight(scenery.night); airports.update(0, focus, eye)
+    scenery.setTimeOfDay(state.hours); scenery.update(0, focus, eye); buildings.setNight(scenery.night); buildings.update(0, focus, eye); airports.setNight(scenery.night); airports.update(0, focus, eye); towers.setNight(scenery.night); towers.update(0, focus, eye)
   }
   function present(dt) {
     const playing = state.phase === 'playing', view = playerView
@@ -706,14 +757,14 @@ export async function createOpenWorld(canvas, callbacks) {
       if (shot) { camera.position.copy(shot.eye); camera.lookAt(shot.aim); camera.fov = shot.fov + (camera.aspect < 1 ? 22 : 0); camera.updateProjectionMatrix() }
       if (state.mode === 'foot') avatar.object.visible = !government.state.where || government.indoors && !(shot && name)
     }
-    if (government.indoors) { government.lightRoom(); beam.intensity = 0; hear(dt, playing, 0); draw(); return }
+    if (government.indoors) { government.lightRoom(); beam.intensity = 0; hear(dt, playing, 0); draw(dt); return }
     const night = scenery.night, focus = state.phase === 'ready' ? HOUSE.spawn : government.focus || player
     if (dt > 0) { breeze.copy(camera.position).sub(before).divideScalar(dt); if (breeze.length() > 400) breeze.set(0, 0, 0) } before.copy(camera.position)
     renderer.getDrawingBufferSize(pixels); weather.update(playing ? dt : 0, camera.position, breeze, { night: scenery.night, scale: pixels.y / (2 * Math.tan(camera.fov * Math.PI / 360)), sheltered: covered() })
-    scenery.setWeather(weather.state.cover, weather.state.flash, dt * (weather.wet > .1 ? .12 : -.02)); scenery.setTimeOfDay(state.hours)
+    scenery.setWeather(weather.state.cover, weather.state.flash, dt * (weather.wet > .1 ? .12 : -.02)); WET.uRain.value = weather.wet; WET.uDrip.value = (WET.uDrip.value + dt) % 600; scenery.setTimeOfDay(state.hours)
     scenery.update(dt, { x: focus.x, y: focus.y ?? map.pads.house.y, z: focus.z }, camera)
     if (playing && !government.state.where) security.update(dt, player, camera, around, scenery.night)
-    effects.setNight(night); buildings.setNight(night); buildings.update(dt, focus, camera); airports.setNight(night); airports.update(dt, focus, camera)
+    effects.setNight(night); buildings.setNight(night); buildings.update(dt, focus, camera); airports.setNight(night); airports.update(dt, focus, camera); towers.setNight(night); towers.update(playing ? dt : 0, focus, camera)
     for (const vehicle of vehicles) {
       // Parked cars and aircraft are too small to see from far away, and cost drawing time.
       vehicle.model.visible = vehicle === current || Math.hypot(vehicle.body.x - camera.position.x, vehicle.body.z - camera.position.z) < vehicle.body.hl * 170
@@ -728,7 +779,8 @@ export async function createOpenWorld(canvas, callbacks) {
       beam.position.set(body.x + fx * body.hl, body.y + .8, body.z + fz * body.hl)
       beam.target.position.set(body.x + fx * 40, body.y + Math.sin(body.pitch || 0) * 40 - .5, body.z + fz * 40)
     }
-    hear(dt, playing, night); draw()
+    arms.setNight(night); arms.present(camera, playing && inTank() && !state.shot); if (playing) burnWrecks(); fire.update(playing && !state.busy ? dt : 0, camera, { night, wind: .6 + weather.wind * 3 })
+    hear(dt, playing, night); draw(dt)
   }
   /** The rotor of the helicopter above the motorcade, or of the one that comes for the player. */
   const rotor = { on: false, distance: 0, pan: 0 }
@@ -749,8 +801,15 @@ export async function createOpenWorld(canvas, callbacks) {
     }
     state.horn = input.held.horn
   }
-  function draw() {
-    if (state.quality === 'high') composer.render(); else renderer.render(scene, camera)
+  /** The person on foot, as something that moves with the camera and so stays sharp. */
+  const figure = { x: 0, y: 0, z: 0, heading: 0, hw: .6, hl: .8, height: 1.9 }, NOBODY = []
+  function draw(dt = 0) {
+    const look = state.quality === 'low' || state.tired ? 'off' : state.film
+    if (look === 'off' && state.quality !== 'high') { renderer.render(scene, camera); return }
+    const { x, y, z, heading } = walker; Object.assign(figure, { x, y, z, heading })
+    film.blur = look === 'full' && !state.shot; film.strength = current || chute.state.on ? .5 : .28 // Less when one only looks round on foot.
+    film.track(government.state.where ? NOBODY : around, current?.body || figure, dt)
+    if (state.quality === 'high') { bloom.enabled = true; film.renderToScreen = false; composer.render(dt) } else { film.renderToScreen = true; film.render(renderer, null) }
   }
   function sendHud() {
     const body = current?.body, limit = current?.kind === 'car' ? map.speedLimitAt(body.x, body.z) : null, speed = player.speed * KMH
@@ -765,6 +824,7 @@ export async function createOpenWorld(canvas, callbacks) {
       mission: missions.hud(), call: !government.state.where && (!current || current.kind === 'car') && distanceTo(nearestStop()) < 900 ? nearestStop().name : null,
       escort: { can: !!current && current.kind !== 'boat' || escort.state.on, on: escorted(), kind: current?.kind || 'car', front: riding() ? front : null }, desk: { ...desk }, auto: { on: autopilot.state.on, name: autopilot.state.name, left: autopilot.state.left },
       landing: { ...autoland.state, can: aloft(current) && !body.onGround && !body.crashed },
+      tank: inTank() ? { loaded: current.body.reload >= 1, far: Math.round(arms.state.far / 10) * 10, score: arms.state.score } : null,
       car: current?.kind === 'car' ? { name: current.name, speed, limit, over: limit !== null && speed > limit + 3, gear: body.gear, rpm: body.rpm, boost: body.boost, health: body.health, handbrake: !!input.held.space } : current?.kind === 'boat' ? { name: current.name, speed, limit: null, over: false, gear: body.reversing ? 'R' : 'D', rpm: body.engine, boost: Number(body.boosting), health: body.health * 100, handbrake: false } : null,
       air: aloft(current) ? { name: current.name, speed: body.airspeed * KMH, altitude: body.altitude, climb: body.verticalSpeed, throttle: body.throttle ?? body.engine, stall: (body.stall || 0) > .5, onGround: body.onGround, health: body.health * 100 } : null,
     })
@@ -781,7 +841,7 @@ export async function createOpenWorld(canvas, callbacks) {
       // Trade resolution for smoothness on slow graphics chips, and win it back when there is room.
       if (state.phase === 'playing' && !document.hidden) {
         slow = state.fps < 50 ? slow + 1 : state.fps > 58 ? slow - .25 : slow
-        if (slow >= 2 && state.scale > .66) { state.scale = Math.max(.66, state.scale - .1); slow = 0; resize() } else if (slow <= -4 && state.scale < 1) { state.scale = Math.min(1, state.scale + .05); slow = 0; resize() }
+        if (slow >= 2 && state.scale > .66) { state.scale = Math.max(.66, state.scale - .1); slow = 0; resize() } else if (slow >= 5 && !state.tired) { state.tired = true; slow = 0 /* Still too slow: leave out the film step. */ } else if (slow <= -4 && state.scale < 1) { state.scale = Math.min(1, state.scale + .05); slow = 0; resize() }
       }
     }
     if (state.phase === 'playing') simulate(dt)
@@ -802,8 +862,9 @@ export async function createOpenWorld(canvas, callbacks) {
 
   const game = {
     cars: vehicles.filter(vehicle => vehicle.kind === 'car' && !vehicle.city).map(({ id, name, item, color, type }) => ({ id, name, tagline: item.tagline, finishes: item.finishes, color, stats: STATS[type] })),
-    start, pause, resume, setQuality, airBattle, salvo, callPlane, callRide, getRides: () => RIDES, getMissions: () => missions.list(player), startMission: id => missions.start(id), cancelMission: () => missions.cancel(),
+    start, pause, resume, setQuality, fireGun, airBattle, salvo, callPlane, callRide, getRides: () => RIDES, getMissions: () => missions.list(player), startMission: id => missions.start(id), cancelMission: () => missions.cancel(),
     setWeather(name) { if (name in WEATHER) { state.weather = name; weather.set(name); save(); sendHud() } },
+    setFilm(look) { if (['full', 'calm', 'off'].includes(look)) { state.film = look; state.tired = false } },
     setThreat(threat) { if (threat in THREAT) { state.threat = threat; save(); sendHud() } },
     setMuted(muted) { state.muted = muted; audio.setMuted(muted) }, setVolume(volume) { audio.setVolume(volume) },
     setPaint(id, color) { const vehicle = vehicles.find(item => item.id === id); if (!vehicle?.model.userData.paint) return; vehicle.model.userData.paint.color.set(color); vehicle.color = color; state.paints[id] = color; save() },
@@ -827,10 +888,10 @@ export async function createOpenWorld(canvas, callbacks) {
       disposed = true; cancelAnimationFrame(frameId); input.destroy()
       removeEventListener('resize', resize); removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); canvas.removeEventListener('webglcontextlost', lost)
       rescue.destroy(); weather.destroy(); chute.destroy(); combat.destroy(); for (const { wake, model } of boats) { wake.destroy(); model.dispose() } dogfights.destroy(); government.destroy(); stateGlow.destroy(); reception.destroy(); staff.destroy(); crowd.destroy(); pickup.destroy(); overwatch.destroy(); clearway.destroy(); escort.destroy(); wingmen.destroy(); guards.destroy(); security.destroy(); police.destroy(); traffic.destroy(); buildings.destroy(); airports.destroy(); scenery.destroy(); effects.destroy(); people.dispose(); disposeCarModels(); audio.destroy()
-      composer.dispose(); target.dispose(); renderer.dispose()
+      towers.destroy(); arms.destroy(); fire.destroy(); composer.dispose(); film.dispose(); target.dispose(); renderer.dispose()
     },
   }
   if (import.meta.env?.DEV) window.__open = game
-  if (import.meta.env?.DEV) game.debug = { clearway, overwatch, pickup, callRide, ultra, dogfights, salvo, missions, doors: buildings.doors, shuttle, statePlanes, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, security, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
+  if (import.meta.env?.DEV) game.debug = { towers, works, arms, fireGun, avatar, feet, fire, film, WET, clearway, overwatch, pickup, callRide, ultra, dogfights, salvo, missions, doors: buildings.doors, shuttle, statePlanes, weather, chute, combat, jump, government, reception, autoland, standAt, THREE, scene, camera, renderer, map, colliders, state, vehicles, walker, police, traffic, crowd, escort, autopilot, guards, security, wingmen, desk, setEscort, autoDrive, player, rig, input, enter, interact, toHome, simulate, present, info: () => ({ ...renderer.info.render, scale: state.scale, fps: state.fps }) }
   return game
 }

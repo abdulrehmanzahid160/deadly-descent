@@ -36,6 +36,7 @@ function Garage({ settings, onPaint }) {
   )
 }
 
+const FILMS = [['full', 'Full'], ['calm', 'No motion blur'], ['off', 'Off']]
 const WEATHERS = [['auto', 'Changing'], ['clear', 'Clear'], ['rain', 'Rain'], ['storm', 'Storm'], ['snow', 'Snow']]
 const THREATS = [['peace', 'Peace', 'Nobody attacks'], ['normal', 'Normal', 'A surprise now and then'], ['war', 'War', 'Constant attacks'], ['ultra', 'Ultra war', 'Missiles and dogfights everywhere']]
 function Settings({ settings, onChange }) {
@@ -58,6 +59,10 @@ function Settings({ settings, onChange }) {
           {QUALITY.map(([id, name, note]) => <button key={id} aria-pressed={quality === id} onClick={() => onChange({ quality: id })}><b>{name}</b><small>{note}</small></button>)}
         </div>
       </section>
+      {quality !== 'low' && game.setFilm && <section>
+        <h3>Film look<small>wet reflections and motion blur</small></h3>
+        <div className="dd-chips" role="group" aria-label="Film look">{FILMS.map(([id, name]) => <button key={id} aria-pressed={(settings.film || 'full') === id} onClick={() => onChange({ film: id })}>{name}</button>)}</div>
+      </section>}
       {threat && <section>
         <h3>Korvath</h3>
         <div className="dd-choices" role="group" aria-label="Korvath">

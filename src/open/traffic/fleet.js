@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp } from '../core/noise.js'
+import { WET } from '../wet.js'
 
 const MAX = 40, DRAWN = 720, SHADOW = 110 // Cars per model, and how far (m) cars and their shadows are drawn.
 const car = new THREE.Matrix4(), shell = new THREE.Matrix4(), part = new THREE.Matrix4(), step = new THREE.Matrix4(), turn = new THREE.Matrix4()
@@ -202,7 +203,7 @@ export function createFleet({ scene, models }) {
         if (side < 0 ? left : right) { flare(hw * .88 * side, lamp + .04, -hl + .12, -1, 1.1, .42, .02, .34); flare(hw * .88 * side, lamp + .12, hl - .05, 1, 1.1, .42, .02, .34) }
       }
       if (d < 260) { part.copy(car).multiply(step.makeScale(hw * 2 + .9, 1, hl * 2 + .8).setPosition(0, .035, 0)); contact.setMatrixAt(floor++, part) }
-      if (dusk > .03 && d < 330) { part.copy(car).multiply(step.makeScale(hw * 2 + 7.5, 1, -17).setPosition(0, .07, -hl - 8.3)); pools.setMatrixAt(lit, part); const g = dusk * .3; pools.setColorAt(lit++, color.setRGB(g, g * .92, g * .76)) }
+      if (dusk > .03 && d < 330) { part.copy(car).multiply(step.makeScale(hw * 2 + 7.5, 1, -17).setPosition(0, .07, -hl - 8.3)); pools.setMatrixAt(lit, part); const g = dusk * .3 * (1 - .6 * WET.uWet.value); pools.setColorAt(lit++, color.setRGB(g, g * .92, g * .76)) }
       if (d < SHADOW) { const boxy = c.dims.height > 1.95 ? 1 : 0; part.copy(shell).multiply(step.makeScale(hw * 1.9, c.dims.height * .97, hl * 1.95)); casters[boxy].setMatrixAt(low[boxy]++, part) }
     }
     for (const batch of batches) if (batch) {

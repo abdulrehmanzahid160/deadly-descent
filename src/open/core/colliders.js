@@ -94,9 +94,10 @@ export function createColliders() {
     return blocked
   }
   /** Highest landable roof under a point that is not above y + 1, or null. */
-  function roofAt(x, z, y) {
+  /** radius: how much room what stands there takes; a foot needs less than a person. */
+  function roofAt(x, z, y, radius = .3) {
     let top = null
-    query(x, z, .5, shape => { if (shape.landable && shape.maxY <= y + 1 && (top === null || shape.maxY > top) && circleHit(shape, x, z, .3, hit)) top = shape.maxY })
+    query(x, z, .5, shape => { if (shape.landable && shape.maxY <= y + 1 && (top === null || shape.maxY > top) && circleHit(shape, x, z, radius, hit)) top = shape.maxY })
     return top
   }
   return { addBox, addCircle, remove, query, circleHit, pushCircle, bodyContact, lineBlocked, roofAt, get count() { return all.size } }
