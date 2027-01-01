@@ -24,7 +24,7 @@ export default async ({ params }) => {
   localStorage.removeItem('deadly-descent-open')
   // Vite shows errors from any module to every open page; other people's unfinished files must not cover these shots.
   document.head.appendChild(document.createElement('style')).textContent = 'vite-error-overlay { display: none }'
-  const picture = new Image(); picture.src = '/images/deadly-descent-cover.jpg'; await picture.decode()
+  const picture = new Image(); picture.src = '/images/full-authority-cover.jpg'; await picture.decode()
   let on, canvas, release, hud = BASE, state = { x: HOUSE.spawn.x, z: HOUSE.spawn.z, heading: Math.PI, mode: 'foot', vehicles: VEHICLES, police: [], waypoint: null }
   const loaded = new Promise(resolve => { release = resolve }), calls = []
   function backdrop(kind) {

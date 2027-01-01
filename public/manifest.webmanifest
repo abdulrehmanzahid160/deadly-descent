@@ -1,7 +1,7 @@
 {
-  "name": "Deadly Descent",
-  "short_name": "Descent",
-  "description": "An endless 3D mountain road driving game.",
+  "name": "Full Authority",
+  "short_name": "Authority",
+  "description": "An open-world 3D game: run your own country.",
   "start_url": "/",
   "display": "fullscreen",
   "orientation": "landscape",

@@ -1,6 +1,6 @@
-# Deadly Descent
+# Full Authority
 
-An open-world 3D driving game that runs in the browser.
+An open-world 3D game that runs in the browser. You run a whole (made-up) country. It was called Deadly Descent before.
 
 You start on foot at your own mansion on a hill, with four cars in the garage and a private airfield behind the house. Drive down to a two-way highway, a mountain pass, a lake, a town and an international airport. Break the speed limit near a patrol and the police come after you. You can get out anywhere, but you can only drive your own cars, and fly your own helicopter and plane.
 

@@ -154,8 +154,8 @@ export function createSkyFight({ map, sparks, near: close = false }) {
     const { start, last } = shot, k = clamp(t / reach, 0, 1), w = k * k * (3 - 2 * k)
     const x = lerp(start.x, to.x, w * k), y = lerp(start.y, to.y, k ** 1.3), z = lerp(start.z, to.z, w * k)
     const n = Math.min(14, Math.ceil(Math.hypot(x - last.x, y - last.y, z - last.z) / 5))
-    sparks.glow.add(x, y, z, 0, 0, 0, { life: .08, size: 9, color: [5, 3.6, 1.8] })
-    for (let i = 1; i <= n; i++) sparks.smoke.add(lerp(last.x, x, i / n), lerp(last.y, y, i / n), lerp(last.z, z, i / n), (Math.random() - .5) * 2, -2, (Math.random() - .5) * 2, { life: 8, size: 3, grow: 10, color: [.88, .88, .9] })
+    sparks.glow.add(x, y, z, 0, 0, 0, { life: .08, size: close ? 2.6 : 9, color: [5, 3.6, 1.8] })
+    for (let i = 1; i <= n; i++) sparks.smoke.add(lerp(last.x, x, i / n), lerp(last.y, y, i / n), lerp(last.z, z, i / n), (Math.random() - .5) * 2, -2, (Math.random() - .5) * 2, { life: 8, size: close ? 1.6 : 3, grow: close ? 5 : 10, color: [.88, .88, .9] })
     shot.last = { x, y, z }
   }
   function tracerFire(dt, track) {
@@ -180,7 +180,7 @@ export function createSkyFight({ map, sparks, near: close = false }) {
     /** The middle of everything in the air, for a camera that follows the fight. Returns false when the sky is empty. */
     middle(tracks, out) { let n = 0; out.set(0, 0, 0); for (const track of tracks) if (!track.ended && track.status !== 'waiting' && track.u > .34) { point(course(track), track.u, at); out.add(at); n++ } if (n) out.divideScalar(n); return n > 0 },
     fired(track) { course(track).volley = { first: launch(true), second: null, age: 0, u: track.u } },
-    down(track) { point(course(track), track.u, at); sparks.blast(at.x, at.y, at.z, close ? 170 : 130) },
+    down(track) { point(course(track), track.u, at); sparks.blast(at.x, at.y, at.z, close ? 44 : 130) },
     hit(track) { const { b } = course(track); sparks.blast(b.x, b.y + 4, b.z, track.worth ? 95 : 60, true) },
     /** drawn: false while the player is in a room and the outside is not shown. */
     update(dt, tracks, reach, drawn) {
@@ -189,7 +189,7 @@ export function createSkyFight({ map, sparks, near: close = false }) {
         if (track.ended || track.status === 'waiting') continue
         const c = course(track)
         if (drawn && track.u > .34) {
-          point(c, track.u, at); sparks.glow.add(at.x, at.y, at.z, 0, 0, 0, { life: .09, size: 12, color: [6, 1.7, .4] })
+          point(c, track.u, at); sparks.glow.add(at.x, at.y, at.z, 0, 0, 0, { life: .09, size: close ? 7 : 12, color: [6, 1.7, .4] })
           for (c.spill += dt * 34; c.spill > 1; c.spill--) sparks.smoke.add(at.x, at.y, at.z, 0, 0, 0, { life: 7, size: 3, grow: 13, color: [.75, .73, .7] })
           if (live.length === 1) tracerFire(dt, track)
         }

@@ -20,10 +20,10 @@ function Loading({ progress, done, error }) {
   return (
     <section className={`dd-loading ${done ? 'is-done' : ''}`} aria-hidden={done}>
       <div className="dd-loading-text">
-        <p className="dd-mark" aria-hidden="true">D<i>/</i>D</p>
+        <p className="dd-mark" aria-hidden="true">F<i>/</i>A</p>
         {error
           ? <div role="alert"><h1 className="dd-display">It did not start</h1><p>{error}</p><button className="dd-start dd-display" onClick={() => location.reload()}><span>Try again</span></button></div>
-          : <><h1 className="dd-display">Deadly <em>Descent</em></h1><p role="status">{label || 'Getting ready'}</p></>}
+          : <><h1 className="dd-display">Full <em>Authority</em></h1><p role="status">{label || 'Getting ready'}</p></>}
       </div>
       {!error && <>
         <p className="dd-loading-number dd-display" aria-hidden="true">{value}</p>
@@ -37,11 +37,11 @@ function Title({ onStart, onOpen }) {
   const startRef = useRef(null)
   useEffect(() => { startRef.current.focus({ preventScroll: true }) }, [])
   return (
-    <section className="dd-title" aria-label="Deadly Descent">
-      <p className="dd-mark" aria-hidden="true">D<i>/</i>D</p>
+    <section className="dd-title" aria-label="Full Authority">
+      <p className="dd-mark" aria-hidden="true">F<i>/</i>A</p>
       <div className="dd-title-main">
-        <h1 className="dd-display">Deadly <em>Descent</em></h1>
-        <p>Cars, helicopters and planes, all yours.<br />The whole valley is open.</p>
+        <h1 className="dd-display">Full <em>Authority</em></h1>
+        <p>Your country, your cars, your planes.<br />And the enemy is watching.</p>
         <button ref={startRef} className="dd-start dd-display" onClick={onStart}><span>Start</span></button>
         <div className="dd-title-links">
           <button className="dd-link" onClick={() => onOpen('garage')}>Garage</button>
