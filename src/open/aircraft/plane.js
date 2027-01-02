@@ -1,4 +1,5 @@
 // The light aircraft: simulation (plane-sim.js) plus model (public/models/aircraft/plane.glb).
+import { glossy } from '../glossy.js'
 import * as THREE from 'three'
 import { cabin, common, dress, hinge, kit, lacquer } from './dress.js'
 import { createPlaneSim } from './plane-sim.js'
@@ -11,7 +12,7 @@ const load = () => kit('plane', root => {
     if (!part.isMesh) return
     const { name } = part.material
     if (name === 'paint') part.material = paint ??= lacquer(part.material, { clearcoat: .8 })
-    if (name === 'glass') part.material = new THREE.MeshPhysicalMaterial({ name, color: 0x1a2429, roughness: .04, transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.3 })
+    if (name === 'glass') part.material = glossy({ name, color: 0x1a2429, roughness: .04, transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.3 })
     if (name === 'lens') part.material = lens[LENS[part.name]]
     part.castShadow = name === 'paint'; part.receiveShadow = name !== 'glass'
   })

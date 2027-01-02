@@ -15,6 +15,7 @@
 // 'exitCar' ends there, facing away from it. After 'enterCar' and during 'drive' the pose is held until the next play() or stop().
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MODELS } from '../device.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { GAITS, approach, cadence, clamp, gaitWeights, lean, smooth, turnInPlace } from './motion.js'
@@ -38,7 +39,7 @@ export function loadPeople() {
 
 async function build() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const load = name => loader.loadAsync(`${BASE}${name}.glb`)
+  const load = name => loader.loadAsync(`${name === 'clips' ? BASE : `/${MODELS}/people/`}${name}.glb`)
   const guards = Promise.all(GUARDS.map(name => load(name).catch(() => null)))
   const [clipFile, player, officer, ...civilians] = await Promise.all([
     load('clips'), load('player'), load('officer').catch(() => null), ...CIVILIANS.map(load),

@@ -4,9 +4,10 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { MODELS } from '../device.js'
 import { own } from './model-shared.js'
 
-const FILE = `${import.meta.env?.BASE_URL ?? '/'}models/cars/traffic-cars.glb`
+const FILE = `${import.meta.env?.BASE_URL ?? '/'}${MODELS}/cars/traffic-cars.glb`
 
 /** A subclass, not onBeforeCompile on an instance, because clone() has to keep the shader change (fleet.js clones the paint). */
 class BodyMaterial extends THREE.MeshStandardMaterial {

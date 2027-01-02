@@ -1,12 +1,8 @@
-import { blocked, showPhonePage } from './phone.js'
+import { createRoot } from 'react-dom/client'
+import App from './open/ui/App.jsx'
 
-const root = document.getElementById('root')
+createRoot(document.getElementById('root')).render(<App />)
 
-if (blocked()) showPhonePage(root)
-else {
-  // loaded only here, so a phone never downloads the game
-  Promise.all([import('react-dom/client'), import('./open/ui/App.jsx')]).then(([{ createRoot }, { default: App }]) => createRoot(root).render(<App />))
-  if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'))
-  }
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'))
 }

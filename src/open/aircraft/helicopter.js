@@ -1,6 +1,6 @@
 // The helicopter: simulation (heli-sim.js) plus model (public/models/aircraft/helicopter.glb).
 // Model nodes: outer, back, inner, glass, seats, dash, dashboard, mainHub, mainBlades, tailRotor. Skids at y = 0, mast at z = 0.
-import * as THREE from 'three'
+import { glossy } from '../glossy.js'
 import { smoothstep } from '../core/noise.js'
 import { cabin, common, dress, hinge, kit, lacquer } from './dress.js'
 import { createHeliSim } from './heli-sim.js'
@@ -10,7 +10,7 @@ const load = () => kit('helicopter', root => {
     if (!part.isMesh) return
     const { name } = part.material
     if (name === 'outer' || name === 'back') part.material = lacquer(part.material)
-    if (name === 'glass') part.material = new THREE.MeshPhysicalMaterial({ name, color: 0x0c1418, roughness: .04, transparent: true, opacity: .4, depthWrite: false, clearcoat: 1, envMapIntensity: 1.3 })
+    if (name === 'glass') part.material = glossy({ name, color: 0x0c1418, roughness: .04, transparent: true, opacity: .4, depthWrite: false, clearcoat: 1, envMapIntensity: 1.3 })
     part.castShadow = name !== 'glass' && name !== 'inner'; part.receiveShadow = name !== 'glass'
   })
   hinge(root, ['mainHub', 'mainBlades'], 0, 2.988, 0)

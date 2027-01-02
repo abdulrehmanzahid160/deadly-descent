@@ -1,3 +1,4 @@
+import { glossy } from '../glossy.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -55,7 +56,7 @@ export function prepareFinish(root) {
     const { name } = part.material
     if (name === 'paint') part.material = paint ??= lacquer(part.material, { clearcoat: .88, clearcoatRoughness: .11 })
     if (name === 'glass') {
-      part.material = glass ??= new THREE.MeshPhysicalMaterial({
+      part.material = glass ??= glossy({
         name, color: 0x6e8493, roughness: .06, metalness: 0, clearcoat: .8,
         transparent: true, opacity: .23, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.35,
       })

@@ -11,9 +11,10 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js'
+import { MODELS, PHONE } from '../device.js'
 import { PALETTE } from './model-palette.js'
 
-const BASE = `${import.meta.env?.BASE_URL ?? '/'}models/cars/`
+const BASE = `${import.meta.env?.BASE_URL ?? '/'}${MODELS}/cars/`
 const files = new Map(), owned = new Set()
 let draco = null, busy = 0
 
@@ -40,13 +41,13 @@ export function loadParts(file) {
 }
 
 /** Car paint: metallic base under a clear lacquer, so the sky and the skyline slide over the body. */
-export const paintMaterial = (color, { flake = .5, rough = .3 } = {}) => own(new THREE.MeshPhysicalMaterial({
-  name: 'paint', color, metalness: flake, roughness: rough, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.15,
-}))
+export const paintMaterial = (color, { flake = .5, rough = .3 } = {}) => own(PHONE
+  ? new THREE.MeshStandardMaterial({ name: 'paint', color, metalness: flake, roughness: rough * .75, envMapIntensity: 1.3 }) // One layer instead of two: the lacquer costs a phone too much.
+  : new THREE.MeshPhysicalMaterial({ name: 'paint', color, metalness: flake, roughness: rough, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.15 }))
 
 /** Tinted from outside; single-sided, so the driver looks straight through it. */
-export const glassMaterial = ({ color = 0x0d1416, opacity = .5 } = {}) => own(new THREE.MeshPhysicalMaterial({
-  name: 'glass', color, metalness: 0, roughness: .03, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 1.5,
+export const glassMaterial = ({ color = 0x0d1416, opacity = .5 } = {}) => own(new (PHONE ? THREE.MeshStandardMaterial : THREE.MeshPhysicalMaterial)({
+  name: 'glass', color, metalness: 0, roughness: .03, envMapIntensity: PHONE ? 2 : 1.5, ...(PHONE ? null : { specularIntensity: 1, clearcoat: 1, clearcoatRoughness: .02 }),
   transparent: true, opacity, depthWrite: false, side: THREE.FrontSide,
 }))
 /** Clear covers over headlights: almost only a reflection. */

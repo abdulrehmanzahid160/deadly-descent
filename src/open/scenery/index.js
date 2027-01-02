@@ -1,4 +1,5 @@
 // Everything outdoors that is not a building: ground, roads, plants, water, sky and light.
+import { PHONE } from '../device.js'
 import * as THREE from 'three'
 import { createRules, forestGrid } from './placement.js'
 import { CAPTURE_LAYER, createShared } from './shared.js'
@@ -15,7 +16,7 @@ const optional = (file, name) => file.then(module => module[name], error => { co
 const [createForest, createLake, createSea] = await Promise.all([optional(import('./forest.js'), 'createForest'), optional(import('./lake.js'), 'createLake'), optional(import('./sea.js'), 'createSea')])
 
 export function createScenery({ scene, renderer, map, colliders, quality = 'medium' }) {
-  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  const anisotropy = Math.min(PHONE ? 4 : 8, renderer.capabilities.getMaxAnisotropy())
   const loads = []
   const photo = url => {
     const texture = new THREE.Texture()
@@ -23,7 +24,7 @@ export function createScenery({ scene, renderer, map, colliders, quality = 'medi
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy
     return texture
   }
-  const ground = photo('/textures/mountain-ground-hd.webp'), asphalt = photo('/textures/asphalt-hd.webp')
+  const ground = photo(`/textures/mountain-ground-${PHONE ? 'phone' : 'hd'}.webp`), asphalt = photo(`/textures/asphalt-${PHONE ? 'phone' : 'hd'}.webp`)
   const shared = createShared({ noise: makeNoise(), ...makeDetail(anisotropy), ground })
   const rules = createRules(map), forest = forestGrid(map, rules)
   const terrain = createTerrain({ map, rules, shared, forest })

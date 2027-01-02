@@ -1,3 +1,4 @@
+import { PHONE } from './device.js'
 import * as THREE from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
@@ -57,19 +58,25 @@ import { createDogfights } from './aircraft/dogfights.js'
 import { createSecurity } from './government/security.js'
 
 const SAVE = 'deadly-descent-open-1'
-const TRAFFIC = { low: 14, medium: 22, high: 30 }
+const TRAFFIC = PHONE ? { low: 9, medium: 14, high: 22 } : { low: 14, medium: 22, high: 30 }
+// Picture points for each point of the page. A phone has small points, so less than 1.5 looks blurred there.
+const SHARP = PHONE ? { low: 1.6, medium: 2, high: 2.5 } : { low: .85, medium: 1.1, high: 1.5 }
+const PACE = PHONE ? { slow: 38, fast: 54 } : { slow: 50, fast: 58 } // Frames a second: below the first the picture gets coarser, above the second finer again.
 // Own cars that wait in the city garages: model, and which of its finishes. Two in each garage, the third bay stays free.
 const CITY_CARS = [['eclass', 1], ['defender', 2], ['ferrari', 2], ['eclass', 2], ['challenger', 1], ['defender', 1], ['eclass', 0], ['challenger', 2], ['ferrari', 1], ['defender', 0]]
 const GARAGES = [...CITY_GARAGES, ...BEACH_GARAGES]
 const AIRCRAFT = [['turboprop', 'TBM turboprop'], ['bizjet', 'Falcon business jet'], ['fighter', 'Mirage fighter jet'], ['fighter2', 'Second Mirage'], ['airliner', 'Boeing 737 airliner']]
 const OFFICIAL = [['limo', STATE_GARAGE.bays[0], 'limo-state'], ['state-suv', STATE_GARAGE.bays[1], 'suv-state'], ['limo', HOUSE.stateSlot, 'limo-home']] // Car, where it stands, and its own name.
 const FLEET = [...CAPITAL.aircraft, ...AIR_BASE.aircraft] // The state's own aircraft in the halls of the capital and at the air base.
-const DESK = { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6], bodyguards: [0, 6, 4], soldiers: [0, 2, 2], heli: [0, 1, 1] } // Least, most, and what the player starts with.
+const DESK = PHONE ? { suvs: [0, 6, 3], police: [0, 4, 2], guards: [0, 8, 3], bodyguards: [0, 4, 2], soldiers: [0, 2, 1], heli: [0, 1, 1] } : { suvs: [0, 10, 6], police: [0, 6, 4], guards: [0, 12, 6], bodyguards: [0, 6, 4], soldiers: [0, 2, 2], heli: [0, 1, 1] } // Least, most, and what the player starts with.
 const HOUR = 150 // Real seconds per hour of game time.
 const STATS = {
   super: { speed: 1, acceleration: 1, grip: .95, offroad: .2 }, sedan: { speed: .8, acceleration: .72, grip: .8, offroad: .35 }, pickup: { speed: .55, acceleration: .5, grip: .55, offroad: .9 }, muscle: { speed: .82, acceleration: .8, grip: .6, offroad: .35 },
   tank: { speed: .3, acceleration: .3, grip: .9, offroad: 1 }, suv: { speed: .62, acceleration: .6, grip: .65, offroad: .95 }, classic: { speed: .6, acceleration: .55, grip: .75, offroad: .4 },
 }
+// What is hidden needs no place in the world: whole cars and aircraft are skipped until they show again, and then they are worked out anew.
+const placeAll = THREE.Object3D.prototype.updateMatrixWorld
+THREE.Object3D.prototype.updateMatrixWorld = function (force) { if (this.visible || this.isCamera || this.isLight || this.isBone) placeAll.call(this, force); else this.matrixWorldNeedsUpdate = true }
 const KMH = 3.6, COMBAT_REWARD = REWARD
 
 function readSave() { try { return JSON.parse(localStorage.getItem(SAVE)) || {} } catch { return {} } }
@@ -78,7 +85,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const report = (fraction, label) => callbacks.onProgress?.(fraction, label)
   // Lets the browser paint the loading screen between heavy steps.
   const breathe = () => new Promise(resolve => setTimeout(resolve, 0))
-  const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 800
+  const mobile = PHONE || innerWidth < 800
   const saved = readSave()
   const state = {
     phase: 'loading', mode: 'foot', quality: mobile ? 'low' : 'medium', cash: saved.cash ?? 2500, paints: saved.paints || {},
@@ -92,6 +99,7 @@ export async function createOpenWorld(canvas, callbacks) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.debug.checkShaderErrors = !!import.meta.env?.DEV // Asking after every program makes the browser wait for each one in turn.
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .2, 14000)
   scene.add(camera)
   const map = createWorldMap(), colliders = createColliders()
@@ -720,7 +728,7 @@ export async function createOpenWorld(canvas, callbacks) {
   composer.addPass(film); composer.addPass(bloom); composer.addPass(new OutputPass())
   function resize() {
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight)
-    const ratio = Math.min(devicePixelRatio || 1, state.quality === 'low' ? .85 : state.quality === 'medium' ? 1.1 : 1.5) * state.scale
+    const ratio = Math.min(devicePixelRatio || 1, SHARP[state.quality]) * state.scale
     renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); composer.setPixelRatio(ratio); composer.setSize(width, height)
     film.setSize(Math.floor(width * ratio), Math.floor(height * ratio))
     camera.aspect = width / height; camera.updateProjectionMatrix()
@@ -803,13 +811,29 @@ export async function createOpenWorld(canvas, callbacks) {
   }
   /** The person on foot, as something that moves with the camera and so stays sharp. */
   const figure = { x: 0, y: 0, z: 0, heading: 0, hw: .6, hl: .8, height: 1.9 }, NOBODY = []
+  let odd = false, blind = false // Everything is put in its place, but nothing is drawn yet.
   function draw(dt = 0) {
+    if (blind) return
     const look = state.quality === 'low' || state.tired ? 'off' : state.film
+    if (PHONE) { // At walking pace every second picture can keep the shadows of the one before.
+      odd = !odd; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = odd || player.speed > 2.5
+    }
     if (look === 'off' && state.quality !== 'high') { renderer.render(scene, camera); return }
     const { x, y, z, heading } = walker; Object.assign(figure, { x, y, z, heading })
     film.blur = look === 'full' && !state.shot; film.strength = current || chute.state.on ? .5 : .28 // Less when one only looks round on foot.
     film.track(government.state.where ? NOBODY : around, current?.body || figure, dt)
     if (state.quality === 'high') { bloom.enabled = true; film.renderToScreen = false; composer.render(dt) } else { film.renderToScreen = true; film.render(renderer, null) }
+  }
+  /** Prepares the materials of everything that the camera sees now. Resolves when the graphics card has them. */
+  function warmUp() {
+    camera.updateMatrixWorld(); scene.updateMatrixWorld()
+    const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), seen = new Set(), jobs = []
+    scene.traverseVisible(object => {
+      if (!object.material || object.frustumCulled && object.geometry && !view.intersectsObject(object)) return
+      const key = [object.material].flat().map(material => material.uuid).join() + (object.isSkinnedMesh ? 's' : object.isInstancedMesh ? 'i' : ''); if (seen.has(key)) return
+      seen.add(key); jobs.push(renderer.compileAsync(object, camera, scene).catch(() => {}))
+    })
+    return Promise.all(jobs)
   }
   function sendHud() {
     const body = current?.body, limit = current?.kind === 'car' ? map.speedLimitAt(body.x, body.z) : null, speed = player.speed * KMH
@@ -840,7 +864,7 @@ export async function createOpenWorld(canvas, callbacks) {
       state.fps = Math.round(frames / window_); window_ = 0; frames = 0
       // Trade resolution for smoothness on slow graphics chips, and win it back when there is room.
       if (state.phase === 'playing' && !document.hidden) {
-        slow = state.fps < 50 ? slow + 1 : state.fps > 58 ? slow - .25 : slow
+        slow = state.fps < PACE.slow ? slow + 1 : state.fps > PACE.fast ? slow - .25 : slow
         if (slow >= 2 && state.scale > .66) { state.scale = Math.max(.66, state.scale - .1); slow = 0; resize() } else if (slow >= 5 && !state.tired) { state.tired = true; slow = 0 /* Still too slow: leave out the film step. */ } else if (slow <= -4 && state.scale < 1) { state.scale = Math.min(1, state.scale + .05); slow = 0; resize() }
       }
     }
@@ -854,11 +878,13 @@ export async function createOpenWorld(canvas, callbacks) {
   const lost = event => { event.preventDefault(); pause(); toast('Graphics connection lost. Reload the page to continue.') }
   addEventListener('resize', resize); addEventListener('blur', pause); document.addEventListener('visibilitychange', hidden); canvas.addEventListener('webglcontextlost', lost)
   toHome(); resize()
-  scenery.setTimeOfDay(state.hours); present(0)
   report(.97, 'Warming up'); await breathe()
-  renderer.compile(scene, camera)
+  scenery.setTimeOfDay(state.hours)
+  // First only the materials of what is in view, all at the same time; the rest of the country follows while the title is on the screen.
+  state.phase = 'ready'; blind = true; present(0); blind = false
+  await Promise.race([warmUp(), new Promise(resolve => setTimeout(resolve, 12000))])
   state.phase = 'ready'; present(0); frameId = requestAnimationFrame(loop)
-  report(1, 'Ready'); callbacks.onPhase?.('ready')
+  report(1, 'Ready'); callbacks.onPhase?.('ready'); setTimeout(() => { if (!disposed) renderer.compile(scene, camera) }, 700)
 
   const game = {
     cars: vehicles.filter(vehicle => vehicle.kind === 'car' && !vehicle.city).map(({ id, name, item, color, type }) => ({ id, name, tagline: item.tagline, finishes: item.finishes, color, stats: STATS[type] })),

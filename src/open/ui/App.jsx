@@ -4,6 +4,7 @@ import { createFeed, createStore, GameContext, IDLE_HUD, readSettings, writeSett
 import { createPainter } from './mapPaint.js'
 import { createRouter } from './mapView.js'
 import Hud from './Hud.jsx'
+import Icon from './Icon.jsx'
 import FullMap from './FullMap.jsx'
 import Menu from './Menu.jsx'
 import Desk from './Desk.jsx'
@@ -54,6 +55,11 @@ function Title({ onStart, onOpen }) {
   )
 }
 
+/** The whole screen, and lying on its side. iPhones allow neither; there the player turns the phone. */
+async function sideways() {
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape') } catch { /* Not every browser lets a page do this. */ }
+}
+
 /** createGame and touch are only for the demo page; the real game loads itself and touch is detected. */
 export default function App({ createGame = loadGame, touch: forceTouch }) {
   const canvasRef = useRef(null), keysRef = useRef(null), overlayRef = useRef(null)
@@ -63,7 +69,7 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
   const [panel, setPanel] = useState(null) // null, 'map' or a menu page.
   const [deskOpen, setDeskOpen] = useState(false)
   const commandOpen = useSyncExternalStore(hud.subscribe, () => !!hud.get().government?.panel), covered = useSyncExternalStore(hud.subscribe, () => !!hud.get().government?.cover)
-  const [loaderGone, setLoaderGone] = useState(false)
+  const [loaderGone, setLoaderGone] = useState(false), [upright, setUpright] = useState(false)
   const [settings, setSettings] = useState(() => ({ volume: .8, muted: false, paints: {}, ...readSettings() }))
   const [coarse, setCoarse] = useState(() => matchMedia('(pointer: coarse)').matches), touch = forceTouch ?? coarse
   const reducedMotion = useSyncExternalStore(watchMotion, () => matchMedia(REDUCED).matches)
@@ -129,8 +135,8 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
     document.exitPointerLock?.(); setPanel('map')
     if (phase === 'playing') game.pause()
   }
-  const resume = () => { setPanel(null); game.resume() }
-  const start = () => { setPanel(null); game.start() }
+  const resume = () => { if (touch) sideways(); setPanel(null); game.resume() }
+  const start = () => { if (touch) sideways(); setPanel(null); game.start() }
 
   const closeDesk = () => setDeskOpen(false)
   const openDesk = () => {
@@ -186,6 +192,7 @@ export default function App({ createGame = loadGame, touch: forceTouch }) {
         <canvas ref={canvasRef} className="dd-view" aria-label="The game world" />
         {game && (phase === 'playing' || phase === 'paused') && <div inert={phase === 'paused' || deskOpen || commandOpen} hidden={commandOpen && phase === 'playing'} className={phase === 'paused' ? 'is-dimmed' : ''}><Hud onPause={() => game.pause()} onMap={openMap} onDesk={openDesk} deskOpen={deskOpen} /></div>}
         {game && <div className={`dd-cover ${covered && phase === 'playing' ? 'is-on' : ''}`} />}
+        {phase === 'playing' && touch && !upright && <div className="dd-turn" role="status"><Icon name="phone" size="5em" /><p className="dd-display">Turn your phone sideways</p><button type="button" className="dd-link" onClick={() => setUpright(true)}>Play like this</button></div>}
         {phase === 'playing' && <Occasion />}
         {phase === 'playing' && commandOpen && <Command keysRef={overlayRef} />}
         {phase === 'playing' && deskOpen && <Desk onClose={closeDesk} keysRef={overlayRef} />}

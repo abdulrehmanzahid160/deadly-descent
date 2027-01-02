@@ -7,6 +7,7 @@
 //
 // All lamps live in one 'lens' mesh. Its _lamp attribute numbers them, and each car has its own list of brightness levels,
 // so a car can flash without a material per lamp.
+import { glossy } from '../glossy.js'
 import * as THREE from 'three'
 import { assemble, loadParts, own } from './model-shared.js'
 
@@ -59,7 +60,7 @@ function glowGeometry() {
 }
 
 function lensMaterial(map, levels) {
-  const material = own(new THREE.MeshPhysicalMaterial({
+  const material = own(glossy({
     name: 'police-lens', map, roughness: .07, metalness: 0, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.3,
     transparent: true, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, alphaTest: .04,
   }))
@@ -80,7 +81,7 @@ const dial = (value, write) => { write(value); return { get emissiveIntensity() 
 export async function loadPoliceModel() {
   const parts = await loadParts('police.glb')
   const maps = name => { const { map, normalMap, roughnessMap } = parts[name].material; return { map, normalMap, roughnessMap, metalnessMap: roughnessMap, aoMap: roughnessMap } }
-  const paint = own(new THREE.MeshPhysicalMaterial({ name: 'police-paint', ...maps('body'), roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.15, side: THREE.DoubleSide }))
+  const paint = own(glossy({ name: 'police-paint', ...maps('body'), roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.15, side: THREE.DoubleSide }))
   const fittings = own(new THREE.MeshStandardMaterial({ name: 'police-fittings', ...maps('parts'), roughness: 1, metalness: 1, envMapIntensity: 1.1, side: THREE.DoubleSide }))
   const lensMap = parts.lens.material.map, glowShape = glowGeometry()
 

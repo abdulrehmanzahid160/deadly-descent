@@ -1,4 +1,5 @@
 // z, half beam at the sheer, half beam at the waterline, keel y, sheer y.
+import { glossy } from '../glossy.js'
 const SECTIONS = [
   [-4.6, 0, 0, -.29, 1.12], [-4.46, .17, .09, -.34, 1.07], [-4.23, .36, .24, -.42, 1.02],
   [-3.94, .55, .42, -.49, .97], [-3.59, .73, .60, -.57, .92], [-3.18, .90, .77, -.63, .87],
@@ -66,7 +67,7 @@ export function createBoatModel(THREE) {
 
   const standard = options => new THREE.MeshStandardMaterial({ vertexColors: true, ...options })
   const paint = batch('Paint and upholstery', standard({ roughness: .43 }))
-  const wood = batch('Varnished mahogany', new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .36, clearcoat: .85, clearcoatRoughness: .19 }))
+  const wood = batch('Varnished mahogany', glossy({ vertexColors: true, roughness: .36, clearcoat: .85, clearcoatRoughness: .19 }))
   const brightwork = batch('Chrome', standard(metal))
   const screen = batch('Windscreen glass', standard({ roughness: .16, transparent: true, opacity: .32, depthWrite: false }))
   const lamps = batch('Navigation light lenses', new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))

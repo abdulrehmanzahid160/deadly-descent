@@ -230,11 +230,11 @@ export default function Hud({ onPause, onMap, onDesk, deskOpen }) {
       {!touch && <Hints />}
       <Where />
       <Prompt />
-      {driving && <CarPanel>{services}</CarPanel>}
-      {flying && <AirPanel>{services}</AirPanel>}
+      {driving && <CarPanel>{!touch && services}</CarPanel>}
+      {flying && <AirPanel>{!touch && services}</AirPanel>}
       <Mission />
       {flying && <AirBattle />}<Gun />
-      {!driving && !flying && services}
+      {(touch || !driving && !flying) && services}
       <CameraNote />
       {touch && <Touch onPause={onPause} onMap={onMap} />}
     </div>

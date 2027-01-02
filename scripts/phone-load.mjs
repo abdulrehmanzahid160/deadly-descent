@@ -1,0 +1,11 @@
+// node scripts/phone-load.mjs <url> [slow]   The built game as a phone sees it: how much it downloads, how long until START, with a processor that is [slow] times slower.
+import { chromium } from '@playwright/test'
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
+const context = await browser.newContext({ viewport: { width: 800, height: 360 }, deviceScaleFactor: 2.75, hasTouch: true, isMobile: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 15; 23021RAAEG) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36' }), page = await context.newPage(), cdp = await context.newCDPSession(page), slow = Number(process.argv[3] || 1)
+const files = []; page.on('response', async r => { const url = r.url(); if (!url.startsWith('http')) return; try { files.push([(await r.body()).length, new URL(url).pathname]) } catch { /* gone */ } }); page.on('pageerror', e => console.log('ERROR', e.message))
+if (slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow })
+const t0 = Date.now(); let last = ''; await page.goto(process.argv[2])
+while (Date.now() - t0 < 85000) { const text = await page.evaluate(() => [...document.querySelectorAll('button')].some(b => /^start$/i.test(b.textContent.trim())) ? 'READY' : document.body.innerText.replace(/\s+/g, ' ').replace(/^.*AUTHORITY /i, '').replace(/ ?\d+$/, '')).catch(() => ''); if (text && text !== last) { console.log(((Date.now() - t0) / 1000).toFixed(1), text); last = text } if (text === 'READY') break; await new Promise(r => setTimeout(r, 250)) }
+console.log(`${files.length} files, ${(files.reduce((a, [n]) => a + n, 0) / 1e6).toFixed(1)} MB unpacked; biggest: ${files.sort((a, b) => b[0] - a[0]).slice(0, 7).map(([n, f]) => `${f.split('/').pop()} ${Math.round(n / 1024)}k`).join(', ')}`); console.log('block message:', await page.locator('.phone-page').count())
+await page.getByRole('button', { name: /^start$/i }).tap(); await page.waitForTimeout(3500)
+console.log('fps', await page.evaluate(() => new Promise(done => { let n = 0; const t = performance.now(), go = () => { n++; if (performance.now() - t > 4000) done(Math.round(n / 4)); else requestAnimationFrame(go) }; go() }))); await browser.close()

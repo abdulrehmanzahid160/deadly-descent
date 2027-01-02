@@ -1,4 +1,5 @@
-﻿import * as THREE from 'three'
+﻿import { glossy } from '../glossy.js'
+import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import { cabin as cabinLOD, kit, lacquer } from './dress.js'
@@ -209,7 +210,7 @@ function panel(hull, name, { front, back, low, high, x: hinge, color, grab = .07
   let paint
   geometry.setAttribute('color', new THREE.BufferAttribute(painted ? colors.fill(1) : colors, 3))
   if (painted) { paint = hull.material.clone(); paint.side = THREE.DoubleSide; paint.vertexColors = true } else {
-    paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .32, clearcoat: .78 })
+    paint = glossy({ vertexColors: true, side: THREE.DoubleSide, roughness: .32, clearcoat: .78 })
   }
   door.add(new THREE.Mesh(geometry, paint))
   door.userData = { front, back, at: y => { let best = 0, d = 9; for (let i = 0; i < vertices.count; i++) { const k = Math.abs(vertices.getY(i) - y); if (k < d) { d = k; best = vertices.getX(i) } } return best } }
@@ -285,7 +286,7 @@ function prepare(scene, air) {
       paint ??= lacquer(part.material, { clearcoat: .82 })
       part.material = paint
     }
-    if (name === 'glass') part.material = new THREE.MeshPhysicalMaterial({
+    if (name === 'glass') part.material = glossy({
       name, color: 0x465962, roughness: .075, transparent: true, opacity: .18, depthWrite: false,
       side: THREE.DoubleSide, forceSinglePass: true,
     })

@@ -9,7 +9,7 @@ export function HoldButton({ name, className = '', label, children }) {
   function set(event, held) {
     event.preventDefault()
     if (held) event.currentTarget.setPointerCapture(event.pointerId)
-    event.currentTarget.classList.toggle('is-held', held)
+    event.currentTarget.classList.toggle('is-held', held); if (held) navigator.vibrate?.(8)
     if (held && (name === 'left' || name === 'right')) {
       const { mode, auto } = hud.get()
       if (mode === 'car' && auto?.on) game.autoDrive?.(null)
@@ -24,28 +24,32 @@ export function HoldButton({ name, className = '', label, children }) {
   )
 }
 
+/** The stick comes to wherever the thumb lands on the left side, and goes home again when it is let go. */
 function Stick({ map }) {
-  const { game } = useGame(), knobRef = useRef(null), sent = useRef({})
-  function send(x, y) {
-    const values = { [map.left]: Math.max(0, -x), [map.right]: Math.max(0, x), [map.up]: Math.max(0, -y), [map.down]: Math.max(0, y) }
+  const { game } = useGame(), baseRef = useRef(null), knobRef = useRef(null), sent = useRef({}), middle = useRef({ x: 0, y: 0, r: 1 })
+  function send(x, y, run = 0) {
+    const values = { [map.left]: Math.max(0, -x), [map.right]: Math.max(0, x), [map.up]: Math.max(0, -y), [map.down]: Math.max(0, y), ...(map.run && { run }) }
     for (const name in values) if (sent.current[name] !== values[name]) { sent.current[name] = values[name]; game.setControl(name, values[name]) }
   }
-  function move(event) {
-    if (event.type !== 'pointerdown' && !event.currentTarget.hasPointerCapture(event.pointerId)) return
-    event.preventDefault()
-    if (event.type === 'pointerdown') event.currentTarget.setPointerCapture(event.pointerId)
-    const box = event.currentTarget.getBoundingClientRect(), r = box.width / 2
-    let x = (event.clientX - box.left - r) / (r * .72), y = (event.clientY - box.top - r) / (r * .72)
-    const length = Math.hypot(x, y)
-    if (length > 1) { x /= length; y /= length }
-    knobRef.current.style.transform = `translate(${x * r * .55}px, ${y * r * .55}px)`
-    const ease = v => Math.abs(v) < .3 ? 0 : +(Math.sign(v) * clamp((Math.abs(v) - .2) / .7, 0, 1)).toFixed(2) // Wide enough that a push up is not also a turn.
-    send(ease(x), ease(y))
+  function down(event) {
+    event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId)
+    const zone = event.currentTarget.getBoundingClientRect(), base = baseRef.current; base.style.translate = ''
+    const home = base.getBoundingClientRect(), r = home.width / 2, x = clamp(event.clientX, zone.left + r * .9, zone.right - r), y = clamp(event.clientY, zone.top + r, zone.bottom - r * .9)
+    base.style.translate = `${x - home.left - r}px ${y - home.top - r}px`; base.classList.add('is-on'); middle.current = { x, y, r: r * .78 }; move(event)
   }
-  function release() { if (knobRef.current) knobRef.current.style.transform = ''; send(0, 0) }
+  function move(event) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const { x: cx, y: cy, r } = middle.current; let x = (event.clientX - cx) / r, y = (event.clientY - cy) / r
+    const far = Math.hypot(x, y), size = Math.min(1, far); if (far > 1) { x /= far; y /= far }
+    knobRef.current.style.translate = `${x * r * .72}px ${y * r * .72}px`
+    // Nothing near the middle, and a push straight up is not also a little turn.
+    const force = clamp((size - .14) / .74, 0, 1) / (size || 1), straight = v => Math.abs(v) < .16 ? 0 : v, round = v => Math.round(v * 25) / 25
+    send(round(straight(x) * force), round(straight(y) * force), Number(far > .96))
+  }
+  function release() { knobRef.current.style.translate = baseRef.current.style.translate = ''; baseRef.current.classList.remove('is-on'); send(0, 0) }
   return (
-    <div className="dd-stick" role="img" aria-label={map.label} onContextMenu={event => event.preventDefault()} onPointerDown={move} onPointerMove={move} onPointerUp={release} onPointerCancel={release}>
-      <i ref={knobRef} />
+    <div className="dd-stick-zone" role="img" aria-label={map.label} onContextMenu={event => event.preventDefault()} onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release}>
+      <div className="dd-stick" ref={baseRef}><i ref={knobRef} /></div>
     </div>
   )
 }
@@ -64,14 +68,15 @@ export default function Touch({ onPause, onMap }) {
         {mode !== 'foot' && <HoldButton name="camera" label="Change camera" className="dd-round"><Icon name="camera" /></HoldButton>}
         {mode !== 'foot' && <HoldButton name="use" label="Get out" className="dd-round"><Icon name="exit" /></HoldButton>}
       </div>
+      {STICKS[mode] && <Stick map={STICKS[mode]} />}
       <div className="dd-touch-left">
-        {STICKS[mode] ? <Stick map={STICKS[mode]} /> : <>
+        {!STICKS[mode] && <>
           <HoldButton name="left" label="Steer left" className="is-steer"><Icon name="left" size="2em" /></HoldButton>
           <HoldButton name="right" label="Steer right" className="is-steer"><Icon name="right" size="2em" /></HoldButton>
         </>}
       </div>
       <div className="dd-touch-right">
-        {(BUTTONS[mode] || []).map(([name, label, size = '']) => <HoldButton key={name} name={name} label={label} className={size && `is-${size}`} />)}
+        {(BUTTONS[mode] || []).map(([name, label, size, icon]) => <HoldButton key={name} name={name} label={label} className={`is-key ${size && `is-${size}`}`}><Icon name={icon} size="1.7em" /><small>{label}</small></HoldButton>)}
       </div>
     </div>
   )

@@ -49,17 +49,18 @@ export function createInput(canvas, { onPress, isPlaying }) {
   addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', clear); addEventListener('focusin', focus)
   canvas.addEventListener('pointerdown', pointerDown); addEventListener('pointermove', pointerMove)
   addEventListener('pointerup', pointerUp); addEventListener('pointercancel', pointerUp)
-  const axis = (plus, minus) => Number(!!plus) - Number(!!minus)
+  const part = value => Math.min(1, Math.max(0, Number(value) || 0)) // A key is all or nothing, a stick sends part values.
+  const axis = (plus, minus) => part(plus) - part(minus)
   return {
     held, look, clear,
     foot: () => ({ forward: axis(held.forward || held.arrowUp, held.back || held.arrowDown), right: axis(held.right || held.arrowRight, held.left || held.arrowLeft), run: !!held.shift, jump: !!held.space }),
-    car: () => ({ throttle: Number(!!(held.forward || held.arrowUp)), brake: Number(!!(held.back || held.arrowDown || held.brake)), steer: axis(held.right || held.arrowRight, held.left || held.arrowLeft), handbrake: !!held.space, boost: !!held.shift }),
+    car: () => ({ throttle: part(held.forward || held.arrowUp), brake: part(held.back || held.arrowDown || held.brake), steer: axis(held.right || held.arrowRight, held.left || held.arrowLeft), handbrake: !!held.space, boost: !!held.shift }),
     heli: () => ({ forward: axis(held.forward || held.arrowUp, held.back || held.arrowDown), turn: axis(held.right || held.arrowRight, held.left || held.arrowLeft), strafe: axis(held.e, held.q), lift: axis(held.space, held.shift) }),
     // Arrow down pulls the nose up, like a stick.
     plane: () => ({ throttle: axis(held.forward, held.back), pitch: axis(held.arrowDown, held.arrowUp), roll: axis(held.arrowRight || held.right, held.arrowLeft || held.left), rudder: axis(held.e, held.q), brake: held.brake ? 1 : 0 }),
     setControl(name, value) {
       if (name === 'use' || name === 'camera') { if (value) onPress(name); return }
-      held[TOUCH[name] || name] = !!value
+      held[TOUCH[name] || name] = value > 0 && value < 1 ? value : !!value
     },
     destroy() {
       removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear); removeEventListener('focusin', focus)

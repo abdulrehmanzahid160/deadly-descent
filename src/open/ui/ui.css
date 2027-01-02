@@ -253,17 +253,25 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 /* Touch */
 .dd-touches { position: absolute; inset: 0; }
 .dd .dd-touch { min-width: 4.7em; height: 4.1em; padding: 0 .5em; display: grid; place-items: center; pointer-events: auto; touch-action: none; font-weight: 600; background: rgba(11, 19, 22, .55); border: 1px solid rgba(231, 242, 228, .38); border-radius: .8em; text-shadow: none; }
-.dd .dd-touch.is-main { background: rgba(213, 237, 131, .9); border-color: var(--acid); color: #121b12; height: 5.300em; }
-.dd .dd-touch.is-small { height: 3.2em; }
-.dd .dd-touch.is-steer { min-width: 5.2em; height: 5.300em; }
+.dd .dd-touch.is-main { background: rgba(213, 237, 131, .9); border-color: var(--acid); color: #121b12; }
+/* Game keys: round, a picture and a small word, placed so that the right thumb reaches all of them. */
+.dd .dd-touch.is-key { min-width: 0; width: 5em; height: 5em; padding: 0; border-radius: 50%; align-content: center; gap: .1em; transition: scale .08s ease-out; } .dd .dd-touch.is-key small { font-size: .78em; line-height: 1; }
+.dd .dd-touch.is-key.is-main { width: 5.8em; height: 5.8em; } .dd .dd-touch.is-key.is-small { width: 4.1em; height: 4.1em; }
+.dd .dd-touch.is-key.is-pedal { width: 5em; height: 6.2em; border-radius: 1.3em; } .dd .dd-touch.is-key.is-pedal.is-main { height: 7.6em; }
+.dd .dd-touch.is-held { scale: .93; }
+.dd .dd-touch.is-steer { min-width: 0; width: 6em; height: 6em; border-radius: 50%; }
 .dd .dd-touch.is-held { background: var(--text); color: var(--ink); }
 .dd .dd-touch.dd-round { min-width: 0; width: 2.9em; height: 2.9em; padding: 0; border-radius: 50%; }
 .dd .dd-touch.is-prompt { height: 2.7em; padding: 0 1.4em; background: var(--acid); border-color: var(--acid); color: #121b12; border-radius: .3em; }
 .dd-touch-left, .dd-touch-right { position: absolute; bottom: max(1.6em, env(safe-area-inset-bottom)); display: flex; gap: .7em; align-items: flex-end; }
 .dd-touch-left { left: max(1.3em, env(safe-area-inset-left)); }
 .dd-touch-right { right: max(1.3em, env(safe-area-inset-right)); display: grid; grid-template-columns: auto auto; justify-items: stretch; align-items: end; }
-.dd-touch-right > :first-child:nth-last-child(3) { grid-column: 2; }
-.dd-stick { width: 9em; height: 9em; border-radius: 50%; background: radial-gradient(circle, rgba(11, 19, 22, .35), rgba(11, 19, 22, .6)); border: 1px solid rgba(231, 242, 228, .38); display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+.dd-touch-right { justify-items: end; gap: .9em; } .dd-touch-right > :first-child:nth-last-child(3), .dd-touch-right > :only-child { grid-column: 2; }
+/* The stick is drawn at home in the corner; the area around it listens too. */
+.dd-stick-zone { position: absolute; left: 0; bottom: 0; width: 44%; height: 62%; pointer-events: auto; touch-action: none; }
+.dd-stick { position: absolute; left: max(1.8em, env(safe-area-inset-left)); bottom: max(1.6em, env(safe-area-inset-bottom)); width: 9.5em; height: 9.5em; opacity: .75; border-radius: 50%; background: radial-gradient(circle, rgba(11, 19, 22, .25), rgba(11, 19, 22, .55)); border: 2px solid rgba(231, 242, 228, .42); display: grid; place-items: center; } .dd-stick.is-on { opacity: 1; border-color: rgba(231, 242, 228, .8); }
+.dd-turn { display: none; position: absolute; inset: 0; z-index: 4; place-content: center; justify-items: center; gap: 1.4em; text-align: center; background: rgba(6, 11, 13, .88); } .dd-turn p { font-size: 2em; } .dd-turn svg { animation: dd-turn 2.4s ease-in-out infinite; } @keyframes dd-turn { 0%, 25% { rotate: 0deg; } 60%, 100% { rotate: -90deg; } }
+@media (orientation: portrait) { .dd-turn { display: grid; } }
 .dd-stick i { width: 3.900em; height: 3.900em; border-radius: 50%; background: rgba(243, 245, 238, .88); pointer-events: none; }
 .dd-touch-top { position: absolute; display: flex; gap: .6em; }
 .is-touch { --edge: 1.1em; font-size: clamp(14px, min(1.11vw, 1.78vh), 20px); }
@@ -291,7 +299,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
   .is-touch .dd-touch-top { top: max(.9em, env(safe-area-inset-top)); right: 9em; }
   .is-touch .dd-top { top: 3.8em; width: 50vw; } /* Below the row of buttons. */
   .is-touch .dd-pop { margin-top: .4em; }
-  .is-touch .dd-panel { bottom: 1.1em; }
+  .is-touch .dd-panel { bottom: 1.1em; font-size: .7em; }
   .is-touch .dd-prompt { bottom: 5em; }
   .is-touch .dd-hud:has(.dd-panel) .dd-prompt { bottom: 12em; }
 }
@@ -313,9 +321,10 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-escort small { display: block; font-size: var(--small); font-variant-numeric: tabular-nums; }
 .dd-auto { padding-left: .7em; background: var(--glass); max-width: 100%; }
 .dd-auto p { min-width: 0; font-variant-numeric: tabular-nums; }
-.is-touch .dd-services { justify-items: center; }
-.is-touch .dd-panel > .dd-services { right: 50%; transform: translateX(50%); }
-.is-touch .dd-hud > .dd-services { right: var(--edge); bottom: 8em; }
+/* Away from the thumbs: a row under the round buttons at the top. */
+.is-touch .dd-hud > .dd-services { top: 4.6em; bottom: auto; right: max(var(--edge), env(safe-area-inset-right)); font-size: .88em; }
+.is-touch .dd-services .dd-touch { min-width: 0; height: 3.1em; padding: 0 1em; border-radius: 2em; } .is-touch .dd-service-buttons { flex-wrap: wrap; justify-content: flex-end; max-width: 26em; gap: .5em; }
+.is-touch .dd-mission { right: auto; left: max(var(--edge), env(safe-area-inset-left)); top: 9.2em; width: 17em; font-size: .9em; }
 .is-touch .dd-auto .dd-touch { height: max(44px, 3.2em); }
 
 .dd-desk-layer { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: var(--edge); }
@@ -332,10 +341,9 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-step button[aria-disabled='true'] { opacity: .5; cursor: default; }
 .is-touch .dd-step .dd-round { min-height: 44px; min-width: 44px; }
 @media (orientation: portrait) {
-  .is-touch .dd-hud:has(.dd-panel > .dd-services) .dd-prompt { bottom: 11.8em; }
 }
 @media (orientation: landscape) {
-  .is-touch .dd-hud:has(.dd-panel > .dd-services) .dd-prompt { bottom: 16em; }
+  .is-touch .dd-prompt .dd-touch { height: 3.2em; border-radius: 2em; }
 }
 
 /* Narrow windows */
@@ -475,4 +483,5 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 .dd-ammo { display: inline-flex; align-items: center; gap: .3em; margin-left: .7em; color: rgba(243, 245, 238, .5); } .dd-ammo i { width: .34em; height: 1.05em; background: currentColor; } .dd-ammo span { font-size: 1.5em; line-height: .7; } .dd-ammo.is-on { color: var(--acid); }
 .dd-battle .dd-battle-note { order: -1; font-size: 1.35em; } .dd-battle .is-hot { color: var(--ink); background: var(--acid); } .dd-battle .is-hot kbd { color: var(--ink); border-color: var(--ink); } .dd-battle .is-red { color: #fff; background: #c9281e; }
 .dd .dd-battle-start { padding: .5em .8em; background: var(--glass); } .dd-battle-keys { display: flex; gap: .8em; pointer-events: auto; } .dd .dd-battle-start { pointer-events: auto; }
-.is-touch .dd-battle, .is-touch .dd-battle-start { bottom: auto; top: 6.5em; }
+.is-touch .dd-battle-start { bottom: auto; top: 6.5em; } .is-touch .dd-battle { bottom: auto; top: 4.2em; }
+.is-touch .dd-battle-keys { position: fixed; right: 14.500em; bottom: 1.8em; } .is-touch .dd-battle-keys .dd-touch { width: 5em; min-width: 0; height: 5em; border-radius: 50%; background: rgba(201, 40, 30, .8); border-color: #ff8a80; color: #fff; }

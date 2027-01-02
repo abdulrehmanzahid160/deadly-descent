@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { installTools } from '../play-tools.mjs'
-import { SHOTS } from './shots.mjs'
+const { SHOTS } = await import(process.env.SHOTS || './shots.mjs') // SHOTS=./clip-shots.mjs: the short clips.
 
 const [folder, list = 'all', mode] = process.argv.slice(2), stills = mode === 'stills', names = list === 'all' ? Object.keys(SHOTS) : list.split(','), FPS = 30
 mkdirSync(folder, { recursive: true })
@@ -23,7 +23,7 @@ try {
       by(b, right, up, ahead, out = new THREE.Vector3()) { const c = Math.cos(b.heading), s = Math.sin(b.heading); return out.set(b.x + c * right + s * ahead, b.y + up, b.z + s * right - c * ahead) },
       /** Puts an aircraft into the air, already flying. */
       fly(id, x, y, z, heading, speed) { const v = d.vehicles.find(k => k.id === id), b = v.body; b.place(x, z, heading); Object.assign(b, { y, vx: Math.sin(heading) * speed, vz: -Math.cos(heading) * speed, vy: 0, onGround: false, engine: 1, throttle: .7, gearDown: 0 }); return b },
-      reset() { f.view = null; f.each = f.slow = null; d.works.skip(); window.__t.keys({}); game.setThreat('peace'); game.setWeather('clear'); d.toHome(); f.info = f.mine = f.hit = f.look = null },
+      reset() { f.view = null; f.each = f.slow = null; d.works.skip(); window.__t.keys({}); game.setThreat('peace'); game.setWeather('clear'); d.weather.set('clear', 1); d.WET.uWet.value = 0; d.toHome(); f.info = f.mine = f.hit = f.look = f.h = null; d.chute.reset(); d.government.strike.clear() },
       /** One picture of the film. */
       frame(t, dt) { f.t = t; dt *= f.slow?.(t) ?? 1; f.each?.(t, dt); for (let i = 0; i < 2; i++) d.simulate(dt / 2); d.present(dt) } }
     d.rig.update = (dt, view, look) => { if (!f.view) return own(dt, view, look); const v = f.view(f.t, d, f); camera.position.copy(v.eye); if (v.up) camera.up.copy(v.up); else camera.up.set(0, 1, 0); camera.lookAt(v.aim); camera.up.set(0, 1, 0); if (v.roll) camera.rotateZ(v.roll); camera.fov = v.fov || 55; camera.near = v.near || .15; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return 'chase' }
@@ -51,7 +51,7 @@ try {
       const at = new Set([1, Math.round(total / 2), total - 1])
       for (let i = 0, n = 0; i < total; i++) { const shown = at.has(i), data = await page.evaluate(([t, dt, show]) => { const f = window.__f; if (show) { f.frame(t, dt); return window.__grab(.8) } f.t = t; f.each?.(t, dt); window.__open.debug.simulate(dt); return null }, [i / FPS, 1 / FPS, shown]); if (data) writeFileSync(`${folder}/${name}-${n++}.jpg`, Buffer.from(data, 'base64')) }
     } else {
-      const coder = spawn(process.env.FFMPEG, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-crf', '11', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-color_range', 'tv', `${folder}/${name}.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] })
+      const coder = spawn(process.env.FFMPEG, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-crf', '10', '-preset', 'ultrafast', '-threads', '2', '-pix_fmt', 'yuv420p', '-color_range', 'tv', `${folder}/${name}.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] })
       for (let i = 0; i < total; i++) { const data = await page.evaluate(([t, dt]) => { window.__f.frame(t, dt); return window.__grab(.95) }, [i / FPS, 1 / FPS]); if (!coder.stdin.write(Buffer.from(data, 'base64'))) await once(coder.stdin, 'drain') }
       coder.stdin.end(); await once(coder, 'close')
     }

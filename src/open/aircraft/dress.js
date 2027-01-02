@@ -2,13 +2,15 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clamp, smoothstep } from '../core/noise.js'
+import { MODELS, PHONE } from '../device.js'
 
 const kits = {}
 /** Loads /models/aircraft/<name>.glb once. prepare(root) runs once too; every aircraft clones the result and shares its geometry and materials. */
-export const kit = (name, prepare) => kits[name] ??= new GLTFLoader().loadAsync(`/models/aircraft/${name}.glb`).then(gltf => prepare(gltf.scene)).catch(error => { kits[name] = null; throw error })
+export const kit = (name, prepare) => kits[name] ??= new GLTFLoader().loadAsync(`/${MODELS}/aircraft/${name}.glb`).then(gltf => prepare(gltf.scene)).catch(error => { kits[name] = null; throw error })
 
 /** Clear-coated paint from a plain material. */
 export function lacquer(material, extra) {
+  if (PHONE) { const plain = new THREE.MeshStandardMaterial().copy(material); for (const name in extra) if (name in plain) plain[name] = extra[name]; return plain }
   const paint = new THREE.MeshPhysicalMaterial()
   THREE.MeshStandardMaterial.prototype.copy.call(paint, material)
   paint.defines = { STANDARD: '', PHYSICAL: '' }

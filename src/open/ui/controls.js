@@ -11,16 +11,16 @@ export const ALWAYS = [[['M'], 'Map'], [['P'], 'Pause'], [['K'], 'Show or hide t
 
 // Touch: what each button sends. Values are 0..1; the sticks send part values.
 export const STICKS = {
-  foot: { label: 'Walk', up: 'forward', down: 'back', left: 'left', right: 'right' },
+  foot: { label: 'Walk. Push to the edge to run', run: true, up: 'forward', down: 'back', left: 'left', right: 'right' },
   heli: { label: 'Fly and turn', up: 'forward', down: 'back', left: 'left', right: 'right' },
   // The game reads pitch from the arrow names (its 'up' and 'down' are the helicopter's lift). Pulling back climbs, like a real stick.
   plane: { label: 'Pull back to climb', up: 'arrowUp', down: 'arrowDown', left: 'left', right: 'right' },
 }
 export const TOUCH_NAMES = ['forward', 'back', 'left', 'right', 'up', 'down', 'arrowUp', 'arrowDown', 'run', 'jump', 'use', 'handbrake', 'boost', 'camera', 'brake']
 export const BUTTONS = {
-  foot: [['run', 'Run'], ['jump', 'Jump', 'main']],
-  car: [['boost', 'Boost', 'small'], ['handbrake', 'Drift', 'small'], ['back', 'Brake'], ['forward', 'Gas', 'main']],
-  boat: [['boost', 'Boost', 'small'], ['back', 'Slow'], ['forward', 'Gas', 'main']],
-  heli: [['down', 'Down'], ['up', 'Up', 'main']],
-  plane: [['brake', 'Brake', 'small'], ['back', 'Slow'], ['forward', 'Power', 'main']],
+  foot: [['jump', 'Jump', 'main', 'jump']],
+  car: [['boost', 'Boost', 'small', 'boost'], ['handbrake', 'Drift', 'small', 'drift'], ['back', 'Brake', 'pedal', 'pedal'], ['forward', 'Gas', 'pedal is-main', 'pedal']],
+  boat: [['boost', 'Boost', 'small', 'boost'], ['back', 'Slow', 'pedal', 'pedal'], ['forward', 'Gas', 'pedal is-main', 'pedal']],
+  heli: [['down', 'Down', '', 'down'], ['up', 'Up', 'main', 'up']],
+  plane: [['brake', 'Brake', 'small', 'drift'], ['back', 'Slow', '', 'minus'], ['forward', 'Power', 'main', 'plus']],
 }
